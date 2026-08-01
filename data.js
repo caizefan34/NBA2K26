@@ -265,6 +265,12 @@ const FREE_AGENTS_POOL = [
   { name: "Gary Payton II", pos: "SG", age: 34, ovr: 74, off: 70, def: 80, ask: 4 },
   { name: "Dennis Schröder", pos: "PG", age: 32, ovr: 76, off: 78, def: 70, ask: 7 },
   { name: "Jordan Clarkson", pos: "SG", age: 34, ovr: 77, off: 82, def: 62, ask: 10 },
+  { name: "Brook Lopez", pos: "C", age: 38, ovr: 76, off: 72, def: 80, ask: 9 },
+  { name: "Malcolm Brogdon", pos: "PG", age: 33, ovr: 78, off: 80, def: 72, ask: 11 },
+  { name: "Bojan Bogdanovic", pos: "SF", age: 37, ovr: 74, off: 78, def: 60, ask: 6 },
+  { name: "Nicolas Batum", pos: "PF", age: 37, ovr: 72, off: 68, def: 76, ask: 3 },
+  { name: "Tyus Jones", pos: "PG", age: 30, ovr: 77, off: 76, def: 72, ask: 8 },
+  { name: "Naz Reid", pos: "C", age: 26, ovr: 80, off: 82, def: 74, ask: 14 },
 ];
 
 const DRAFT_PROSPECTS = [
@@ -274,6 +280,10 @@ const DRAFT_PROSPECTS = [
   { name: "Khaman Maluach", pos: "C", age: 19, ovr: 80, scout: "护框型中锋" },
   { name: "Tre Johnson", pos: "SG", age: 19, ovr: 79, scout: "投射娴熟" },
   { name: "Eric Reibe", pos: "C", age: 20, ovr: 78, scout: "空间型五号位" },
+  { name: "Ace Bailey", pos: "SF", age: 19, ovr: 83, scout: "顶级运动能力，攻防一体" },
+  { name: "Nolan Traore", pos: "PG", age: 19, ovr: 80, scout: "法式控卫，传球视野一流" },
+  { name: "Jackson Shelstad", pos: "PG", age: 20, ovr: 77, scout: "苦练投射，即战力控卫" },
+  { name: "Yves Missi", pos: "C", age: 20, ovr: 76, scout: "潜力型中锋，需打磨" },
 ];
 
 const COACHES = [
@@ -291,6 +301,12 @@ const EVENTS_RANDOM = [
   { type: "sponsor", text: "赞助商追加营销投入", effect: { cash: 5 } },
   { type: "locker", text: "更衣室领袖发声支持管理层", effect: { moraleAll: 3 } },
   { type: "league", text: "联盟办公室赞赏你的社区项目", effect: { media: 4, fans: 2 } },
+  { type: "sponsor", text: "球衣赞助续约谈判成功，收入增加", effect: { cash: 8, media: 2 } },
+  { type: "fan", text: "球队战绩飙升，季票续订率破纪录", effect: { fans: 8 } },
+  { type: "locker", text: "队内爆发小冲突，教练组紧急调解", effect: { moraleAll: -2 } },
+  { type: "media", text: "ESPN 专题报道你的球队文化", effect: { media: 6, fans: 3 } },
+  { type: "league", text: "联盟评估你的球队为「最受关注球市」", effect: { cash: 3, media: 3 } },
+  { type: "sponsor", text: "库里品牌签下你的球员作为代言人", effect: { cash: 4, media: 5 } },
 ];
 
 const STORY_EVENTS = [
@@ -299,4 +315,21 @@ const STORY_EVENTS = [
   { week: 16, text: "📰 2026总决赛日程公布：6月3日开打，ABC/ESPN全程直播" },
   { week: 40, text: "📰 交易截止日提醒：2月5日前完成补强，否则只能签约被裁球员" },
   { week: 60, text: "📰 季后赛席位争夺白热化；奢侈税球队面临第二围裙压力" },
+  { week: 24, text: "📰 全明星周末在即，你的球员是否有望入选？" },
+  { week: 50, text: "📰 赛季后半程：各队开始为季后赛阵容微调" },
+  { week: 72, text: "📰 常规赛进入最后冲刺，东西部排名扑朔迷离" },
+];
+
+/** 成就系统 */
+const ACHIEVEMENTS = [
+  { id: "first_win", name: "首胜到手", desc: "赢得第一场比赛", icon: "🎯", check: (s) => s.userTeam().wins >= 1 },
+  { id: "win_streak_5", name: "五连胜", desc: "取得5连胜", icon: "🔥", check: (s) => { const t = s.userTeam(); return t.wins >= 5 && t.losses === 0; } },
+  { id: "playoffs", name: "季后赛门票", desc: "进入季后赛", icon: "🏀", check: (s) => s.phase === "playoffs" },
+  { id: "champion", name: "总冠军", desc: "夺得总冠军", icon: "🏆", check: (s) => s.championships >= 1 },
+  { id: "dynasty", name: "王朝建立", desc: "夺得3座总冠军", icon: "👑", check: (s) => s.championships >= 3 },
+  { id: "big_trade", name: "大交易", desc: "完成一笔交易", icon: "🔄", check: (s) => s.log.some(l => (typeof l === "object" ? l.msg : l).includes("交易完成")) },
+  { id: "draft_steal", name: "慧眼识珠", desc: "选中一名新秀", icon: "🎓", check: (s) => s.log.some(l => (typeof l === "object" ? l.msg : l).includes("选秀选中")) },
+  { id: "rich_team", name: "金元帝国", desc: "现金储备超过 $100M", icon: "💰", check: (s) => s.userTeam().cash >= 100 },
+  { id: "fan_favorite", name: "球迷宠儿", desc: "球迷满意度达到 95%", icon: "👥", check: (s) => s.userTeam().fans >= 95 },
+  { id: "chemistry_master", name: "化学反应大师", desc: "拥有3组80+默契组合", icon: "⚗️", check: (s) => (s.userTeam().chemistry || []).filter(c => c.level >= 80).length >= 3 },
 ];

@@ -256,6 +256,9 @@ const UI = {
 
     document.getElementById("dash-record").textContent = `${t.wins}-${t.losses}`;
     document.getElementById("dash-standing").textContent = `${conf === "East" ? "东部" : "西部"}第 ${rank} 名`;
+    if (s.winStreak >= 3) {
+      document.getElementById("dash-record").textContent += ` · ${s.winStreak}连胜`;
+    }
 
     document.getElementById("dash-ratings").innerHTML = ["ovr", "off", "def", "chem"].map(k => {
       const labels = { ovr: "综合", off: "进攻", def: "防守", chem: "化学反应" };
@@ -293,6 +296,27 @@ const UI = {
         this.renderAll();
       };
     });
+
+    // 成就展示
+    const decisionCard = document.querySelector("#dash-decisions").parentElement;
+    let achCard = decisionCard.querySelector(".achievement-section");
+    if (!achCard) {
+      achCard = document.createElement("div");
+      achCard.className = "achievement-section";
+      achCard.innerHTML = '<h3>成就</h3><div class="achievement-grid"></div>';
+      decisionCard.appendChild(achCard);
+    }
+    const achieved = s.achievements || [];
+    const grid = achCard.querySelector(".achievement-grid");
+    const allAchievements = ACHIEVEMENTS.map(a => ({
+      ...a,
+      unlocked: achieved.includes(a.id),
+    }));
+    grid.innerHTML = allAchievements.map(a => `
+      <span class="ach-badge ${a.unlocked ? "unlocked" : "locked"}" title="${a.name}: ${a.desc}">
+        ${a.icon} ${a.unlocked ? a.name : "???"}
+      </span>
+    `).join("");
 
     const inPo = s.phase === "playoffs";
     const poCard = document.getElementById("card-playoff-next");

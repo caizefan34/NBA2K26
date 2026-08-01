@@ -47,6 +47,8 @@ class GameEngine {
       championships: 0,
       dynastyName: `${teamMeta.city}${teamMeta.name}王朝`,
       lastBroadcast: null,
+      achievements: [],
+      winStreak: 0,
     };
 
     this.addDecision("选择休赛期策略", [
@@ -75,6 +77,8 @@ class GameEngine {
   loadState(state) {
     this.state = state;
     if (!this.state.decisions) this.state.decisions = [];
+    if (!this.state.achievements) this.state.achievements = [];
+    if (this.state.winStreak === undefined) this.state.winStreak = 0;
     Object.values(this.state.league).forEach(t => {
       if (!t.chemistry) t.chemistry = initTeamChemistry(t.roster);
       t.roster.forEach(p => {
@@ -137,14 +141,22 @@ class GameEngine {
     if (homeId === userId || awayId === userId) {
       const win = (homeId === userId && broadcast.homeWin) || (awayId === userId && !broadcast.homeWin);
       const us = this.userTeam();
-      if (win) us.fans = Math.min(99, us.fans + rand(1, 3));
-      else us.fans = Math.max(20, us.fans - rand(0, 2));
+      if (win) {
+        us.fans = Math.min(99, us.fans + rand(1, 3));
+        this.state.winStreak = (this.state.winStreak || 0) + 1;
+        if (this.state.winStreak === 5) this.log("🔥 五连胜！球队势不可挡！");
+        if (this.state.winStreak === 10) this.log("⚡ 十连胜！联盟为之侧目！");
+      } else {
+        us.fans = Math.max(20, us.fans - rand(0, 2));
+        this.state.winStreak = 0;
+      }
       this.maybeInjury(us);
       const opp = homeId === userId ? awayId : homeId;
       const oppName = TEAMS.find(t => t.id === opp).name;
       const ourScore = homeId === userId ? broadcast.totalH : broadcast.totalA;
       const oppScore = homeId === userId ? broadcast.totalA : broadcast.totalH;
       this.log(`${win ? "✅" : "❌"} 解说直播：${win ? "胜" : "负"} ${oppName} ${ourScore}-${oppScore}`, win ? "win" : "loss");
+      this.checkAchievements();
     }
     return broadcast;
   }
@@ -189,8 +201,15 @@ class GameEngine {
       const win = ourScore > oppScore;
       const loc = homeId === this.state.userTeamId ? "主场" : "客场";
       this.log(`${win ? "✅" : "❌"} ${loc} ${win ? "胜" : "负"} ${opp.name} ${ourScore}-${oppScore}`, win ? "win" : "loss");
-      if (win) us.fans = Math.min(99, us.fans + rand(0, 2));
-      else us.fans = Math.max(20, us.fans - rand(0, 1));
+      if (win) {
+        us.fans = Math.min(99, us.fans + rand(0, 2));
+        this.state.winStreak = (this.state.winStreak || 0) + 1;
+        if (this.state.winStreak === 5) this.log("🔥 五连胜！球队势不可挡！");
+        if (this.state.winStreak === 10) this.log("⚡ 十连胜！联盟为之侧目！");
+      } else {
+        us.fans = Math.max(20, us.fans - rand(0, 1));
+        this.state.winStreak = 0;
+      }
       this.maybeInjury(us);
     }
     return { homeScore: hScore, awayScore: aScore, homeWin };
@@ -243,6 +262,7 @@ class GameEngine {
     this.randomEvent();
     if (Math.random() < 0.22) this.triggerAgentEvent();
     this.checkStoryEvents();
+    this.checkAchievements();
 
     if (s.week >= 82 && s.phase !== "playoffs") {
       s.phase = "playoffs";
@@ -784,6 +804,21 @@ class GameEngine {
       .map(t => ({ ...t, ...this.getTeam(t.id) }))
       .sort((a, b) => b.wins - a.wins || a.losses - b.losses);
     return { east, west };
+  }
+
+  checkAchievements() {
+    const s = this.state;
+    const newAchievements = [];
+    ACHIEVEMENTS.forEach(a => {
+      if (!s.achievements.includes(a.id) && a.check(s)) {
+        s.achievements.push(a.id);
+        newAchievements.push(a);
+      }
+    });
+    newAchievements.forEach(a => {
+      this.log(`${a.icon} 成就解锁：${a.name} — ${a.desc}`);
+    });
+    return newAchievements;
   }
 }
 
