@@ -96,7 +96,8 @@ try{
  await evaluate(()=>{const a=Courtline;a.tick(1.76)});await shot("court");
  await key("v");assert.equal(await p.locator(".pro-live").isVisible(),false);await key("v");
  await key("f");assert.equal(await evaluate(()=>Courtline.modal),null);
- await key("t");assert.equal(await p.locator('[data-do="rot-out:2"]').isDisabled(),true);
+ await evaluate(()=>window.dispatchEvent(new Event("blur")));await wait("Courtline.modal==='pause'&&Courtline.paused");
+ await act("resume");await key("t");assert.equal(await p.locator('[data-do="rot-out:2"]').isDisabled(),true);
  await act("close");assert.equal(await p.locator('[data-do="direct"]').count(),0);
  await act("resume");
  const summary=await evaluate(()=>{

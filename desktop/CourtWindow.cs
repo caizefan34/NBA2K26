@@ -86,7 +86,10 @@ namespace Courtline {
           if(value=="quit"&&!Program.Verify)BeginInvoke((MethodInvoker)Close);
         };
         core.DownloadStarting+=SaveExport;
+        // The invisible test host can receive OS blur events mid-scenario.
+        // Browser tests cover the production pause-on-blur handler separately.
         if(Program.Verify)await core.AddScriptToExecuteOnDocumentCreatedAsync(
+          "window.addEventListener('blur',e=>{if(e.target===window)e.stopImmediatePropagation()});"+
           "localStorage.setItem('cl27-settings',JSON.stringify({photos:false,volume:0,quality:1}));");
         var loaded=new TaskCompletionSource<bool>();
         core.NavigationCompleted+=(s,evt)=>loaded.TrySetResult(evt.IsSuccess);
@@ -172,9 +175,21 @@ namespace Courtline {
       var log=new StringBuilder();
       log.AppendLine("WebView2 "+core.Environment.BrowserVersionString);
       await WaitFor(core,"window.Courtline && Courtline.page==='home'");
-      await WaitFor(core,"document.querySelectorAll('.hub .mode').length===4");
+      await WaitFor(core,"document.querySelectorAll('.hub .mode').length===5 && document.querySelector('.hub [data-do=career]')");
       using(Stream outFile=File.Create(Path.Combine(Program.Root,"home.png")))
         await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,outFile);
+      await core.ExecuteScriptAsync("Courtline.act('career');Courtline.act('pro-unit:1');Courtline.act('pro-role:2');Courtline.act('pro-sign')");
+      await WaitFor(core,"Courtline.page==='career' && Courtline.studio?.player.uid==='GSW-8' && Courtline.pro.data?.role===7");
+      await Task.Delay(190);
+      using(Stream athlete=File.Create(Path.Combine(Program.Root,"career.png")))
+        await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,athlete);
+      await core.ExecuteScriptAsync("Courtline.act('pro-tip')");
+      await WaitFor(core,"Courtline.match?.elapsed>.24 && Courtline.match.units[0].uid==='GSW-8' && document.getElementById('pro-grade')");
+      log.AppendLine(await core.ExecuteScriptAsync("({career:Courtline.match.lock.uid,role:Courtline.match.units[0].pos,saved:JSON.parse(localStorage['cl27-career-0']).role})"));
+      await core.ExecuteScriptAsync("Courtline.exitMatch()");
+      await WaitFor(core,"Courtline.studio && Courtline.page==='career' && Courtline.pro.data.logs.length===0");
+      await core.ExecuteScriptAsync("Courtline.back()");
+      await WaitFor(core,"Courtline.page==='home' && !Courtline.front.contains(document.querySelector('#stage'))");
       await core.ExecuteScriptAsync("document.querySelector('[data-do=quick]').click()");
       await WaitFor(core,"Courtline.page==='setup' && document.querySelector('#front .floor-preview')?.dataset.ready==='true'");
       await core.ExecuteScriptAsync("document.querySelector('[data-do=venues]').click()");
