@@ -185,7 +185,7 @@ try{
  await act("playback:next");assert.equal(await evaluate(()=>Courtline.replay.clip.id),frozen[3].at(-1));
  await key("h");assert.equal(await p.locator(".clip-bug").isVisible(),false);
  await key("h");await key("Escape");
- await act("result:runs");assert.equal(await p.locator(".clip-link").count(),frozen[3].length);
+ await act("result:runs");assert.equal(await p.locator(".clip-link").count(),frozen[2]);
  for(const size of sizesWide){
    await resize(size);await bounds(".postgame",".after-actions",".result-tabs",".film-log",".film-log>div");
  }

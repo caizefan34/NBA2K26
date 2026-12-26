@@ -1,0 +1,52 @@
+/* Tape controls and the live broadcast desk share the existing arena palette. */
+.film-dock{width:100%;align-self:flex-end}
+.film-room .film-dock{background:linear-gradient(100deg,#0c101bf5,#111622ed 56%,#0c101bf5);
+  border-top:1px solid #ffffff28;box-shadow:0 -15px 50px #03091540}
+.film-room #replay-status{font:700 clamp(15px,1.48vw,30px)/1 var(--score);font-variant-numeric:tabular-nums;letter-spacing:.02em;white-space:pre}
+.film-room .replay-time{border-top:1px solid #ffffff1b;height:clamp(51px,7.7vh,105px);background:transparent}
+.film-room .replay-time output{min-width:6.6em;text-align:center;white-space:nowrap;font-variant-numeric:tabular-nums}
+.film-chapters{display:flex;align-items:center;gap:.75em;padding:.55em 3.5vw;flex-wrap:nowrap;justify-content:space-between}
+.film-chapters > div{display:flex;gap:2px;flex:none}
+.film-chapters .chapter-list{overflow-x:auto;scrollbar-width:thin;flex:0 1 auto;pointer-events:auto}
+.cl .film-jump{font-weight:700;font-size:.9em;color:#ccd4df;background:#ffffff0a;white-space:nowrap;min-height:2.22em;min-width:3.4em;padding:.36em 1.1em}
+.cl .film-jump:hover,.cl .film-jump:focus-visible{background:#fff;color:#141824}
+.cl .film-jump.at{color:#0c1017;background:var(--flame)}
+.film-room #replay-toggle{background:var(--flame);color:#0d131b;border:0}
+.film-track{position:relative;min-width:4em;flex:1;display:flex;align-items:center;padding-bottom:.21em}
+.film-track #replay-slider{z-index:1;background:transparent;width:100%;margin:0}
+.goal-ticks{position:absolute;height:1em;top:50%;left:7px;right:7px}
+.goal-ticks i,.goal-ticks em{width:3px;height:4px;position:absolute;top:.65em;background:#80dbff}
+.goal-ticks i.team-1{background:#ffd064}
+.goal-ticks em{top:.52em;height:8px;width:2px;background:white}
+.cl .clip-link.full-goal{border-color:#ffffff30;color:#cfd7df}
+@media(max-width:1030px){
+  .film-room header b span{display:none}
+  .film-chapters{font-size:13px}
+  .cl .film-jump{min-width:2.8em;padding:.3em .64em}
+}
+@media(max-width:690px){
+  .film-room header b,.replay-hud:has(.clip-bug) header b span{font-size:13px}
+  .film-room #replay-status{font-size:13px}
+  .film-room header b span,.film-room header b svg,.replay-actions .outline svg{display:none}
+  .cl .replay-actions .outline{padding:.31em .53em}
+  .film-chapters{gap:.25em;font-size:12px}
+  .cl .film-jump{min-height:2.25em;padding:.28em .52em}
+  .film-room .replay-time{height:80px;display:grid;grid-template-columns:auto auto 1fr auto auto;font-size:12px;padding:.3em 3vw}
+  .film-room .film-track{grid-column:1/-2;grid-row:1}
+  .film-room #replay-time{grid-column:-2/-1;grid-row:1}
+  .film-room #replay-camera{grid-row:2;grid-column:-2 / -1}
+}
+@media(max-width:500px){
+  .film-room .film-chapters{display:grid;grid-template-columns:1fr auto;row-gap:4px}
+  .film-room header{padding:0 2.4vw}
+  .film-room header b{display:none}
+  .film-room #replay-status{font-size:12.5px}
+  .film-room .chapter-list{grid-column:1 / -1;grid-row:1}
+  .film-room .film-jump{font-size:10px;min-width:2em}
+  .replay-hud:has(.clip-bug) header b svg{display:none}
+  .cl .replay-actions .outline{min-width:2.4em;font-size:11px;padding:.3em .4em}
+}
+@media(max-height:490px) and (min-width:691px){
+ .film-room .replay-time{height:40px}
+ .film-chapters{padding-top:.24em;padding-bottom:.24em;font-size:12px}
+}

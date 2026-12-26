@@ -2,12 +2,13 @@ import {clamp,mix} from "./clubs.js";
 import {capturePose,samplePose} from "./motion.js";
 import {DT} from "./simulation.js";
 
-// Keep only render data. No pose, physics, or random state is advanced by a replay.
+// This short render cache is shared by interpolation and the highlight director.
+// MatchTape separately keeps every tick of the game, including overtime.
 export const REPLAY_FRAMES=Math.round(6/DT)+1;
 export function snap(m){
   const all=m.all.map(p=>({...p,pose:capturePose(p.pose),gather:p.gather?{...p.gather}:null,target:null,mark:null,stats:null}));
   const {x,y,z,spin,type,points,t,duration,from,to}=m.ball;
-  return {all,lineupVersion:m.lineupVersion,ownerId:m.owner?.id,units:m.units.map(p=>all[p?.id]),cfg:m.cfg,elapsed:m.elapsed,
+  return {all,lineupVersion:m.lineupVersion,ownerId:m.owner?.id,units:m.units.map(p=>all[p?.id]),cfg:{...m.cfg},elapsed:m.elapsed,
     ball:{x,y,z,spin,type,points,t,duration,fromId:from?.id,toId:to?.id},net:[...m.net],led:m.led,time:m.time,clock:m.clock,score:[...m.score],
     poss:m.poss,timed:m.timed,label:m.label,phase:m.phase,scoredBy:m.lastScore?.team,scoredPoints:m.lastScore?.points,scoredDunk:m.lastScore?.dunk};
 }
@@ -43,6 +44,10 @@ export class Replay {
   constructor(frames,wasPaused,fromStats){
     this.frames=frames;this.end=frames.length-1;this.at=0;this.speed=.6;this.playing=true;this.camera=0;
     this.wasPaused=wasPaused;this.fromStats=fromStats;this.dirty=true;
+    this.timeline=!!frames.periods;
+    if(this.timeline){
+      this.at=Math.max(0,this.end-Math.round(30/DT));this.camera=1;this.speed=1;
+    }
     this.clean=false;
     this.orbit={yaw:-.31,elevation:.18,radius:4.7};
   }
@@ -54,11 +59,24 @@ export class Replay {
   }
   get seconds(){return this.at*DT}
   get progress(){return this.at/this.end}
-  get frame(){return sample(this.frames,this.at)}
+  get frame(){return this.timeline?this.frames.sample(this.at):sample(this.frames,this.at)}
+  jump(where,value){
+    if(!this.timeline)return;
+    if(where==="begin")this.seek(0);
+    if(where==="tail")this.seek(this.end-30/DT);
+    if(where==="end")this.seek(this.end);
+    if(where==="back10"||where==="skip10")this.seek(this.at+(where==="back10"?-10:10)/DT);
+    if(where==="chapter"&&this.frames.periods[value])this.seek(this.frames.periods[value].at);
+    if(where==="goal"&&this.frames.scores[value])this.seek(this.frames.scoreStart(value));
+    if(where==="next"||where==="previous"){
+      const i=this.frames.nearestGoal(this.at,where==="next"?1:-1);
+      if(i!=null)this.seek(i);
+    }
+  }
   seek(i){this.at=clamp(Math.round(i),0,this.end);this.playing=false;this.dirty=true}
   toggle(){this.playing=!this.playing;if(this.at===this.end)this.at=0;this.dirty=true}
   changeSpeed(dir=1){
-    const speeds=[.25,.4,.6,1];
+    const speeds=[.25,.4,.6,1,1.5,2,4];
     this.speed=speeds[(speeds.indexOf(this.speed)+speeds.length+dir)%speeds.length];
   }
   step(dt){

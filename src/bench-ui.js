@@ -128,5 +128,6 @@ export function benchAction(a,id,x){
    s.slot=restSlot(m,t);s.uid=bestSub(m,t,s.slot)?.uid||onBench(m,t)[0]?.uid;
    focus="resume";
  }
+ if(["rot-auto","rot-clear","rot-time","rot-confirm"].includes(id))a.tape?.commit(m);
  drawRotation(a,focus);
 }

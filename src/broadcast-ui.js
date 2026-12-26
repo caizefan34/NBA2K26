@@ -155,7 +155,7 @@ export function breakMenu(a,plot){
      ${go("resume",practice?"继续训练":"继续比赛")}
      ${m.rotations?action("rotation","swap","暂停换人"+(pad?"　RB":"　T")):""}
      ${action("stats","stats",practice?"训练数据":"比赛数据")}
-     ${action("replay","replay","即时回放",a.frames.length<4?"disabled":"")}
+     ${action("replay","replay","全场回放",a.frames.length<4?"disabled":"")}
      ${a.highlights?.list.length?action("result:runs","play","精彩回放 · "+a.highlights.list.length):""}
      ${action("settings","settings","游戏设置")}
      ${action("help","pad","操作指南")}

@@ -9,6 +9,7 @@ import {Match,DT} from "./src/simulation.js";
 import {warmSurfaces} from "./src/surface.js";
 import {CourtView} from "./src/camera.js";
 import {Highlights} from "./src/highlights.js";
+import {MatchTape,videoTime} from "./src/tape.js";
 import {Replay,snap,sample,REPLAY_FRAMES} from "./src/replay.js";
 import {ArenaTour} from "./src/tour.js";
 import {VENUES,homeId} from "./src/venues.js";
@@ -133,6 +134,9 @@ export class Game {
     window.addEventListener("keydown",e=>{
       if(this.input.mode==="game"||this.busy||e.defaultPrevented||e.isComposing||e.altKey||e.ctrlKey||e.metaKey)return;
       if(document.querySelector("dialog[open]"))return;
+      if(this.match&&e.code==="KeyR"&&!this.replay&&["pause","results"].includes(this.modal)){
+        e.preventDefault();if(!e.repeat)this.act("replay");return;
+      }
       if(this.match&&e.code==="KeyG"&&["pause","results"].includes(this.modal)){
         e.preventDefault();if(!e.repeat)this.act("top-play");return;
       }
@@ -146,7 +150,8 @@ export class Game {
         e.preventDefault();if(!e.repeat)this.back();return;
       }
       if(this.replay){
-        const id={ArrowLeft:"left",ArrowRight:"right",ArrowUp:"up",ArrowDown:"down",Space:"accept",KeyC:"camera",KeyH:"clean",KeyZ:"previous",KeyX:"next",KeyA:"pan-left",KeyD:"pan-right",KeyW:"tilt-up",KeyS:"tilt-down",KeyQ:"zoom-in",KeyE:"zoom-out"}[e.code];
+        const id={Home:"begin",End:"end",BracketLeft:"back10",BracketRight:"skip10",
+          ArrowLeft:"left",ArrowRight:"right",ArrowUp:"up",ArrowDown:"down",Space:"accept",KeyC:"camera",KeyH:"clean",KeyZ:"previous",KeyX:"next",KeyA:"pan-left",KeyD:"pan-right",KeyW:"tilt-up",KeyS:"tilt-down",KeyQ:"zoom-in",KeyE:"zoom-out"}[e.code];
         if(id){e.preventDefault();if(!e.repeat||id==="left"||id==="right"||id.includes("-"))this.replayAction(id);return}
       }
       if(e.target.id==="db-q"&&!e.isComposing&&["Enter","ArrowDown"].includes(e.key)&&this.dbList.length){
@@ -441,6 +446,7 @@ export class Game {
       if(k==="shirts"&&this.view.diagram)this.view.diagram.shirts=this.cfg.shirts;
       if(k==="level")m.cfg.difficulty=m.level=this.cfg.level;
       if(k==="assist")m.cfg.assist=this.cfg.assist;
+      if(k==="level"||k==="assist")this.tape?.commit(m);
       if(k==="quality")this.rebuild=true;
     }
     if(this.modal==="settings")this.prefs();
@@ -842,7 +848,8 @@ export class Game {
       case "top-play":this.startPlay(x);break;
       case "replay":this.startReplay();break;
       case "stop-replay":this.stopReplay();break;
-      case "playback":this.replayAction(x);break;
+      case "playback":this.replayAction(x,y);break;
+      case "goal-film":this.startReplay(null,+x);break;
       case "splits":
         this.shotFocus=this.match.squads[+x][+y];this.resultTab="chart";
         this.showModal("results",results(this),"result:chart");break;
@@ -911,7 +918,7 @@ export class Game {
           assist:this.cfg.assist,homeSide:this.gmGame&&!this.gmGame.userHome?1:0});
         this.view.prepare(m,this.renderOptions());
         this.showPage("court");this.ready=practice?(challenge?1.25:.55):(this.cfg.opening?2.15:.34);this.personalBest=false;
-        this.highlights=new Highlights();this.frames=[snap(m)];this.resultTab="box";this.shotFocus=null;
+        this.tape=new MatchTape(m);this.highlights=new Highlights();this.frames=[snap(m)];this.resultTab="box";this.shotFocus=null;
         this.hud=new MatchHud(this);
         this.resume();
         this.audio.emit("start");
@@ -929,7 +936,7 @@ export class Game {
     if(this.match||this.studio||this.tour)this.view?.clear();
     this.tour=null;
     this.match=this.hud=this.studio=this.replay=null;
-    this.paused=false;this.frames=[];this.highlights=null;el("hud").replaceChildren();
+    this.paused=false;this.frames=[];this.tape=null;this.highlights=null;el("hud").replaceChildren();
   }
   exitMatch(){
     const practice=this.match.cfg.practice;
@@ -956,8 +963,8 @@ export class Game {
     if(!q)return this.toast("投进第一记运动战进球后即可查看精彩回放");
     this.startReplay(q);
   }
-  startReplay(clip=null){
-    const frames=clip?.frames||this.frames;
+  startReplay(clip=null,goal=null){
+    const frames=clip?.frames||this.tape||this.frames;
     if(frames.length<4){this.toast("比赛开始后即可回放");return}
     const prev=this.replay;
     const wasPaused=prev?.wasPaused??this.paused,fromStats=prev?.fromStats??(this.modal==="results");
@@ -965,6 +972,7 @@ export class Game {
     this.hideModal();this.paused=true;this.audio.bed(false);
     const r=this.replay=new Replay(frames,wasPaused,fromStats);
     r.position=position;
+    if(goal!=null){r.jump("goal",goal);r.playing=true;r.goal=goal}
     if(clip){
       r.clip=clip;r.index=this.highlights.list.indexOf(clip);
       r.camera=clip.board?1:4;
@@ -981,11 +989,10 @@ export class Game {
   replayAction(key,value){
     const r=this.replay;if(!r)return;
     if(key==="back")return this.stopReplay();
-    if(key==="next"||key==="previous"){
-      if(r.clip){
-        const clips=this.highlights.list;
-        this.startReplay(clips[wrap(r.index+(key==="next"?1:-1),clips.length)]);
-      }
+    if(r.timeline)r.jump(key,value);
+    if(r.clip&&(key==="next"||key==="previous")){
+      const clips=this.highlights.list;
+      this.startReplay(clips[wrap(r.index+(key==="next"?1:-1),clips.length)]);
       return;
     }
     if(key==="accept")r.toggle();
@@ -1008,7 +1015,7 @@ export class Game {
   }
   stopReplay(){
     if(!this.replay)return;
-    const {wasPaused,fromStats,position,clip}=this.replay;this.replay=null;
+    const {wasPaused,fromStats,position,clip}=this.replay;this.replay=null;this.tape?.forget();
     document.body.classList.remove("reviewing");
     if(this.hud.withBand)this.view.resize();
     this.view.first=true;this.view.render(this.match,.01);
@@ -1047,10 +1054,26 @@ export class Game {
     if(this.replay){
       const r=this.replay;
       if(!r.playing&&!r.dirty)return;
-      if(r.step(dt))return this.stopReplay();
-      this.view.render(r.frame,dt,r);
+      if(r.step(dt)){
+        if(!r.timeline)return this.stopReplay();
+        r.playing=false;el("replay-toggle").textContent="播放";
+      }
+      const frame=r.frame;
+      this.view.render(frame,dt,r);
       el("replay-slider").value=Math.round(r.at);
-      el("replay-time").textContent=r.seconds.toFixed(2)+" s";
+      if(r.timeline){
+        const stamp=videoTime(r.seconds),node=el("replay-time");
+        const text=stamp+" / "+videoTime(r.end*DT);
+        if(node.textContent!==text)node.textContent=text;
+        const live=frame.cfg.practice?"得分 "+frame.score[0]:frame.cfg.clubs[0].id+"   "+frame.score.join(" – ")+"   "+frame.cfg.clubs[1].id;
+        const period=frame.label+(frame.timed?"   "+videoTime(Math.ceil(frame.time-1e-7)):"");
+        const status=period+"　"+live;
+        if(el("replay-status").textContent!==status)el("replay-status").textContent=status;
+        if(r.marker!==frame.label){
+          r.marker=frame.label;
+          el("replay-steps").querySelectorAll("[data-label]").forEach(q=>q.classList.toggle("at",q.dataset.label===r.marker));
+        }
+      }else el("replay-time").textContent=r.seconds.toFixed(2)+" s";
       r.dirty=false;
       return;
     }
@@ -1059,7 +1082,7 @@ export class Game {
     if(!this.ready)this.acc+=dt;
     while(this.acc>=DT&&m.phase!=="final"){
       this.acc-=DT;
-      m.step(courtCommands(this.input.read(),this.cfg.camera,m.poss));
+      this.tape.advance(m,courtCommands(this.input.read(),this.cfg.camera,m.poss));
       this.frames.push(snap(m));if(this.frames.length>REPLAY_FRAMES)this.frames.shift();
       this.highlights.update(m,this.frames);
       for(const event of m.drain()){

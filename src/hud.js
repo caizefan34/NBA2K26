@@ -9,7 +9,8 @@ import {crest} from "./crest.js";
 import {faceoff,broadcastScore,shootingMeter,paintMeter,released,breakMenu} from "./broadcast-ui.js";
 import {diagram,LENGTH} from "./court.js";
 import {gameTime as timeLabel,shotTime} from "./timeboard.js";
-import {range,RACKS,RACK_SIZE,SHOTS} from "./simulation.js";
+import {videoTime} from "./tape.js";
+import {DT,range,RACKS,RACK_SIZE,SHOTS} from "./simulation.js";
 import {el,ico,click,go,hint,percent,colorVars,icon,esc} from "./kit.js";
 
 const txt=(node,v)=>{if(node&&node.textContent!==String(v))node.textContent=v};
@@ -89,7 +90,7 @@ export class MatchHud {
     this.root.innerHTML=`<div class="play-ui ${c.rosterSheets?"roster-live":""} ${this.touch?"touch-screen":""}">
       <div class="in-game">
         <div class="situation"><b id="situation"></b><span id="location"></span></div>
-        <div class="tools">${c.rosterSheets?ico("toggle-shirts","shirt","背名球衣 / 号码圆牌 V"):live?ico("toggle-shirts","stats","首发资料 V"):""}${m.rotations?ico("rotation","swap","暂停换人 T"):""}${ico("camera","camera","镜头 C")}${ico("replay","replay","即时回放 R")}${ico("pause","pause","暂停 Esc")}</div>
+        <div class="tools">${c.rosterSheets?ico("toggle-shirts","shirt","背名球衣 / 号码圆牌 V"):live?ico("toggle-shirts","stats","首发资料 V"):""}${m.rotations?ico("rotation","swap","暂停换人 T"):""}${ico("camera","camera","镜头 C")}${ico("replay","replay","全场回放 R")}${ico("pause","pause","暂停 Esc")}</div>
       </div>
       ${c.rosterSheets?`<aside id="live-print" hidden></aside>`:""}
       <div class="event-box" id="event-box" hidden><b id="event-lead"></b><span id="event-sub"></span></div>
@@ -372,23 +373,48 @@ function moments(a){
       ${ico("playback:next","right","下一个进球 · X")}
     </div>`;
 }
+function timeline(r){
+ const tape=r.frames;
+ return `<div class="film-chapters" id="replay-steps">
+   <div class="film-keys">
+     ${click("playback:begin","从头","film-jump",'title="Home"')}
+     ${click("playback:back10","−10 s","film-jump",'title="后退十秒　["')}
+     ${click("playback:skip10","+10 s","film-jump",'title="前进十秒　]"')}
+     ${click("playback:tail","近 30 秒","film-jump")}
+   </div>
+   <div class="chapter-list">${tape.periods.map((p,i)=>click("playback:chapter:"+i,p.label,"film-jump",`data-label="${p.label}" title="${videoTime(p.at*DT)}"`)).join("")}</div>
+   ${tape.scores.length?`<div class="scoring">
+     ${click("playback:previous","‹ 上一球","film-jump",'title="上次得分　Z"')}
+     ${click("playback:next","下一球 ›","film-jump",'title="下次得分　X"')}
+   </div>`:""}
+ </div>`;
+}
 export function replayHud(a){
-  return `<div class="replay-hud">
-    <header><b>${icon("replay")} ${a.replay.clip?"精彩回放":"REPLAY"}　<span>${a.match.cfg.clubs[a.replay.clip?.event.team||0].id}</span></b>
-      <span>${a.input.padActive?"A 暂停　 /　 RB 镜头　 /　 LT RT 缩放　 /　 Y 清屏":"空格 暂停　 /　 ← → 逐帧　 /　 ↑ ↓ 调速　 /　 C 镜头　 /　 拖动旋转，滚轮缩放"}</span>
+  const r=a.replay,full=r.timeline;
+  const slider=`<input type="range" id="replay-slider" min="0" max="${r.end}" step="1" value="${Math.round(r.at)}" aria-label="回放进度">`;
+  return `<div class="replay-hud ${full?"film-room":""}">
+    <header><b>${icon("replay")} ${r.clip?"精彩回放":"全场回放"}　<span>${r.clip?a.match.cfg.clubs[r.clip.event.team].id:"COURTLINE 27"}</span></b>
+      ${full?`<strong id="replay-status"></strong>`:`<span>${a.input.padActive?"A 暂停　 /　 RB 镜头　 /　 LT RT 缩放　 /　 Y 清屏":"空格 暂停　 /　 ← → 逐帧　 /　 ↑ ↓ 调速　 /　 C 镜头　 /　 拖动旋转，滚轮缩放"}</span>`}
       <div class="replay-actions">
+        ${r.clip?click("goal-film:"+r.clip.id,"看完整回合","outline"):""}
         ${click("playback:clean",icon("full",15)+" 清屏","outline",'title="H 清屏，点击画面或再按 H 恢复"')}
         ${click("stop-replay","结束回放 "+icon("cross",16),"outline")}
       </div></header>
     ${moments(a)}
-    <div class="replay-time">
+    <div class="film-dock">
+     ${full?timeline(r):""}
+     <div class="replay-time">
       ${click("playback:accept","暂停","outline",'id="replay-toggle"')}
-      ${click("playback:up","0.6×","outline",'id="replay-rate"')}
+      ${click("playback:up",r.speed+"×","outline",'id="replay-rate" title="上下方向键调速"')}
       ${ico("playback:left","left","后退")}
-      <input type="range" id="replay-slider" min="0" max="${a.replay.end}" step="1" value="0" aria-label="回放进度">
+      ${full?`<div class="film-track">${slider}
+        <div class="goal-ticks">${r.frames.scores.map(({at,event:s})=>`<i class="score-tick team-${s.team}" style="left:${100*at/r.end}%"></i>`).join("")}
+          ${r.frames.periods.slice(1).map(p=>`<em style="left:${100*p.at/r.end}%"></em>`).join("")}</div>
+      </div>`:slider}
       ${ico("playback:right","right","前进")}
-      <output id="replay-time">0.00 s</output>
-      ${click("playback:camera",replayNames[a.replay.camera],"outline",'id="replay-camera"')}
+      <output id="replay-time">${full?videoTime(r.seconds)+" / "+videoTime(r.end*DT):"0.00 s"}</output>
+      ${click("playback:camera",replayNames[r.camera],"outline",'id="replay-camera"')}
+     </div>
     </div></div>`;
 }
 function statsRows(m,t){
@@ -460,7 +486,7 @@ function resultBody(a){
     const action=s.dunk?"扣篮":s.kind==="上篮"?"上篮":s.points===3?"三分命中":"两分命中";
     return `<div style="${colorVars(m.cfg.clubs[s.team])}"><i>${when}</i><b>${m.cfg.clubs[s.team].id}</b>
       <span>${esc(s.player)}　${m.cfg.challenge?(s.points===2?"双倍球":"三分命中"):s.free?"罚球命中":action}${s.assist?"　·　"+esc(s.assist)+"助攻":""}</span>
-      ${clip?click("top-play:"+id,icon("play",15)+"回看","clip-link",`aria-label="回看 ${esc(s.player)} 的进球"`):"<span></span>"}
+      ${clip?click("top-play:"+id,icon("play",15)+"回看","clip-link",`aria-label="回看 ${esc(s.player)} 的进球"`):a.tape?.scores[id]?click("goal-film:"+id,icon("play",15)+"回看","clip-link full-goal",`aria-label="回看 ${esc(s.player)} 的得分"`):"<span></span>"}
       <strong>${s.score.join(" — ")}</strong></div>`;
   }).join("")||"<p>暂无得分记录</p>"}</div>`;
   return `<div class="result-flex">${pair.map(t=>statsRows(m,t)).join("")}</div>`;
@@ -480,7 +506,7 @@ export function results(a){
     <div class="result-tabs">${[["box",m.cfg.challenge?"各点得分":"技术统计"],["chart","出手分布"],["runs","得分记录"],...(m.rotations?[["changes","换人记录"]]:[])].map(button).join("")}</div>
     <div class="result-scroll">${resultBody(a)}</div>
     <div class="after-actions">
-      ${click("replay",icon("replay",18)+" 回放","outline",a.frames.length<4?"disabled":"")}
+      ${click("replay",icon("replay",18)+" 全场回放","outline",a.frames.length<4?"disabled":"")}
       ${a.highlights?.list.length?click("top-play","精彩回放","outline best-go",'title="按 G 回看进球，Z 和 X 切换片段"'):""}
       ${done&&!a.gmGame?click("again","再来一场","outline"):""}
       ${go(done?"confirm-leave":"pause",done?a.gmGame?"返回王朝":practice?"返回训练馆":"返回选队":"返回暂停")}

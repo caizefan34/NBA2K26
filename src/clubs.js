@@ -48,12 +48,14 @@ export const clamp = (n,a=0,b=1) => Math.min(Math.max(n,a),b);
 export const mix = (a,b,t) => a+(b-a)*t;
 export function randomStream(seed){
   let n = seed|0;
-  return ()=>{
+  const next=()=>{
     n |= 0; n = n + 0x6D2B79F5 | 0;
     let t = Math.imul(n ^ n>>>15,1|n);
     t = t + Math.imul(t ^ t>>>7,61|t) ^ t;
     return ((t ^ t>>>14)>>>0)/4294967296;
   };
+  next.state=()=>n;
+  return next;
 }
 export function lineup(team,n,reserve=false){
   // The visual seed is a team/position slot and never a real person or their data.
