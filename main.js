@@ -1,8 +1,10 @@
 import {CLUB,CLUBS,clamp} from "./src/clubs.js";
 import * as franchise from "./src/franchise.js";
 import {CoachGame} from "./src/coach.js";
+import {matchRoster} from "./src/players.js";
 import {seasonBook,gameRecap} from "./src/report.js";
 import {coaching,bench,coachExit,coachFeed} from "./src/coach-ui.js";
+import {openRotation,cycleNames,benchAction} from "./src/bench-ui.js";
 import {Match,DT} from "./src/simulation.js";
 import {warmSurfaces} from "./src/surface.js";
 import {CourtView} from "./src/camera.js";
@@ -20,10 +22,10 @@ import {el,esc,platform,go,click,ico} from "./src/kit.js";
 import * as menu from "./src/shell.js";
 import {MatchHud,results,paused,leavePrompt,replayHud} from "./src/hud.js";
 
-const defaults={volume:.53,quality:1,level:1,camera:"default",arena:"main",photos:true,assist:true,hints:true,touch:"auto",meter:"arc",opening:true};
+const defaults={volume:.53,quality:1,level:1,camera:"default",arena:"main",photos:true,assist:true,hints:true,touch:"auto",labels:"all",meter:"arc",opening:true};
 const pages={home:menu.home,setup:menu.matchSetup,lineup:menu.lineupView,db:menu.database,
   practice:menu.training,studio:menu.showroom,tour:tourPanel,coach:coaching};
-const optionIds=["level","quality","camera-mode","arena","photos","assist","hints","touch","meter","opening"];
+const optionIds=["level","quality","camera-mode","arena","photos","assist","hints","touch","labels","meter","opening"];
 const system=window.UI;
 const read=(key,fallback)=>{try{return JSON.parse(localStorage.getItem("cl27-"+key))??fallback}catch{return fallback}};
 const write=(key,data)=>{try{localStorage.setItem("cl27-"+key,JSON.stringify(data));return true}catch{return false}};
@@ -104,6 +106,12 @@ export class Game {
     window.addEventListener("keydown",e=>{
       if(this.input.mode==="game"||this.busy||e.defaultPrevented||e.isComposing||e.altKey||e.ctrlKey||e.metaKey)return;
       if(document.querySelector("dialog[open]"))return;
+      if(this.modal==="rotation"&&e.code==="KeyT"){
+        e.preventDefault();if(!e.repeat)this.resume();return;
+      }
+      if(this.modal==="pause"&&e.code==="KeyT"){
+        e.preventDefault();if(!e.repeat)this.act("rotation");return;
+      }
       if(e.code==="Escape"||this.match&&(e.code==="KeyP"||e.code==="KeyR"&&this.replay)){
         e.preventDefault();if(!e.repeat)this.back();return;
       }
@@ -487,13 +495,21 @@ export class Game {
         if(id==="start")this.act(this.gmGame?"close":"host-here");
         return;
       }
+      if(this.modal==="rotation"){
+        if(id==="start")this.resume();
+        if(id==="extra")this.act("rot-best");
+        if(id==="preferences")this.act("rot-confirm");
+        if(shoulders.includes(id)&&this.match.cfg.players===2)this.act("rot-team:"+(1-this.subState.team));
+        return;
+      }
       if(this.modal==="pause"){
+        if(id==="lb"||id==="rb"){this.act("rotation");return}
         if(id==="start")this.resume();
         if(id==="extra")this.act("stats");
         if(id==="preferences")this.prefs();
       }else if(this.modal==="results"&&["lb","rb"].includes(id)){
-        const order=["box","chart","runs"];
-        this.act("result:"+order[wrap(order.indexOf(this.resultTab)+sign,3)]);
+        const order=["box","chart","runs",...(this.match.rotations?["changes"]:[])];
+        this.act("result:"+order[wrap(order.indexOf(this.resultTab)+sign,order.length)]);
       }else if(id==="start")this.command("accept");
       return;
     }
@@ -531,7 +547,7 @@ export class Game {
     }else if(["practice","studio"].includes(this.page)){
       if(id==="lb"||id==="rb")this.act(sign<0?"kit-prev":"kit-next");
       else if(this.page==="studio"){
-        if(id==="lt"||id==="rt")this.act("role:"+wrap(this.look.role+sign,5));
+        if(id==="lt"||id==="rt")this.act("role:"+wrap(this.look.role+sign,10));
         else if(id==="extra")this.toggleSpin();
       }
     }
@@ -659,6 +675,7 @@ export class Game {
   }
   act(raw){
     const [id,x,y]=raw.split(":");
+    if(id.startsWith("rot-"))return benchAction(this,id,x);
     if(optionIds.includes(id))return this.options(id,x);
     if(this.desk&&!["back","close","full"].includes(id))return this.coachCommand(id,x);
     switch(id){
@@ -745,9 +762,12 @@ export class Game {
         this.editing.slot=0;this.redraw(true);break;
       case "apply-lineup":this.closeEdit(true);break;
       case "skip-intro":if(this.hasIntro())this.skipIntro();break;
+      case "tip-live":this.load3D("board");break;
       case "tip":if(this.setup.coach&&this.setup.n===5)this.beginDesk();else this.load3D("game");break;
-      case "again":this.load3D(this.match?.cfg.challenge?"challenge":"game");break;
+      case "again":this.load3D(this.match?.cfg.challenge?"challenge":this.match?.cfg.rosterSheets?"board":"game");break;
       case "drill":case "challenge":this.load3D(id);break;
+      case "rotation":openRotation(this,+x||0);break;
+      case "names":cycleNames(this);break;
       case "pause":this.pause();break;
       case "resume":this.resume();break;
       case "camera":this.changeCamera();break;
@@ -755,7 +775,10 @@ export class Game {
       case "replay":this.startReplay();break;
       case "stop-replay":this.stopReplay();break;
       case "playback":this.replayAction(x);break;
-      case "stats":case "result":this.resultTab=x||"box";this.showModal("results",results(this),raw);break;
+      case "splits":
+        this.shotFocus=this.match.squads[+x][+y];this.resultTab="chart";
+        this.showModal("results",results(this),"result:chart");break;
+      case "stats":case "result":this.shotFocus=null;this.resultTab=x||"box";this.showModal("results",results(this),raw);break;
       case "leave":
         if(this.match.cfg.practice)this.exitMatch();
         else this.showModal("leave",leavePrompt(this),"pause");
@@ -791,7 +814,7 @@ export class Game {
   async load3D(kind){
     if(this.busy)return;
     const tour=kind==="tour",challenge=kind==="challenge",practice=kind==="drill"||challenge,studio=kind==="studio";
-    if(kind==="game"&&this.sides.some(id=>this.starting(id).length<this.setup.n))
+    if((kind==="game"||kind==="board")&&this.sides.some(id=>this.starting(id).length<this.setup.n))
       return this.toast("阵容不完整，请补充健康球员。");
     this.busy=true;
     this.showModal("loading",`<div class="loading-game"><img src="assets/mark.svg" alt=""><div><strong>COURTLINE <em>27</em></strong><span>正在准备${studio?"展示间":practice?"训练馆":"球场"}…</span></div></div>`);
@@ -813,12 +836,14 @@ export class Game {
         this.gmError="";this.gmApplied=false;
         const clubs=practice?[CLUBS[this.look.team],CLUBS[(this.look.team+1)%CLUBS.length]]:this.sides.map(id=>this.strength(id));
         const n=practice?1:this.setup.n;
-        const m=this.match=new Match({clubs,n,period:this.setup.period,periods:4,to:practice||n===5?0:this.setup.to,
+        const rosterSheets=kind==="board"?this.sides.map((id,t)=>matchRoster(clubs[t],
+          this.starting(id),this.roster(id),window.NBA_SNAPSHOT.details)):null;
+        const m=this.match=new Match({clubs,n,rosterSheets,period:this.setup.period,periods:4,to:practice||n===5?0:this.setup.to,
           players:!practice&&this.setup.versus?2:1,difficulty:this.cfg.level,practice,challenge,
           assist:this.cfg.assist,homeSide:this.gmGame&&!this.gmGame.userHome?1:0});
         this.view.prepare(m,this.renderOptions());
         this.showPage("court");this.ready=practice?(challenge?1.25:.55):(this.cfg.opening?2.15:.34);this.personalBest=false;
-        this.frames=[snap(m)];this.resultTab="box";
+        this.frames=[snap(m)];this.resultTab="box";this.shotFocus=null;
         this.hud=new MatchHud(this);
         this.resume();
         this.audio.emit("start");
@@ -916,7 +941,7 @@ export class Game {
     }
   }
   finish(){
-    if(!this.match.cfg.practice)this.applyScore(this.match.score,"实战",this.gmGame?gameRecap(this.match):null);
+    if(!this.match.cfg.practice)this.applyScore(this.match.score,this.match.cfg.rosterSheets?"实名对局":"实战",this.gmGame?gameRecap(this.match):null);
     if(this.match.cfg.challenge&&this.match.score[0]>this.bestThree){
       this.personalBest=true;this.bestThree=this.match.score[0];
       if(!write("best-three",this.bestThree))this.notifyStorage();
@@ -950,7 +975,8 @@ export class Game {
     }
     const n=this.frames.length;
     // Render between the last two fixed ticks on high-refresh monitors.
-    const renderFrame=n>1&&m.phase==="live"&&this.frames[n-2].phase==="live"?
+    const renderFrame=n>1&&m.phase!=="final"&&this.frames[n-2].phase===m.phase&&
+      this.frames[n-2].lineupVersion===m.lineupVersion?
       sample(this.frames,n-2+clamp(this.acc/DT)):m;
     this.view.opening=this.ready&&this.cfg.opening&&!m.cfg.practice&&!matchMedia("(prefers-reduced-motion: reduce)").matches?
       clamp((this.ready-.19)/1.9):0;

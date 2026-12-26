@@ -53,17 +53,17 @@ export function makeShoes(hi){
 }
 
 const ink="#10151e",ivory="#f7f6ed";
-export function sneakers(parts,g,p,foot,kick,side,colors,air,hi){
+export function sneakers(parts,g,p,foot,kick,side,colors,air,hi,yaw=side*.121){
   const {shoe,accent,trim}=colors;
-  const rot=quat(kick+air*.21,side*.121,side*.014);
+  const rot=quat(kick+air*.21,yaw,side*.014);
   const at=(x,y,z)=>vec(x,y,z).applyQuaternion(rot).add(foot);
   const dark=new T.Color(shoe).getHSL({}).l<.51;
   const contrast=p.official?"#444853":dark?ivory:ink;
   const accentInk=accent===shoe?trim:accent;
-  const tongue=p.index===1?accentInk:dark?ink:shoe;
+  const tongue=(p.role??p.index)===1?accentInk:dark?ink:shoe;
   parts.add(g.shoe,foot,1,shoe,rot);
-  parts.add(g.sole,foot,1,p.official||p.index===2?ink:"#e6e3dc",rot);
-  parts.add(g.rubber,foot,1,p.index===1?trim:ink,rot);
+  parts.add(g.sole,foot,1,p.official||(p.role??p.index)===2?ink:"#e6e3dc",rot);
+  parts.add(g.rubber,foot,1,(p.role??p.index)===1?trim:ink,rot);
   parts.add(g.heel,foot,1,p.shoe===3?accent:trim,rot);
   parts.add(g.trim,foot,1,p.shoe%2===0?contrast:ink,rot);
   parts.ell(at(0,.053,.08),.034,.013,.082,tongue,rot.clone().multiply(quat(.607)));

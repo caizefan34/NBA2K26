@@ -170,16 +170,45 @@ function jerseyMap(p,team,dress,hi){
 
 export function jersey(p,team,dress,hi){
   const material=standard("#fff",{map:jerseyMap(p,team,dress,hi),roughness:.83});
+  const fabric=material.userData.fabric=new T.Vector4();
   material.onBeforeCompile=shader=>{
-    shader.fragmentShader=shader.fragmentShader.replace("#include <map_fragment>",`
+    // Keep both openings attached. Let the cloth between them lag the
+    // turn and fold along the waist as the player leans into a cut.
+    shader.uniforms.fabric={value:fabric};
+    shader.vertexShader=`
+      uniform vec4 fabric;
+      float gatherBand(float y){
+        return smoothstep(.013,.127,y)*(1.-smoothstep(.19,.432,y));
+      }
+      vec2 wrinkle(vec3 p){
+        float band=gatherBand(p.y);
+        float wave=56.*p.y+21.*p.x+8.*p.z+1.63*fabric.x;
+        float air=clamp(abs(fabric.x)+.63*abs(fabric.y)+.35*abs(fabric.z),0.,1.);
+        float ripple=sin(wave)+.41*sin(wave*1.46+23.*p.z-1.88*fabric.z);
+        return vec2(band*air*.0059*ripple,band*air*.181*cos(wave));
+      }
+    `+shader.vertexShader
+      .replace("#include <beginnormal_vertex>",`#include <beginnormal_vertex>
+        objectNormal.y-=wrinkle(position).y;
+        objectNormal=normalize(objectNormal);
+      `)
+      .replace("#include <begin_vertex>",`#include <begin_vertex>
+        float drag=gatherBand(position.y);
+        transformed.xz+=position.xz*(wrinkle(position).x*5.4);
+        transformed.xz-=drag*vec2(.0099*fabric.y,.013*fabric.z);
+        transformed.xz+=drag*vec2(-position.z,position.x)*.142*fabric.x;
+      `);
+    shader.fragmentShader="uniform vec4 fabric;\n"+shader.fragmentShader.replace("#include <map_fragment>",`
       #include <map_fragment>
       vec2 uvT=vMapUv;
       float collar=smoothstep(.951,1.,uvT.y);
       float shadow=1.-smoothstep(.055,.262,uvT.y);
       float shoulder=1.-smoothstep(.015,.117,abs(fract(uvT.x*2.)-.5));
       diffuseColor.rgb*=1.-.26*collar-.19*shadow-.19*shoulder*smoothstep(.4,.75,uvT.y);
+      float wet=smoothstep(.42,1.,uvT.y)*(.79+.21*cos(uvT.x*52.+uvT.y*13.));
+      diffuseColor.rgb*=1.-.103*wet*fabric.w;
     `);
   };
-  material.customProgramCacheKey=()=>"textile-v2";
+  material.customProgramCacheKey=()=>"textile-v3";
   return material;
 }

@@ -3,7 +3,7 @@ import {Athletes} from "./athletes.js";
 import {basketball} from "./arena.js";
 import {vec,quat} from "./graphics.js";
 import {Match} from "./simulation.js";
-import {CLUBS,clamp} from "./clubs.js";
+import {CLUBS,clamp,lineup} from "./clubs.js";
 
 // A shared renderer keeps the preview and the game on the same WebGL context.
 export class Studio {
@@ -22,7 +22,8 @@ export class Studio {
     view.renderer.shadowMap.enabled=false;
     this.scene.background=null;
     const m=this.m=new Match({practice:true,n:5,players:1,clubs:[club,CLUBS[1]]});
-    const p=m.all[role];
+    const p=m.all[role%5];
+    if(role>=5)Object.assign(p,lineup(club,5,true)[role%5]);
     p.id=0;p.x=p.z=0;p.angle=p.facing=this.turn;p.run=false;
     m.all=[p];m.teams=[[p],[]];m.owner=null;
     this.player=p;

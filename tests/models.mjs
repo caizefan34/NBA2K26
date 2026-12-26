@@ -20,21 +20,21 @@ try{
  await p.locator('[data-do="studio"]').click();
  await p.waitForFunction(()=>!Courtline.busy&&Courtline.studio);
  const counts=[],profiles=new Set(),start=Date.now();
- for(let i=0;i<150;i++){
+ for(let i=0;i<300;i++){
    const result=await p.evaluate(i=>{
      const a=window.Courtline;
-     a.look.team=Math.floor(i/5);a.look.role=i%5;
+     a.look.team=Math.floor(i/10);a.look.role=i%10;
      a.studio.turn=Math.sin(i)*1.1;a.studio.zoom=[0,.53,1][i%3];
      a.updateLook();a.studio.draw(.3);
      const v=a.view,r=v.renderer,gl=r.getContext();
      const invalid=v.scene.children.some(o=>!o.matrixWorld.elements.every(Number.isFinite));
-     return {...r.info.memory,invalid,profile:a.studio.player.sculpt,glError:gl.getError(),rendered:r.info.render.triangles};
+     return {...r.info.memory,invalid,profile:a.studio.player.uid,glError:gl.getError(),rendered:r.info.render.triangles};
    },i);
    assert.ok(result.rendered>1200);assert.equal(result.glError,0);assert.equal(result.invalid,false);
    profiles.add(result.profile);counts.push(result);
    if((i+1)%30===0)console.log(i+1,"profiles",result.geometries,"geometries",result.textures,"textures");
  }
- assert.equal(profiles.size,150);
+ assert.equal(profiles.size,300);
  const cleared=await p.evaluate(()=>{
    const a=window.Courtline;
    a.back();return {...a.view.renderer.info.memory};
@@ -42,5 +42,5 @@ try{
  console.log("cleared",cleared,"elapsed",(Date.now()-start)/1000,"s");
  assert.ok(cleared.geometries<=2&&cleared.textures<=2);
  assert.deepEqual(errors,[]);
- console.log("All 150 position models rendered");
+ console.log("All 300 uniform profiles rendered");
 }finally{await browser.close()}

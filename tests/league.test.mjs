@@ -113,13 +113,13 @@ test("legacy table is preserved but v1 random games do not contaminate opening n
   assert.equal(f.state.legacyTable.find(t=>t[0]==="NYK")[1],53);
   assert.equal(f.userTeam().wins,0);
 });
-test("529 unique NBA roster entries, crew and draft pools stay separate",()=>{
+test("526 unique NBA roster entries, crew and draft pools stay separate",()=>{
   const e=season("PHI"),teams=Object.values(e.state.league);
   const roster=teams.flatMap(t=>t.roster);
   assert.equal(teams.length,30);
-  assert.equal(roster.length,529);
-  assert.equal(new Set(roster.map(p=>p.espn)).size,529);
-  assert.equal(roster.filter(p=>p.snapshotStats).length,497);
+  assert.equal(roster.length,526);
+  assert.equal(new Set(roster.map(p=>p.espn)).size,526);
+  assert.equal(roster.filter(p=>p.snapshotStats).length,496);
   assert.equal(roster.filter(p=>p.realSalary).length,312);
   for(const p of roster)assert.ok(Number.isFinite(p.salary)&&p.salary>0);
   for(const p of [...e.state.freeAgents,...e.state.draftProspects])assert.ok(!roster.some(q=>p.name===q.name));

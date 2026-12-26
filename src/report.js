@@ -1,13 +1,14 @@
+import {boxPlayers} from "./rotation.js";
 import {CLUB} from "./clubs.js";
 import {label,photo} from "./league.js";
 import {esc,click,ico,icon,percent,colorVars} from "./kit.js";
 
-// Live play remains a team / position box. Only coach and simulation boxes
-// have roster identities, so there is no invented mapping to a real person.
+// Only statistical rosters carry league identities. Pickup games
+// record the uniform and team line separately from the season averages.
 export function gameRecap(m){
   const h=m.cfg.homeSide||0,a=1-h;
   const ids=m.cfg.clubs.map(c=>c.id);
-  const rows=m.all.map(p=>[p.id,{name:p.name,team:ids[p.team],...p.stats}]);
+  const rows=[0,1].flatMap(t=>boxPlayers(m,t).map(p=>[p.uid,{name:p.fullName||p.name,espn:p.espn||null,team:ids[t],seconds:p.seconds,plus:p.plus,number:p.number,...p.stats}]));
   return {totalH:m.score[h],totalA:m.score[a],homeId:ids[h],awayId:ids[a],
     quarters:m.splits.map((s,i)=>({q:i+1,home:s.pts[h],away:s.pts[a]})),boxScore:Object.fromEntries(rows)};
 }
@@ -48,9 +49,9 @@ function section(a,book,team,post){
       ${info("实名场均得分",average(scoring,confirmed.length))}
       ${info("场均得分王",leaders[0]?esc(label(leaders[0])):"—")}
     </div>
-    <p class="fine">场均数据只统计本队在执教、解说和模拟中的出场。3D 实战计入战绩，按位置查看单场统计。</p>
+    <p class="fine">场均统计包括实名对局、执教、解说和模拟。3D 实战计入战绩，单场可按球衣号码查看。</p>
     ${leaders.length?table(["球员","出场","得分","篮板","助攻","三分命中","投篮","命中率"],leaders.map(row).join("")):
-      `<div class="report-empty">暂无实名出场。执教或模拟一场比赛即可查看。${click("book:fixtures","查看赛程","outline")}</div>`}`;
+      `<div class="report-empty">暂无实名出场。打一场实名对局、执教或模拟即可查看。${click("book:fixtures","查看赛程","outline")}</div>`}`;
 }
 export function upcoming(engine,team){
   const s=engine.state,future=[];
@@ -89,12 +90,15 @@ function summary(a,g,team){
   const line=[g.homeScore,g.awayScore],anonymous=g.source==="实战";
   const sheets=[h,1-h].map(t=>{
     const id=t?g.awayId:g.homeId, players=g.players[t];
-    const row=([name,espn,pts,reb,ast,made,fg,three,ftm,fta])=>`<tr><td>${identity(a,{name,espn},anonymous)}</td>
+    const showMinutes=players.some(p=>p[10]!=null),details=players.some(p=>p[11]!=null);
+    const row=([name,espn,pts,reb,ast,made,fg,three,ftm,fta,seconds,plus,stl,blk,tov,pf])=>`<tr><td>${identity(a,{name,espn},anonymous)}</td>
+       ${showMinutes?"<td>"+(seconds==null?"—":Math.floor((seconds+1e-6)/60)+":"+String(Math.floor((seconds+1e-6)%60)).padStart(2,"0"))+"</td>":""}
        <td>${pts}</td><td>${reb}</td><td>${ast}</td><td>${made} / ${fg}</td><td>${three}</td>
-       <td>${ftm==null?"—":ftm+" / "+fta}</td></tr>`;
+       <td>${ftm==null?"—":ftm+" / "+fta}</td>
+       ${details?[stl,blk,tov,pf,plus>0?"+"+plus:plus].map(x=>`<td>${esc(x??"—")}</td>`).join(""):""}</tr>`;
     return `<div class="book-club" style="${colorVars(CLUB[id])}">
       <h3>${id}　${club(id)}<span>${t?"客场":"主场"}　·　${line[t]} 分</span></h3>
-      ${players.length?table([anonymous?"位置":"球员","得分","篮板","助攻","投篮","三分命中","罚球"],
+      ${players.length?table([anonymous?"场上球员":"球员",...(showMinutes?["时间"]:[]),"得分","篮板","助攻","投篮","三分命中","罚球",...(details?["抢断","盖帽","失误","犯规","+/-"]:[])],
         players.slice().sort((a,b)=>b[2]-a[2]).map(row).join("")):"<p>此场只记录了比分。</p>"}</div>`;
   });
   return `<div class="book-top"><span>${esc(g.date)}　/　${esc(g.round)}　·　${esc(g.source)}</span>

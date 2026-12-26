@@ -10,7 +10,7 @@ const executablePath=[process.env.CHROME_PATH, "C:/Program Files/Google/Chrome/A
   "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"].find(p=>p&&existsSync(p));
 if(!executablePath)throw Error("Set CHROME_PATH");
 const browser=await chromium.launch({headless:true,executablePath,args:["--enable-webgl","--enable-unsafe-swiftshader"]});
-const capture=process.env.CAPTURE_DIR,baseline=process.env.BASELINE==="1";
+const capture=process.env.CAPTURE_DIR,baseline=process.env.BASELINE==="1",board=process.env.ROSTER==="1";
 if(capture)mkdirSync(capture,{recursive:true});
 try{
  const p=await browser.newPage({viewport:{width:1280,height:720}});
@@ -20,13 +20,24 @@ try{
  await p.addInitScript(()=>localStorage.setItem("cl27-settings",JSON.stringify({photos:false,volume:0,quality:1})));
  await p.goto(process.env.GAME_URL||pathToFileURL(resolve("index.html")).href);
  const act=id=>p.locator(`[data-do="${id}"]:not([inert] *)`).first().click();
- await act("quick");await act("tip");
+ await act("quick");await act(board?"tip-live":"tip");
  await p.waitForFunction(()=>window.Courtline?.match?.elapsed>0);
  if(baseline){
    await p.keyboard.press("KeyB");
    await p.waitForFunction(()=>Courtline.view.settings.camera==="baseline");
    console.log("Playing with the baseline camera and screen-relative movement");
  }
+ // Exercise the real pause key, a timeout and a substitution, keeping the
+ // clock, roster and stats under control of the game.
+ await p.keyboard.press("KeyT");await p.waitForFunction(()=>Courtline.modal==="rotation");
+ const freeze=await p.evaluate(()=>Courtline.match.time);
+ await act("rot-time");await act("rot-out:2");
+ const id=await p.evaluate(()=>Courtline.subState.uid);
+ await act("rot-in:"+encodeURIComponent(id));await act("rot-confirm");
+ const verified=await p.evaluate(()=>{const m=Courtline.match;return [m.time,m.timeouts[0],m.teams[0][2].uid,m.transactions.length]});
+ assert.deepEqual(verified,[freeze,2,id,2]);console.log("Substitution",id,"verified at",freeze);
+ if(capture)await p.screenshot({path:join(capture,"change.png")});
+ await p.keyboard.press("KeyT");await p.waitForFunction(()=>!Courtline.paused);
  let last=0,printed=0,hits=0,held=new Set();
  const start=Date.now();
  const update=async keys=>{
@@ -70,12 +81,16 @@ try{
  const result=await p.evaluate(()=>{
   const a=window.Courtline,m=a.match;
   return {phase:m.phase,score:m.score,elapsed:m.elapsed,stats:[m.summary(0),m.summary(1)],quarters:m.splits.map(s=>s.pts),
-    events:m.history.length,record:a.record,gl:a.view.renderer.info.memory};
+    events:m.history.length,record:a.record,gl:a.view.renderer.info.memory,
+    played:m.squads.map(list=>list.filter(p=>p.played).length),substitutions:m.transactions.filter(r=>!r.pause).length,
+    seconds:m.squads.map(list=>list.reduce((sum,p)=>sum+p.seconds,0))};
  });
  console.log("FINAL",JSON.stringify(result),"key downs",hits,"seconds",(Date.now()-start)/1000);
  assert.equal(result.phase,"final");assert.ok(result.quarters.length>=4);
  assert.notEqual(result.score[0],result.score[1]);
  assert.ok(result.elapsed>=240);assert.equal(result.record.games,1);
+ assert.ok(result.played[0]>=6);assert.ok(result.substitutions>0);
+ for(const value of result.seconds)assert.ok(Math.abs(value-(240+30*(result.quarters.length-4))*5)<.001);
  for(let t=0;t<2;t++){
    const s=result.stats[t];
    assert.equal(s.pts,result.score[t]);

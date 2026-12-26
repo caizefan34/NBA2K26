@@ -48,6 +48,6 @@ export function visiblePossession(m){
 // before the next dribble. The collision body stays in its original space.
 export function facePass(p,action){
   if(!action||action.toId!==p.id)return p;
-  const angle=p.angle+shortest(action.angle-p.angle)*.87*action.catchStep;
+  const angle=p.angle+clamp(shortest(action.angle-p.angle)*.87,-1.08,1.08)*action.catchStep;
   return {...p,angle,facing:angle};
 }

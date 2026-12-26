@@ -2,6 +2,7 @@ import * as T from "three";
 import {PI,mesh,vec,flat,canvas,texture,disposeTree} from "./graphics.js";
 import {visiblePossession} from "./handling.js";
 import {Telecast} from "./telecast.js";
+import {Diagram} from "./diagram.js";
 import {Athletes} from "./athletes.js";
 import {buildArena,basketball} from "./arena.js";
 import {clamp,mix} from "./clubs.js";
@@ -89,7 +90,7 @@ export class CourtView{
     disposeTree(this.scene);
     this.camera.up.set(0,1,0);this.camera.userData.endline=0;this.axis=0;
     this.scene.background=null;this.scene.fog=null;
-    this.updateCourt=null;this.drawShadow=null;this.rings=null;this.athletes=null;this.ball=null;
+    this.updateCourt=null;this.drawShadow=null;this.rings=null;this.diagram=null;this.athletes=null;this.ball=null;
     this.renderer.info.autoReset=true;
     this.renderer.renderLists.dispose();
   }
@@ -104,8 +105,13 @@ export class CourtView{
     const team=m.cfg.clubs[m.cfg.homeSide||0];
     this.updateCourt=buildArena(this.scene,team,settings.arena,settings.quality,m.cfg.clubs[m.cfg.homeSide?0:1]);
     this.rings=[0,1].slice(0,m.cfg.challenge?0:m.cfg.players).map(t=>indicator(this.scene,t));
-    this.athletes=new Athletes(this.scene,m);
-    this.drawShadow=contact(this.scene,this.athletes.soles.length);
+    if(m.cfg.rosterSheets){
+      this.diagram=new Diagram(this.scene,m);
+      this.drawShadow=contact(this.scene,0);
+    }else{
+      this.athletes=new Athletes(this.scene,m);
+      this.drawShadow=contact(this.scene,this.athletes.soles.length);
+    }
     this.ball=basketball(this.scene);
     this.render(m,0.01);
   }
@@ -181,6 +187,11 @@ export class CourtView{
       dest.set(0,.03,.36);
       const range=Math.max(10.6,17.47/aspect);
       from.set(0,range/Math.tan(lens*Math.PI/360),4.17);
+    }else if(m.cfg.rosterSheets&&mode==="default"&&!replay){
+      const bias=clamp((dir*b.x+1)/5);
+      dest.set(clamp(b.x*.69+dir*(1.29+1.12*bias),-9.5,9.5),.32,b.z*.194+.3);
+      lens=40;
+      from.set(dest.x*.9,19.75*zoom,8.72*zoom+b.z*.18);
     }else if(m.cfg.challenge&&!replay&&!high){
       const p=m.all[0],q=Math.abs(p.z),s=Math.sign(p.z)||1;
       const factor=(tight?.89:1)*zoom;
@@ -240,8 +251,13 @@ export class CourtView{
     m=visiblePossession(m);
     this.frame(m,delta,this.settings.camera,replay);
     this.updateCourt(m,this.camera);
-    this.athletes.draw(m);
-    this.drawShadow(m,this.athletes.soles,this.athletes.staff);
+    if(this.diagram){
+      this.diagram.draw(m,this.camera);
+      this.drawShadow(m);
+    }else{
+      this.athletes.draw(m);
+      this.drawShadow(m,this.athletes.soles,this.athletes.staff);
+    }
     for(const ring of this.rings)ring(replay?{units:[]}:m);
     const b=m.ball;
     this.ball.position.set(b.x,b.y,b.z);this.ball.rotation.set(b.spin*0.45,b.spin*0.14,b.spin*0.96);

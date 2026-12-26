@@ -161,3 +161,11 @@
  .cl .compare-pair-more .go,.cl .compare-pair-more .compare-button{font-size:12px;gap:.17em;padding:.44em .75em}
  .compare-tip{display:block;font-size:.9em}
 }
+
+.file-extra{display:flex;flex-direction:column;gap:.73em}
+.file-extra>div{display:flex;gap:1.4em;flex-wrap:wrap;padding-block:.7em;border-block:1px solid #ffffff24;color:#e2e5ee;font-size:.91em}
+.file-extra dl{margin:0;padding:0;display:grid;grid-template-columns:repeat(6,minmax(0,1fr))}
+.file-extra dt{color:#b5c2ce;font-size:.8em}
+.file-extra dd{font:800 1.39em var(--score);margin:.12em 0 0;font-variant-numeric:tabular-nums}
+.player-file .folio-info{gap:clamp(10px,1.61vh,22px);padding-block:1.5em}
+@media(max-width:900px){.file-extra dd{font-size:1.13em}}

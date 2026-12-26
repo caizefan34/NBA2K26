@@ -51,7 +51,7 @@ try{
  };
  p.on("request",r=>{if(/^https?:/.test(r.url()))faults.push(r.url().slice(0,80))});
  await act("rosters");
- assert.equal(await p.locator(".db-card").count(),529);
+ assert.equal(await p.locator(".db-card").count(),526);
  assert.equal(await p.locator("#db-focus .collector").count(),1);
  for(const s of sizesWide){
    await resize(s);
@@ -79,7 +79,7 @@ try{
  await wait("Courtline.input.padActive");await pad(5);assert.equal(await evaluate(()=>Courtline.dbIndex),2);
  await pad(2);await wait("Courtline.compareId");await key("x");
  await act("back");
- check("529 players, combined filters, compare across searches, controller, keyboard and",sizesWide.length,"sizes");
+ check("526 players, combined filters, compare across searches, controller, keyboard and",sizesWide.length,"sizes");
  await act("gm");await pad(5);assert.equal(await p.locator(".team-card").count(),15);
  await by("[data-conf=all]");
  for(const id of await p.locator(".team-card").evaluateAll(items=>items.map(i=>i.dataset.id))){

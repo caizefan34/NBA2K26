@@ -1,5 +1,6 @@
 // Localized display names for the roster snapshot. Keep the source spellings as stable keys.
 export const translated={
+  "Gary Trent Jr.": "小加里·特伦特",
   "Jalen Johnson": "杰伦·约翰逊",
   "Dyson Daniels": "戴森·丹尼尔斯",
   "Nickeil Alexander-Walker": "尼基尔·亚历山大-沃克",

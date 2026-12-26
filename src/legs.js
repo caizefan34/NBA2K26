@@ -42,7 +42,7 @@ export class Legs {
     const g=geometry();
     const rgb=new Float32Array(count*6);
     for(let leg=0;leg<2;leg++){
-      const compress=p.index===2||p.index===4||(p.index===0&&leg);
+      const compress=(p.role??p.index)===2||(p.role??p.index)===4||((p.role??p.index)===0&&leg);
       const base=new T.Color(compress?"#191e2d":skin);
       for(let i=0;i<count;i++){
         const y=vertices[3*i+1],z=vertices[3*i+2];
@@ -57,7 +57,7 @@ export class Legs {
     // The sock follows the deformed shin in rest space, including the cuff and knit.
     cloth.onBeforeCompile=shader=>{
       shader.uniforms.sockTrim={value:new T.Color(trim)};
-      shader.uniforms.sockTop={value:[-.692,-.745,-.663,-.70,-.728][p.index]};
+      shader.uniforms.sockTop={value:[-.692,-.745,-.663,-.70,-.728][(p.role??p.index)]};
       shader.vertexShader="varying vec3 restLeg;\n"+shader.vertexShader
         .replace("#include <begin_vertex>","#include <begin_vertex>\n restLeg=position;");
       shader.fragmentShader="varying vec3 restLeg;\nuniform vec3 sockTrim;\nuniform float sockTop;\n"+shader.fragmentShader

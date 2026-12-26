@@ -18,7 +18,8 @@
     "arenas": "node tests/arenas.mjs",
     "atlas": "node scripts/atlas.mjs",
     "endline": "node tests/endline.mjs",
-    "franchise": "node tests/front-office.mjs"
+    "franchise": "node tests/front-office.mjs",
+    "courtside": "node tests/courtside.mjs"
   },
   "dependencies": {
     "@fontsource/anton": "6.0.0",

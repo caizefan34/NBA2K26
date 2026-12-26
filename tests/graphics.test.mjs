@@ -145,10 +145,10 @@ test("Pass and catch are drawn hand to hand in live play and replay without chan
   assert.equal(visiblePossession(m),m);
 });
 
-test("Blink, effort, breathing and celebration are bounded and replayable for all 150 profiles",()=>{
+test("Blink, effort, breathing and celebration are bounded and replayable for all 300 profiles",()=>{
   assert.equal(deltas.length,n*6*4);
   for(let j=0;j<4;j++)assert.ok(deltas.subarray(j*n*6,(j+1)*n*6).some(x=>x));
-  for(let sculpt=0;sculpt<150;sculpt++){
+  for(let sculpt=0;sculpt<300;sculpt++){
     const p={sculpt,run:false,energy:1,celebrate:0};
     let peak=0;
     for(let i=0;i<320;i++){

@@ -74,6 +74,37 @@ for key,tid in zip(teams,ids):
     assert len(roster)>=12
     rosters[tid]=sorted(roster,key=lambda a:-a[6])
     rows+=roster
+# The league publishes numbers as text. A blank, "0" and "00" are
+# different. Use a crosswalk keyed by ID only for its exact snapshot date.
+sheet=json.loads(Path(__file__).with_name("nba-20261226.json").read_text(encoding="utf8"))
+official=dates=={sheet["date"]}
+details={}
+if official:
+    cached={r[0]:r for r in rows}
+    current_ids=set()
+    for tid in ids:
+        group=[]
+        for pid,jersey,pos,cm,lb,dob,age,pro in sheet["players"][tid]:
+            assert pid not in current_ids
+            current_ids.add(pid)
+            a,info=now.get(pid,({},{}))
+            if pid in cached:
+                row=cached[pid]
+                row[2:6]=[pos,jersey,age,cm]
+            else:
+                stats=([round(info[k],1) for k in ["avgPoints","avgRebounds","avgAssists"]]+[int(info["gamesPlayed"])]) if info else None
+                row=[pid,a["displayName"],pos,jersey,age,cm,*rate(pid),None,stats]
+            group.append(row)
+            def metric(key,attempts=None):
+                if key not in info or (attempts and not info.get(attempts)):return None
+                return round(info[key],1)
+            details[pid]=dict(dob=dob,kg=round(lb*.45359237,1) if lb else None,pro=pro,
+              fg=metric("fieldGoalPct","fieldGoalsAttempted"),three=metric("threePointFieldGoalPct","threePointFieldGoalsAttempted"),
+              ft=metric("freeThrowPct","freeThrowsAttempted"),mins=metric("avgMinutes"),
+              stl=metric("avgSteals"),blk=metric("avgBlocks"),attempt3=metric("avgThreePointFieldGoalsAttempted"))
+        rosters[tid]=sorted(group,key=lambda a:-a[6])
+    rows=[r for team in rosters.values() for r in team]
+    assert len(rows)==len(current_ids)==526
 names={r[1] for r in rows}
 pool=[]
 for pid,(a,s) in last.items():
@@ -98,9 +129,9 @@ for n,entry in enumerate(board.select(".mock-row")):
     if len(draft)>=60:break
 assert len(draft)>=20
 assert len(dates)==1, "Snapshot has multiple retrieval dates"
-result={"date":dates.pop(),"season":"2026–27","coaches":coaches,"rosters":rosters,"free":pool,"draft":draft}
+result={"date":dates.pop(),"season":"2026–27","coaches":coaches,"rosters":rosters,"details":details,"source":"NBA + ESPN" if official else "ESPN","free":pool,"draft":draft}
 Path("rosters.js").write_text("// Text and numeric data only. Sources and rating formula in scripts/roster.py.\nconst NBA_SNAPSHOT = "+
-    json.dumps(result,ensure_ascii=False,separators=(',',':')).replace('],["','],\n["')+";\nwindow.NBA_SNAPSHOT=NBA_SNAPSHOT;\n",encoding="utf8",newline="\n")
+    json.dumps(result,ensure_ascii=False,separators=(',',':')).replace('],["','],\n["').replace('},"','},\n"')+";\nwindow.NBA_SNAPSHOT=NBA_SNAPSHOT;\n",encoding="utf8",newline="\n")
 print("unique active IDs",len(current_ids),"stats",sum(bool(r[-1]) for r in rows),"known salaries",sum(bool(r[-2]) for r in rows),"coaches",len(coaches),"free",len(pool),"draft",len(draft))
 print([(a[1],a[6]) for a in sorted(rows,key=lambda a:-a[6])[:20]])
 print("draft preview",draft[:2])

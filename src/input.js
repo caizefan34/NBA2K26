@@ -16,9 +16,9 @@ export class Controls {
       if(e.isComposing||e.ctrlKey||e.metaKey||e.altKey)return;
       if(e.code==="F11"){e.preventDefault();if(!e.repeat)this.commands("full");return}
       if(this.mode!=="game")return;
-      if(["Escape","KeyP","KeyC","KeyR","KeyB"].includes(e.code)){
+      if(["Escape","KeyP","KeyC","KeyR","KeyB","KeyT","KeyN"].includes(e.code)){
         e.preventDefault();
-        if(!e.repeat)this.commands(({KeyC:"camera",KeyR:"replay",KeyB:"baseline"})[e.code]||"pause");
+        if(!e.repeat)this.commands(({KeyC:"camera",KeyR:"replay",KeyB:"baseline",KeyT:"rotation",KeyN:"names"})[e.code]||"pause");
         return;
       }
       if([...[...Object.values(layouts[0]),...Object.values(layouts[1])],"Digit1","Digit2","Digit3","Digit4","Digit5"].includes(e.code)){

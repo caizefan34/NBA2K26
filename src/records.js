@@ -72,6 +72,7 @@ function figures(p){
 }
 function about(a,p,t,detail){
  const pin=p.espn&&recordFor(p.espn);
+ const bio=window.NBA_SNAPSHOT.details?.[p.espn];
  const order=directory.reduce((rank,q)=>rank+(q.ovr>p.ovr?1:0),1);
  return `<div class="folio-info">
   <div class="folio-identity"><div><div class="folio-kicker">${t.id}　/　${pos(p)}　·　#${no(p)}</div>
@@ -80,13 +81,21 @@ function about(a,p,t,detail){
   <div class="folio-measure"><span>${age(p)}</span><span>${stature(p)}</span><span>${p.realSalary?"年薪":"估算年薪"}　${money(p.salary)}</span></div>
   <div class="folio-stat-title"><strong>常规赛</strong><i></i><span>2026–27</span></div>
   ${figures(p)}
+  ${detail&&bio?profileDetails(bio):""}
   <div class="folio-ranks"><div>${bar("进攻",p.off)+bar("防守",p.def)}</div>${pin&&!p.evolving?`<div class="league-place"><strong><i>#</i>${order}</strong><small>综合排名</small></div>`:""}</div>
   <div class="folio-ops">
    ${detail?(pin?go("set-cover",a.coverId===String(p.espn)?"恢复默认封面":"设为首页球星","pin-cover"):""):
      go("card:"+p.espn,"完整档案")+click("db-compare",icon("swap",19)+"对比","compare-button")}
   </div>
-  ${detail?`<small class="source-note">ESPN　/　${rosterDate}　·　能力值由游戏估算，缺失数据标为 —。${p.evolving?"能力为当前王朝存档，常规赛数据为名单快照。":""}</small>`:""}
+  ${detail?`<small class="source-note">NBA / ESPN　/　${rosterDate}　·　能力值由游戏估算，缺失数据标为 —。${p.evolving?"能力为当前王朝存档，常规赛数据为名单快照。":""}</small>`:""}
  </div>`;
+}
+function profileDetails(d){
+ const pc=n=>n==null?"—":n+"%";
+ const extra=[["时间",d.mins],["抢断",d.stl],["盖帽",d.blk],["投篮",pc(d.fg)],["三分",pc(d.three)],["罚球",pc(d.ft)]];
+ return `<section class="file-extra">
+   <div><span>${d.dob} 出生</span><span>${d.kg?d.kg+" kg":"体重 —"}</span><span>${d.pro===0?"新秀":d.pro+" 年球龄"}</span></div>
+   <dl>${extra.map(([k,v])=>`<div><dt>${k}</dt><dd>${val(v)}</dd></div>`).join("")}</dl></section>`;
 }
 export function playerView(a,p){
  const t=CLUB[p.teamId]||CLUB.GSW;

@@ -3,8 +3,8 @@ import {type,poly,star} from "./lettering.js";
 import {drawMark} from "./crest.js";
 
 const cream="#fffbf0",ink="#0e1522";
-// Preserve light/dark contrast against a gold home uniform. All jersey numbers
-// are position slots. No player portrait, surname or roster ID enters a kit.
+// Preserve light/dark contrast against a gold home uniform. Reserve players keep
+// their own uniform number when taking over another player's controls.
 export function kitColors(team,home,host){
   const gold=home&&team.id==="LAL",colored=home||host?.id==="LAL";
   const kit=gold?team.trim:colored?team.color:"#f6f6f5";
@@ -62,7 +62,7 @@ export function wordmark(c,p,team,dress,front,arc){
   if(front&&id==="GSW"&&bridge(c,n,dress))return;
   const name=VENUES[id].nickname;
   c.save();c.translate(0,front?140:105);
-  if(!front)arc(c,team.id,194,40,accent,edge);
+  if(!front)arc(c,p.shirt||team.id,225,40,accent,edge);
   else if(id==="LAL"||id==="SAC"){
     c.save();c.transform(1,-.115,-.16,1,0,0);
     type(c,id==="LAL"?"LAKERS":"Kings",0,0,261,58,fg,id==="SAC"?"script":"serif",edge);

@@ -169,8 +169,10 @@ const cosmetics=`
 function skinMaterial(p,hi){
   const mat=standard(complexion[p.skin],{roughness:hi?.507:.47});
   const collar=mat.userData.collar=new T.Matrix3();
+  const gloss=mat.userData.gloss={value:0};
   const moods=mat.userData.moods=new T.Vector4(0,0,0,0);
   mat.onBeforeCompile=shader=>{
+    shader.uniforms.gloss=gloss;
     shader.uniforms.collar={value:collar};
     shader.uniforms.moods={value:moods};
     shader.uniforms.chinType={value:p.beard??0};
@@ -192,14 +194,19 @@ function skinMaterial(p,hi){
         vProfile=profileData;
         transformed+=moods.x*lidDelta+moods.y*effortDelta+moods.z*breathDelta+moods.w*cheerDelta;
         transformed=mix(transformed,collar*transformed,neckWeight(position));`);
-    shader.fragmentShader=cosmetics+"\n"+shader.fragmentShader
+    shader.fragmentShader="uniform float gloss;\n"+cosmetics+"\n"+shader.fragmentShader
       .replace("#include <color_fragment>","#include <color_fragment>\n diffuseColor.rgb=surface(diffuseColor.rgb);")
       .replace("#include <roughnessmap_fragment>",`#include <roughnessmap_fragment>
           float grainMask=grain(floor(vProfile.xy*184.));
-          roughnessFactor=mix(roughnessFactor-.061*grainMask,.89,strandMask);
+          vec2 faceUv=vec2(abs(vProfile.x),vProfile.y);
+          float sweat=(island(faceUv,vec2(.202,.312),vec2(.55,.203))+
+                    island(faceUv,vec2(.399,-.16),vec2(.241,.153))+
+                    island(faceUv,vec2(.022,-.084),vec2(.122,.246)))*
+                    smoothstep(.42,.805,vProfile.z)*gloss;
+          roughnessFactor=mix(max(.239,roughnessFactor-.055*grainMask-.147*sweat),.89,strandMask);
       `);
   };
-  mat.customProgramCacheKey=()=>"courtline-skin-1";
+  mat.customProgramCacheKey=()=>"courtline-skin-2";
   return mat;
 }
 const smooth=(lo,hi,x)=>{const t=clamp((x-lo)/(hi-lo));return t*t*(3-2*t)};

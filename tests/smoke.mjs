@@ -53,7 +53,7 @@ try {
  assert.equal(await get("!!localStorage.getItem('cl27-picks')"),true);
  await act("athlete:0:0");assert.equal(await p.locator(".profile-copy").count(),1);
  await p.keyboard.press("Escape");await act("back");await act("rosters");
- assert.equal(await p.locator(".db-card").count(),529);
+ assert.equal(await p.locator(".db-card").count(),526);
  for(const [query,name] of [["字母哥","Giannis Antetokounmpo"],["Curry","Stephen Curry"],["杨瀚森","Yang Hansen"],["约老师","Nikola Jokic"]]){
    await p.fill("#db-q",query);assert.ok((await p.locator("#db-list").innerText()).includes(name));
  }

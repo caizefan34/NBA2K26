@@ -1,10 +1,12 @@
+import {boxPlayers} from "./rotation.js";
+import {minutes} from "./bench-ui.js";
 import {clamp} from "./clubs.js";
 import {crest} from "./crest.js";
 import {faceoff,broadcastScore,shootingMeter,paintMeter,released,breakMenu} from "./broadcast-ui.js";
 import {diagram,LENGTH} from "./court.js";
 import {gameTime as timeLabel,shotTime} from "./timeboard.js";
 import {range,RACKS,RACK_SIZE,SHOTS} from "./simulation.js";
-import {el,ico,click,go,hint,percent,colorVars,icon} from "./kit.js";
+import {el,ico,click,go,hint,percent,colorVars,icon,esc} from "./kit.js";
 
 const txt=(node,v)=>{if(node&&node.textContent!==String(v))node.textContent=v};
 const container=()=>el("hud");
@@ -45,17 +47,18 @@ export class MatchHud {
     this.defense=defenseHints(this.touch,a.input.padActive);
     this.nodes.clear();
     const meter=t=>`<div class="control-id who-${t}" id="control-${t}" hidden>
-      <span class="number" id="number-${t}"></span><b id="pos-${t}"></b><span class="dir" id="dir-${t}">${t?"◀":"▶"}</span></div>
+      <span class="number" id="number-${t}"></span><b id="pos-${t}"></b><i class="control-energy" id="energy-${t}"></i><span class="dir" id="dir-${t}">${t?"◀":"▶"}</span></div>
       ${shootingMeter(a,t)}`;
     this.released=null;this.pointsUntil=[-1,-1];
-    this.root.innerHTML=`<div class="play-ui ${this.touch?"touch-screen":""}">
+    this.root.innerHTML=`<div class="play-ui ${c.rosterSheets?"roster-live":""} ${this.touch?"touch-screen":""}">
       <div class="in-game">
         <div class="situation"><b id="situation"></b><span id="location"></span></div>
-        <div class="tools">${ico("camera","camera","镜头 C")}${ico("replay","replay","即时回放 R")}${ico("pause","pause","暂停 Esc")}</div>
+        <div class="tools">${m.rotations?ico("rotation","swap","暂停换人 T"):""}${ico("camera","camera","镜头 C")}${ico("replay","replay","即时回放 R")}${ico("pause","pause","暂停 Esc")}</div>
       </div>
       <div class="event-box" id="event-box" hidden><b id="event-lead"></b><span id="event-sub"></span></div>
       ${!c.practice&&a.cfg.opening?faceoff(a):""}
       <div class="hud-banner" id="hud-banner" hidden><span id="banner-small"></span><strong id="banner-title"></strong></div>
+      <div class="name-layer">${m.all.map(p=>`<div class="live-tag side-${p.team}" style="${colorVars(c.clubs[p.team])}" id="tag-${p.id}" hidden><span></span><b></b></div>`).join("")}</div>
       ${[0,1].slice(0,c.players).map(meter).join("")}
       <div class="live-hints" id="live-hints" ${!a.cfg.hints||this.touch?"hidden":""}></div>
       ${scorebar(a)}
@@ -76,6 +79,10 @@ export class MatchHud {
       this.until=m.elapsed+duration;
     };
     switch(e.type){
+      case "move":if(e.human&&e.style!=="cross"&&this.a.cfg.hints)
+        set(e.style==="behind"?"背后运球":"后撤步",e.style==="behind"?"换手突破":"拉开出手空间","",.61);break;
+      case "sub":set(club+"　换人",e.in+" ↑　"+e.out+" ↓","",1.8);break;
+      case "break":set(club+"　战术暂停","剩余 "+e.left+" 次　·　双方获得休息","",1.6);break;
       case "foul":set("投篮犯规",e.player+"　·　"+(e.attempts===1?"加罚 1 球":e.attempts+" 次罚球"),"red",1.9);break;
       case "line":set("罚球 "+e.current+" / "+e.total,club+"　·　"+e.player);break;
       case "shot":
@@ -93,7 +100,7 @@ export class MatchHud {
           this.pointsUntil[e.team]=m.elapsed+1.04;
         }
         if(m.cfg.challenge){set(e.points===2?"双倍球　+2":"命中　+1",RACKS[m.rack][2],"green",.65);break}
-        set(`${club}　+${e.points}`,(e.free?"罚球命中":e.dunk?"暴扣":e.great?"完美出手":e.points===3?"三分命中":"进球")+
+        set(`${club}　${e.player}　+${e.points}`,(e.free?"罚球命中":e.dunk?"暴扣":e.great?"完美出手":e.points===3?"三分命中":"进球")+
           (e.assist?"　·　"+e.assist+"助攻":m.run[e.team]>=6&&!m.cfg.practice?"　·　连得 "+m.run[e.team]+" 分":""),"green",1.58);break;
       case "turnover":set(e.reason,club+"　交换球权","red");break;
       case "block":set("封盖",club+"　·　"+e.player,"green");break;
@@ -182,15 +189,71 @@ export class MatchHud {
       const left=c.challenge?p.z>3:overlaps;
       if(this.left!==left){this.left=left;this.ui.classList.toggle("score-left",left)}
     }
+    const busy=[],labels=a.cfg.labels,scale=clamp(innerWidth/1536,.86,1.45);
+    const width=innerWidth,height=innerHeight,compact=width<790;
+    // Reserve space for the scorebug and tactical counters before laying
+    // out labels. Project two perpendicular radii for a trailing camera.
+    const chips=new Map();
+    if(c.rosterSheets&&labels!=="off"){
+      if(this.scoreSize?.width!==width||this.scoreSize?.height!==height){
+        const rect=this.ui.querySelector(".scorebar").getBoundingClientRect();
+        if(rect.width>0)this.scoreSize={width,height,w:rect.width,h:rect.height};
+      }
+      for(const p of m.all){
+        const center=v.project(p.x,.141,p.z);
+        const A=v.project(p.x+.415,.141,p.z),B=v.project(p.x,.141,p.z+.415);
+        const rx=Math.hypot(center.x-A.x,center.x-B.x),ry=Math.hypot(center.y-A.y,center.y-B.y);
+        chips.set(p.id,{...center,rx,ry});
+        busy.push([center.x,center.y-ry-3,rx+1,ry*2+7]);
+      }
+    }
+    if(this.scoreSize&&c.rosterSheets&&!this.touch){
+      const w=this.scoreSize.w+width*.029,h=this.scoreSize.h+height*.045;
+      busy.push([this.left?w/2:width-w/2,height-h,w/2,h]);
+    }
     for(let t=0;t<c.players;t++){
       const p=m.units[t],pos=v.project(p.x-endline*.59,0,p.z+(endline?0:.59));
       const id=get("control-"+t);
-      id.hidden=c.challenge||free&&t!==m.poss||Math.abs(pos.depth)>1||pos.y<0||pos.y>innerHeight-8||a.ready>0;
+      if(chips.has(p.id))pos.y=chips.get(p.id).y+chips.get(p.id).ry+7*scale;
+      id.hidden=labels==="off"||c.challenge||free&&t!==m.poss||Math.abs(pos.depth)>1||pos.y<0||pos.y>innerHeight-8||a.ready>0;
       if(!id.hidden){
         id.style.transform=`translate3d(${Math.round(clamp(pos.x,46,innerWidth-46))}px,${Math.round(Math.min(pos.y,innerHeight-32))}px,0) translateX(-50%)`;
-        txt(get("number-"+t),c.players===2?"P"+(t+1):p.index+1);txt(get("pos-"+t),p.name);
+        txt(get("number-"+t),c.players===2?"P"+(t+1):p.number);txt(get("pos-"+t),p.tag);
+        get("energy-"+t).style.width=Math.round(p.energy*100)+"%";
+        get("energy-"+t).classList.toggle("tired",p.energy<.39);
+        busy.push([pos.x,pos.y,30+7*p.tag.length,33*scale]);
       }
       paintMeter(this,t,p,free);
+    }
+    // Keep nameplates below the feet. The ball handler and controlled
+    // players take priority in a crowded paint.
+    for(let pass=0;pass<2;pass++)for(const p of m.all){
+      if((pass===0)!==(p===m.owner))continue;
+      const tag=get("tag-"+p.id);
+      if(labels==="off"||labels==="active"||c.practice||a.ready>0||m.phase==="period"||
+        m.units.slice(0,c.players).includes(p)||labels==="team"&&p.team>=c.players){tag.hidden=true;continue}
+      const at=v.project(p.x-endline*.31,0,p.z+(endline?0:.31));
+      const r=clamp((19+6.3*p.tag.length)*scale,22,77),h=(compact?16:21)*scale;
+      if(Math.abs(at.depth)>1||at.y<38||at.y>height-h-8||at.x<2||at.x>width-2){tag.hidden=true;continue}
+      const chip=chips.get(p.id);
+      const offY=chip?chip.ry+4:2;
+      const anchor=chip||at;
+      let x=clamp(anchor.x,r+3,width-r-3),y=anchor.y+offY;
+      let free=false;
+      const candidates=chip?[[0,offY],[0,-h-offY],[chip.rx+r+4,-h*.5],[-chip.rx-r-4,-h*.5],
+        [r*.62,offY],[-r*.62,offY],[0,offY+h+3],[0,-offY-h*2-3],
+        [r*.66,-h-offY],[-r*.66,-h-offY],[chip.rx+r+3,offY],[-chip.rx-r-3,offY]]:
+        [[0,2],[0,h+4],[0,-h]];
+      for(const [dx,dy] of candidates){
+        const sx=clamp(anchor.x+dx,r+3,width-r-3),sy=anchor.y+dy;
+        if(sy>height-h-7||sy<42||busy.some(([bx,by,bw,bh])=>Math.abs(sx-bx)<bw+r&&sy<by+bh&&sy+h>by))continue;
+        free=true;x=sx;y=sy;break;
+      }
+      if(!free){tag.hidden=true;continue}
+      tag.hidden=false;busy.push([x,y,r+2,h]);
+      tag.style.transform=`translate3d(${Math.round(x)}px,${Math.round(y)}px,0) translateX(-50%)`;
+      tag.classList.toggle("handler",p===m.owner);
+      txt(tag.firstElementChild,p.number);txt(tag.lastElementChild,p.tag);
     }
   }
 }
@@ -221,27 +284,30 @@ export function replayHud(a){
 function statsRows(m,t){
   const team=m.cfg.clubs[t];
   const all=m.summary(t);
-  const row=(name,s)=>`<tr><td>${name}</td><td>${s.pts}</td><td>${s.reb}</td><td>${s.ast}</td><td>${s.stl}</td><td>${s.blk}</td><td>${s.tov}</td><td>${s.fgm}/${s.fga}</td><td>${s.tpm}/${s.tpa}</td>${m.timed&&m.cfg.n===5?`<td>${s.ftm}/${s.fta}</td><td>${s.pf}</td>`:""}</tr>`;
+  const row=(name,s,sec,plus,id)=>{
+    const link=m.rotations&&id!=null?click("splits:"+t+":"+id,esc(name),"box-person",'title="查看此球员的出手分布"'):esc(name);
+    return `<tr><td>${link}</td>${m.rotations?`<td>${sec==null?"—":minutes(sec)}</td>`:""}<td>${s.pts}</td><td>${s.reb}</td><td>${s.ast}</td><td>${s.stl}</td><td>${s.blk}</td><td>${s.tov}</td><td>${s.fgm}/${s.fga}</td><td>${s.tpm}/${s.tpa}</td>${m.timed&&m.cfg.n===5?`<td>${s.ftm}/${s.fta}</td><td>${s.pf}</td>`:""}${m.rotations?`<td class="box-net ${plus>0?"net-up":plus<0?"net-down":""}">${plus==null?"—":plus>0?"+"+plus:plus}</td>`:""}</tr>`;
+  };
   return `<div class="box-detail" style="${colorVars(team)}">
     <div class="box-caption"><b>${team.id}　${team.city}${team.name}</b><span>命中率　${percent(all.fgm,all.fga)}</span></div>
-    <table><thead><tr>${["位置","得分","篮板","助攻","抢断","盖帽","失误","投篮","三分",...(m.timed&&m.cfg.n===5?["罚球","犯规"]:[])].map(s=>`<th>${s}</th>`).join("")}</tr></thead>
-    <tbody>${m.teams[t].map(p=>row(p.name,p.stats)).join("")}${row("全队",all)}</tbody></table>
+    <table><thead><tr>${["球员",...(m.rotations?["时间"]:[]),"得分","篮板","助攻","抢断","盖帽","失误","投篮","三分",...(m.timed&&m.cfg.n===5?["罚球","犯规"]:[]),...(m.rotations?["+/-"]:[])].map(s=>`<th>${s}</th>`).join("")}</tr></thead>
+    <tbody>${boxPlayers(m,t).map(p=>row("#"+p.number+" "+(p.fullName?p.name:p.tag),p.stats,p.seconds,p.plus,m.squads[t].indexOf(p))).join("")}${row("全队",all,null,m.score[t]-m.score[1-t])}</tbody></table>
   </div>`;
 }
 // Both teams’ attempts are oriented to the same basket for direct comparison.
-export function shotPlot(m,t){
-  const team=m.cfg.clubs[t],shots=m.shots.filter(e=>e.team===t&&!e.free);
+export function shotPlot(m,t,who=null){
+  const team=m.cfg.clubs[t],shots=m.shots.filter(e=>e.team===t&&!e.free&&(!who||e.uid===who.uid));
   const deep=shots.filter(e=>e.pts===3);
   const marks=shots.map(e=>{
     const x=80+e.z*10*(t?1:-1),y=(LENGTH-e.x*(t?-1:1))*10;
-    const title=`<title>${e.made?"命中":"未中"}　${e.pts} 分</title>`;
+    const title=`<title>${esc(m.squads[t].find(p=>p.uid===e.uid)?.name||team.id)}　${e.made?"命中":"未中"}　${e.pts} 分</title>`;
     return e.made?`<circle cx="${x}" cy="${y}" r="2.38" fill="#bcff62" stroke="#16230e" stroke-width=".52">${title}</circle>`:
       `<path transform="translate(${x},${y})" d="M-2 -2L2 2M-2 2L2 -2" stroke="#ff674a" stroke-width="1.25">${title}</path>`;
   }).join("");
   const stat=v=>`${v.filter(e=>e.made).length} / ${v.length}`;
   const length=shots.some(e=>e.x*(t?-1:1)<-0.2)?290:153;
   return `<div class="shot-chart" style="${colorVars(team)}">
-    <div class="box-caption"><b>${team.id}　${team.name}</b><span>三分　${stat(deep)}</span></div>
+    <div class="box-caption"><b>${team.id}　${who?esc(who.name):team.name}</b><span>三分　${stat(deep)}</span></div>
     <svg viewBox="0 -4 160 ${length+8}" fill="none" aria-label="${team.name} 出手图">
       <g stroke="#747984">${diagram()}</g>${marks}
     </svg>
@@ -259,12 +325,27 @@ function rackReport(m){
     return `<div><b>0${i+1}　${r[2]}</b><div>${spots.join("")}</div><span>${points} / 6</span></div>`;
   }).join("")}</div>`;
 }
+function rotationLog(m){
+ const list=m.transactions.slice().reverse().map(e=>{
+   const c=m.cfg.clubs[e.team],at=m.timed?e.period+"　"+timeLabel(e.clock):minutes(e.at);
+   const tag=e.pause?"战术暂停":e.why==="cpu"?"自动轮换":e.why==="stoppage"?"预约换人":"手动换人";
+   return `<div style="${colorVars(c)}"><i>${at}</i><b>${c.id}</b>
+     <span><small>${tag}</small>${e.pause?"双方休息":`${esc(e.in)}　接替　${esc(e.out)}`}</span>
+     <strong>${e.score.join(" – ")}</strong></div>`;
+ });
+ return `<div class="timeline shifts">${list.join("")||"<p>还没有换人或战术暂停记录。</p>"}</div>`;
+}
 function resultBody(a){
   const m=a.match,practice=m.cfg.practice,pair=practice?[0]:[0,1];
   if(m.cfg.challenge&&a.resultTab==="box")return rackReport(m);
-  if(a.resultTab==="chart")return `<div class="result-flex plots">${pair.map(t=>shotPlot(m,t)).join("")}</div>`;
+  if(a.resultTab==="changes")return rotationLog(m);
+  if(a.resultTab==="chart"){
+    const focus=a.shotFocus;
+    return `<div class="result-flex plots">${pair.map(t=>shotPlot(m,t,focus?.team===t?focus:null)).join("")}</div>`+
+       (focus?`<div class="plot-reset">${click("result:chart","显示两队全部出手","outline")}</div>`:"");
+  }
   if(a.resultTab==="runs")return `<div class="timeline">${m.history.slice().reverse().map(s=>`<div style="${colorVars(m.cfg.clubs[s.team])}"><i>${m.timed?`${s.period<=4?"Q"+s.period:"OT"+(s.period-4)}　${timeLabel(s.time)}`:"+"+s.points}</i><b>${m.cfg.clubs[s.team].id}</b>
-      <span>${s.player}　${m.cfg.challenge?(s.points===2?"双倍球":"三分命中"):s.free?"罚球命中":s.dunk?"扣篮":s.kind==="上篮"?"上篮":s.points===3?"三分命中":"两分命中"}${s.assist?"　·　"+s.assist+"助攻":""}</span>
+      <span>${esc(s.player)}　${m.cfg.challenge?(s.points===2?"双倍球":"三分命中"):s.free?"罚球命中":s.dunk?"扣篮":s.kind==="上篮"?"上篮":s.points===3?"三分命中":"两分命中"}${s.assist?"　·　"+esc(s.assist)+"助攻":""}</span>
       <strong>${s.score.join(" — ")}</strong></div>`).join("")||"<p>暂无得分记录</p>"}</div>`;
   return `<div class="result-flex">${pair.map(t=>statsRows(m,t)).join("")}</div>`;
 }
@@ -280,7 +361,7 @@ export function results(a){
       <b>${m.score[0]} <i>—</i> ${m.score[1]}</b>
       <span style="${colorVars(club[1])}">${club[1].name}${crest(club[1])}</span>`}</div>
     ${m.splits.length?`<div class="splits">${m.splits.map(g=>`<span>${g.label}　<b>${g.pts.join(" - ")}</b></span>`).join("")}</div>`:""}
-    <div class="result-tabs">${[["box",m.cfg.challenge?"各点得分":"技术统计"],["chart","出手分布"],["runs","得分记录"]].map(button).join("")}</div>
+    <div class="result-tabs">${[["box",m.cfg.challenge?"各点得分":"技术统计"],["chart","出手分布"],["runs","得分记录"],...(m.rotations?[["changes","换人记录"]]:[])].map(button).join("")}</div>
     <div class="result-scroll">${resultBody(a)}</div>
     <div class="after-actions">
       ${click("replay",icon("replay",18)+" 回放","outline",a.frames.length<4?"disabled":"")}

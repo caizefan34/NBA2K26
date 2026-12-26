@@ -266,7 +266,8 @@ class GameEngine {
     if(s.book[0]?.season!==s.season)s.book=[];
     // Pack one season of boxes, excluding repeated full play-by-play from each slot.
     const compact=t=>Object.values(recap?.boxScore||{}).filter(p=>p.team===t).map(p=>[
-      p.name,p.espn||null,p.pts,p.reb,p.ast,p.fgm,p.fga,p.three??p.tpm,p.ftm??null,p.fta??null
+      p.name,p.espn||null,p.pts,p.reb,p.ast,p.fgm,p.fga,p.three??p.tpm,p.ftm??null,p.fta??null,
+      ...(p.seconds==null?[]:[p.seconds,p.plus??null,p.stl??null,p.blk??null,p.tov??null,p.pf??null])
     ]);
     const {homeId,awayId}=s.previousGame;
     s.book.push({...s.previousGame,season:s.season,round:game?.roundLabel||"常规赛",

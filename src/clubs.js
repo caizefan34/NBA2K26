@@ -1,4 +1,5 @@
-// Team and roster metadata are kept separate from the anonymous 3D position models.
+import {uniformName} from "./players.js";
+// Team aggregates are independent from live characters and their names.
 const clubs = [
   ["NYK","NYK","纽约","尼克斯","NYK","#1d428a","#f58426",86,81,88],
   ["LAL","LAL","洛杉矶","湖人","LAL","#542c81","#fab624",89,80,81],
@@ -54,32 +55,36 @@ export function randomStream(seed){
     return ((t ^ t>>>14)>>>0)/4294967296;
   };
 }
-export function lineup(team,n){
+export function lineup(team,n,reserve=false){
   // The visual seed is a team/position slot and never a real person or their data.
   const members=[];
   for(let i=0;i<n;i++){
     const role = n===3 ? [0,2,4][i] : i;
-    const slot=team.index*5+role;
+    const slot=team.index*5+role+(reserve?150:0);
     const seeded=randomStream(1173+slot*12013);
     const attr=(base,offset)=>clamp(Math.round(base+offset+seeded()*6-3),55,98);
-    const number=role+1;
+    const number=role+1+(reserve?5:0);
     const p={
-      name:POS_LABELS[role],
+      ...uniformName(team,number),role,starter:!reserve,
       pos:positions[role],number,
       height: [1.87,1.92,1.98,2.03,2.1][role]+seeded()*0.04,
       shoot:attr(team.shoot,[3,6,0,-7,-15][role]),
       finish:attr((team.speed+team.def)*0.5,[-4,0,3,6,9][role]),
       def:attr(team.def,[-4,-3,0,4,6][role]),
       speed:attr(team.speed,[5,3,1,-3,-8][role]),
-      skin:(team.index*3+[1,4,2,0,3][role])%5,
-      face:(team.index*5+role*7)%12,
+      skin:(team.index*3+[1,4,2,0,3][role]+(reserve?2:0))%5,
+      face:(team.index*5+role*7+(reserve?5:0))%12,
       sculpt:(slot*137+49)%151, jaw:.91+seeded()*.18, brow:.94+seeded()*.13,
-      frame:.93+seeded()*.14, band:(team.index+role*2)%5===0,
-      sleeve:(team.index*3+role)%4, shoe:(team.index+role*3)%5,
+      frame:.93+seeded()*.14, band:(team.index+role*2+(reserve?2:0))%5===0,
+      sleeve:(team.index*3+role+(reserve?1:0))%4, shoe:(team.index+role*3+(reserve?3:0))%5,
       beard:(team.index*7+[1,2,0,3,1][role])%4,
       build:clamp((role-2)*0.045+seeded()*0.05,-0.08,0.13),
-      hair:(team.index*2+role)%6,
+      hair:(team.index*2+role+(reserve?3:0))%6,
     };
+    if(reserve){
+      const specialty=["speed","shoot","def","finish","def"][role];
+      for(const k of ["speed","shoot","def","finish"])p[k]=clamp(p[k]+(k===specialty?2:-6),51,98);
+    }
     members.push(p);
   }
   return members;

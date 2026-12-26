@@ -5,6 +5,7 @@ import {aliases,label,starters,clubStrength,rosterDate,profileName,pool,director
 import {tools,padHint} from "./lobby.js";
 import {crest} from "./crest.js";
 import {venueCard} from "./venue-ui.js";
+import {nameModes} from "./bench-ui.js";
 import {cameras} from "./views.js";
 export {home,modes,selectMode,brushURL} from "./lobby.js";
 
@@ -59,8 +60,10 @@ export function matchSetup(a){
         ${choice("电脑难度","level",a.cfg.level,[[0,"新秀"],[1,"职业"],[2,"全明星"]])}
         ${coach?"":choice("球场","arena",a.cfg.arena,[["main","主场馆"],["night","夜场"]])}
       </div>
-      ${go("tip",coach?"开始执教":"开始比赛","main-action")}
-      <p class="fine">${coach?"以文字和技术统计呈现比赛。球员资料照为静态图片。":"首发决定球队实力，3D 实战使用原创位置造型。"}</p>
+      ${coach?go("tip","开始执教","main-action"):`<div class="start-types">
+        ${go("tip-live","实名对局","main-action")}${go("tip","3D 实战","main-action sim-start")}
+      </div>`}
+      <p class="fine">${coach?"以文字和技术统计呈现比赛。球员资料照为静态图片。":"实名对局可手控战术棋，显示姓名和号码。3D 实战使用原创球员。"}</p>
     </div>${sidePanel(a,1)}</div>
     <footer class="game-foot"><div>${(pad?padHint("B","返回"):hint("Esc","返回"))+controls+(pad?hint("菜单",coach?"开始执教":"开始比赛"):hint("Enter",coach?"开始执教":"开始比赛"))}</div><div>${coach?"每回合均按球员能力、体力和战术计算":s.versus?"P1　WASD　/　P2　方向键　·　一只手柄默认控制 P2":"按住空格蓄力，在绿色区域松手投篮"}</div></footer>
   </div>`;
@@ -119,12 +122,13 @@ export function settings(a){
       ${choice("画质","quality",v.quality,[[0,"流畅"],[1,"均衡"],[2,"精细"]])}
       ${choice("电脑难度","level",v.level,[[0,"新秀"],[1,"职业"],[2,"全明星"]])}
       ${choice("投篮条","meter",v.meter,[["arc","弧线"],["bar","横条"],["off","关闭"]])}
+      ${choice("场上标识","labels",v.labels,nameModes)}
       ${choice("开场对阵","opening",+v.opening,[[1,"开启"],[0,"关闭"]])}
       ${choice("自动跟防","assist",+v.assist,[[1,"开启"],[0,"关闭"]])}
       ${choice("操作提示","hints",+v.hints,[[1,"开启"],[0,"隐藏"]])}
       ${choice("触屏按键","touch",v.touch,[["auto","自动"],["on","开启"],["off","隐藏"]])}
       ${choice("联网球员照","photos",+v.photos,[[1,"开启"],[0,"关闭"]])}
-      <p class="fine">均衡和精细都显示实时倒影，精细会提高阴影和倒影分辨率。帧率偏低时可选流畅。联网球员照通过 ESPN 加载，关闭后使用姓名首字母。进度保存在本机，可在王朝经理中导出存档。</p>
+      <p class="fine">均衡和精细都显示实时倒影，精细会提高阴影和倒影分辨率。帧率偏低时可选流畅。联网球员照通过 ESPN 加载，关闭后档案封面改用球衣。进度保存在本机，可在王朝经理中导出存档。</p>
     </div>
     ${go("close","完成")}
   </div>`;
@@ -133,9 +137,9 @@ export function guide(a){
   const lines=[
     ["移动","W A S D","方向键","左摇杆"],["加速","左 Shift","右 Shift","RT"],
     ["投篮 / 盖帽","空格","Enter","X"],["传球 / 切人","J","/","A"],
-    ["变向 / 抢断","K",".","B"],["挡拆 / 跟防","L",",","LB 或 LT"],
+    ["变向 / 抢断","K",".","B"],["背后运球","Shift + K","Shift + .","RT + B"],["后撤步","向后 + K","向后 + .","后拉 + B"],["挡拆 / 跟防","L",",","LB 或 LT"],
     ["指定传球 / 切人","数字 1 – 5","—","—"],["暂停","Esc / P","Esc / P","菜单键"],
-    ["镜头 / 回放","C / R","C / R","视图键 / RB"]];
+    ["镜头 / 回放","C / R","C / R","视图键 / RB"],["换人 / 球员标识","T / N","T / N","暂停后 RB / 设置"]];
   return `<div class="modal-box guide">
     <div class="dialog-title"><h2>操作指南</h2>${ico("close","cross","关闭")}</div>
     <div class="help-grid">
@@ -162,7 +166,7 @@ export function training(a){
         <div class="section-tag">LOCKER　/　选择队服</div>
         <div class="kit-toggle">${ico("kit-prev","left","上一队")}<strong>${crest(t)} ${t.city}${t.name}</strong>${ico("kit-next","right","下一队")}</div>
         <div class="kit-colors">${CLUBS.map((x,i)=>click("kit:"+i,crest(x),i===a.look.team?"active":"",`title="${profileName(x.id)}" aria-label="${profileName(x.id)}" aria-pressed="${i===a.look.team}" style="${colorVars(x)}"`)).join("")}</div>
-        <p class="fine">每队有五种独立的位置造型。可在展示间拖动旋转，滚轮查看造型细节。</p>
+        <p class="fine">每队有首发和替补共十套造型。可在展示间拖动旋转，滚轮查看造型细节。</p>
         ${click("studio",icon("rotate")+"　进入 3D 展示间","outline")}
       </div>
       <div class="training-action">
@@ -186,12 +190,12 @@ export function showroom(a){
   return `<div class="page showroom" style="${colorVars(t)}">
     ${nav("3D 展示间","LOCKER ROOM",ico("full","full","全屏"))}
     <div class="studio-copy">
-      <span>COURTLINE　/　POSITION ${pad(a.look.role+1)}</span>
-      <h2>${p.pos}</h2><h3>${p.name}　·　${Math.round(p.height*100)} cm</h3>
+      <span>${a.look.role<5?"STARTERS":"BENCH"}　/　#${pad(p.number)}</span>
+      <h2>${p.pos}</h2><h3>${p.starter?"首发":"替补"}　·　${Math.round(p.height*100)} cm</h3>
       <div class="kit-toggle">${ico("kit-prev","left","上一队")}<strong>${crest(t)} ${t.city}${t.name}</strong>${ico("kit-next","right","下一队")}</div>
     </div>
-    <div class="studio-role">${["PG","SG","SF","PF","C"].map((name,i)=>click("role:"+i,name,i===a.look.role?"current":"")).join("")}</div>
+    <div class="studio-role">${["PG","SG","SF","PF","C"].map((name,i)=>click("role:"+(i+(a.look.role<5?0:5)),name,i===a.look.role%5?"current":"")).join("")}${click("role:"+((a.look.role+5)%10),a.look.role<5?"替补":"首发","role-swap")}</div>
     <div class="studio-tools">${ico("spin","rotate",a.studio.spin?"停止旋转":"自动旋转",a.studio.spin?"selected":"")}${click("zoom:0","全身","outline")}${click("zoom:0.53","半身","outline")}${click("zoom:1","特写","outline")}</div>
-    <footer class="game-foot"><div>${hint("← →","旋转")+hint("↑ ↓","缩放")}</div><div>${hint("Esc","离开")} 独立造型　/　${pad(a.look.team*5+a.look.role+1)} · 150</div></footer>
+    <footer class="game-foot"><div>${hint("← →","旋转")+hint("↑ ↓","缩放")}</div><div>${hint("Esc","离开")} 独立造型　/　${pad(a.look.team*10+a.look.role+1)} · 300</div></footer>
   </div>`;
 }
