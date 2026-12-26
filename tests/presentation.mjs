@@ -20,7 +20,7 @@ try{
  p.on("console",m=>{if(m.type()==="error")faults.push(m.text().slice(0,420))});
  p.setDefaultTimeout(22000);
  await p.addInitScript(()=>{
-   if(!localStorage.getItem("cl27-settings"))localStorage.setItem("cl27-settings",JSON.stringify({photos:false,volume:0,quality:1}));
+   if(!localStorage.getItem("cl27-settings"))localStorage.setItem("cl27-settings",JSON.stringify({photos:false,volume:0,quality:1,rosterFirst:false,jumpBall:false}));
    window.controller={connected:false,buttons:Array.from({length:17},()=>({pressed:false})),axes:[0,0,0,0]};
    Object.defineProperty(navigator,"getGamepads",{value:()=>[window.controller]});
  });

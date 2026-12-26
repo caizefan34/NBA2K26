@@ -7,14 +7,14 @@ const distance=(x,z)=>Math.hypot(x,z);
 // Direction is in world court space, after converting the player's camera.
 // Record intent at gather, so neither the AI nor an input change in mid-air
 // can retarget the body or change hands on the way to the rim.
-export function takeSteps(p,pressure,side,live){
+export function takeSteps(p,pressure,side,live,cpu=false){
   const dir=p.team?-1:1,dx=dir*RIM-p.x,d=distance(dx,p.z);
   if(p.energy<=.12||d>4.12)return null;
   const euro=side&&d>=1.66&&d<=3.63;
   const floater=!euro&&d>=2.55;
   const moving=Math.max(0,(p.vx*dx-p.vz*p.z)/Math.max(d,.01));
   const aboveRim=p.finish+Math.max(-5,(p.height-1.95)*40)+clamp(moving/5)*5.7;
-  const power=!live||aboveRim>=86&&p.energy>.24&&pressure<.74;
+  const power=!live||aboveRim>=(cpu?89.5:86)&&p.energy>.24&&pressure<(cpu?.571:.74);
   const dunk=!euro&&d<2.22&&p.finish>71&&pressure<.83&&power;
   const move=euro?"euro":floater?"floater":dunk?"dunk":"layup";
   const length=moving>3.5?1.02:.74;

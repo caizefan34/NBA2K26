@@ -1,7 +1,9 @@
+import {readFive,runFive,runRoute} from "./sets.js";
+import {fiveGuard} from "./matchups.js";
 import {clamp,mix} from "./clubs.js";
 import {RIM,outsideThree} from "./court.js";
 
-export const attacks=[["flow","自由进攻"],["pick","高位挡拆"],["arc","外线跑位"],["rim","低位强攻"],["drive","突破分球"]];
+export const attacks=[["flow","自由进攻"],["pick","高位挡拆"],["arc","外线跑位"],["rim","低位强攻"],["drive","突破分球"],["horns","双肘手递手"]];
 export const coverages=[["switch","换防"],["drop","收缩护筐"],["chase","紧贴射手"],["press","全场紧逼"],["trap","夹击持球"]];
 export const tempo=[["slow","耐心组织"],["normal","均衡"],["fast","快速推进"]];
 export const attackName=id=>attacks.find(a=>a[0]===id)?.[1]||"自由进攻";
@@ -20,12 +22,13 @@ export function plans(){
  return [0,1].map(()=>({offense:"flow",defense:"switch",pace:"normal",focus:"",side:0}));
 }
 export function instruct(m,t,k,value){
- if(!m.plans?.[t])return false;
+ if(!m.plans?.[t]||k==="offense"&&value==="horns"&&m.cfg.n!==5)return false;
  if(k==="focus"){
    if(value&&!m.teams[t].some(p=>p.uid===value))return false;
  }else if(k==="side"){
    value=Number(value);if(![-1,0,1].includes(value))return false;
  }else if(!({offense:attacks,defense:coverages,pace:tempo})[k]?.some(([id])=>id===value))return false;
+ if(k==="defense"&&m.benchBook){m.benchBook[t].pinned=true;m.benchBook[t].defense=value}
  if(m.plans[t][k]===value)return true;
  m.plans[t][k]=value;
  if(m.poss===t&&k!=="defense"){
@@ -63,6 +66,7 @@ function callSet(m,p){
 export function readPlay(m){
  const p=m.owner;
  if(!p||p.team!==m.poss)return;
+ if(m.cfg.n===5)return readFive(m,p);
  if(!m.route||m.route.t!==m.poss)m.route=callSet(m,p);
  const set=m.route,guard=m.plans[1-p.team].defense,d=range(p);
  set.help=null;
@@ -81,6 +85,7 @@ export function readPlay(m){
 // This avoids parking all five men in the lane while a drive develops.
 export function offBall(m,p){
  const set=m.route;if(!set||set.t!==p.team)return false;
+ if(set.managed)return runRoute(m,p);
  const dir=sign(p.team),side=set.side,owner=m.owner||m.ball,lead=dir*owner.x,t=m.posTime;
  if(p.pick>0||p.roll>0)return false;
  let [x,z]=[[4.62,-.8],[8.16,-6.71],[11.67,6.97],[5.84,4.51],[11.56,-2.64]][p.index];
@@ -111,6 +116,7 @@ export function offBall(m,p){
  return true;
 }
 export function guardTarget(m,p,q,onBall,base){
+ if(m.cfg.n===5)return fiveGuard(m,p,q,onBall,base);
  const plan=m.plans[p.team].defense;
  const ball=m.owner||m.ball,dir=sign(1-p.team);
  if(!onBall&&m.route?.help===p.uid&&m.owner){
@@ -155,6 +161,7 @@ function receiver(m,p,set){
 export function runSet(m,p){
  const s=m.route;
  if(!s||s.t!==p.team||p.charging||p.gather)return false;
+ if(s.managed)return runFive(m,p);
  const plan=m.plans[p.team],dir=sign(p.team),lead=p.x*dir,d=range(p),t=m.posTime;
  const urgency=Math.min(m.clock,m.timed?m.time:99);
  const late=urgency<1.17,open=m.coverage(p),ready=t>=s.release;

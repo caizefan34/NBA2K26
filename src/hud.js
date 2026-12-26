@@ -1,4 +1,5 @@
 import {label as playerLabel} from "./league.js";
+import {guideText} from "./guide.js";
 import {shortSkills} from "./scouting.js";
 import {shortName,leagueName} from "./players.js";
 import {mayJump,launch,release as tossRelease,tap} from "./jump-ball.js";
@@ -85,7 +86,7 @@ export class MatchHud {
     this.touch=c.players>0&&(a.cfg.touch==="on"||a.cfg.touch==="auto"&&a.input.touch);
     this.offense=attackHints(this.touch,a.input.padActive,c.practice);
     this.defense=defenseHints(this.touch,a.input.padActive);
-    this.nodes.clear();this.kitId=null;
+    this.nodes.clear();this.kitId=null;this.schemeId=null;
     this.progress=undefined;this.poss=null;
     const live=!c.practice&&!c.rosterSheets&&!c.career;
     const meter=t=>`<div class="control-id who-${t}" id="control-${t}" hidden>
@@ -97,6 +98,7 @@ export class MatchHud {
         <div class="situation"><b id="situation"></b><span id="location"></span></div>
         <div class="tools">${a.director.toolbar()}${c.career?ico("toggle-shirts","stats","个人数据 V"):c.rosterSheets?ico("toggle-shirts","shirt","背名球衣 / 号码圆牌 V"):live?ico("toggle-shirts","stats","首发资料 V"):""}${m.rotations?ico("rotation","swap","暂停换人 T"):""}${ico("camera","camera","镜头 C")}${ico("replay","replay","全场回放 R")}${ico("pause","pause","暂停 Esc")}</div>
       </div>
+      ${c.n===5&&!c.practice?'<aside id="scheme" hidden></aside>':""}
       ${c.career?proStats(m):""}
       ${c.jumpBall?`<aside class="tip-hud" hidden id="tip-hud"><b id="tip-prompt"></b><div><i id="tip-window"></i><em id="tip-progress"></em></div></aside>`:""}
       ${c.rosterSheets?`<aside id="live-print" hidden></aside>`:""}
@@ -152,6 +154,7 @@ export class MatchHud {
         if(m.cfg.challenge){set(e.points===2?"双倍球　+2":"命中　+1",RACKS[m.rack][2],"green",.65);break}
         set(`${club}　${e.player}　+${e.points}`,(e.free?"罚球命中":e.dunk?"暴扣":e.great?"完美出手":e.points===3?"三分命中":"进球")+
           (e.assist?"　·　"+e.assist+"助攻":m.run[e.team]>=6&&!m.cfg.practice?"　·　连得 "+m.run[e.team]+" 分":""),"green",1.58);break;
+      case "bobble":set("接球脱手",e.player+"　·　争抢球权");break;
       case "turnover":set(e.reason,club+"　交换球权","red");break;
       case "block":set("封盖",club+"　·　"+e.player,"green");break;
       case "steal":set("抢断",club+"　·　"+e.player,"green");break;
@@ -207,7 +210,7 @@ export class MatchHud {
     else txt(get("location"),m.poss===0?`${player.name}  #${player.number}　·　距离 ${range(player).toFixed(1)} m`:m.owner?`防守　·　${player.name}  #${player.number}`:"争夺球权");
     if(m.inbound){
       const n=m.inbound;
-      txt(get("location"),(n.side?"边线发球":"底线发球")+"　"+m.all[n.from].name+" → "+m.all[n.to].name);
+      txt(get("location"),(n.side&&!n.end?"边线发球":"底线发球")+"　"+m.all[n.from].name+" → "+m.all[n.to].name);
     }
     if(c.jumpBall){
       const toss=get("tip-hud"),j=m.tip;
@@ -282,6 +285,7 @@ export class MatchHud {
       txt(get("banner-small"),a.ready>0?`${c.clubs[0].id}　/　${c.practice?"TRAINING":c.clubs[1].id}`:m.score.join("　—　"));
       txt(get("banner-title"),a.ready>0?(c.challenge?"三分挑战":c.practice?"自由训练":"准备开球"):m.period>=c.periods?"加时赛":m.label+" 结束");
     }
+    if(c.n===5&&!c.practice)guideText(a,this);
     if(skipProject)return;
     const endline=v.settings.camera==="baseline"?(m.poss===1?-1:1):0;
     const busy=[],labels=a.cfg.labels,scale=clamp(innerWidth/1536,.86,1.45);

@@ -1,4 +1,5 @@
 import * as T from "three";
+import {ChalkLines} from "./chalk-lines.js";
 import {PI,mesh,vec,flat,canvas,texture,disposeTree} from "./graphics.js";
 import {visiblePossession} from "./handling.js";
 import {rendererName} from "./performance.js";
@@ -96,7 +97,7 @@ export class CourtView{
     disposeTree(this.scene);
     this.camera.up.set(0,1,0);this.camera.userData.endline=0;this.axis=0;
     this.scene.background=null;this.scene.fog=null;
-    this.updateCourt=null;this.drawShadow=null;this.rings=null;this.diagram=null;this.athletes=null;this.ball=null;
+    this.updateCourt=null;this.drawShadow=null;this.rings=null;this.diagram=null;this.athletes=null;this.ball=null;this.chalk=null;
     this.renderer.info.autoReset=true;
     this.renderer.renderLists.dispose();
   }
@@ -118,6 +119,7 @@ export class CourtView{
       this.athletes=new Athletes(this.scene,m);
       this.drawShadow=contact(this.scene,this.athletes.soles.length);
     }
+    if(m.cfg.n===5&&!m.cfg.practice)this.chalk=new ChalkLines(this.scene);
     this.ball=basketball(this.scene);
     if(this.athletes&&m.rotations){
       this.render(m,.01,null,this.athletes.warmLineup(m));
@@ -284,6 +286,7 @@ export class CourtView{
   render(m,delta=1/60,replay=null,warmup=null){
     this.renderer.info.reset();
     m=visiblePossession(m);
+    if(replay&&this.chalk)this.chalk.mesh.visible=false;
     this.frame(m,delta,this.settings.camera,replay);
     this.updateCourt(m,this.camera);
     if(this.diagram){

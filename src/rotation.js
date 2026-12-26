@@ -69,6 +69,7 @@ function replace(m,t,slot,reserve,why){
  m.teams[t][slot]=r;m.all[id]=r;
  if(m.plans[t].focus===p.uid)m.plans[t].focus="";
  if(m.route?.target===p.uid)m.route.target=null;
+ if(m.route?.managed&&m.phase==="live"&&!m.trip){m.route=null;m.pickPlay=null}
  if(m.units[t]===p)m.units[t]=r;
  if(m.owner===p)m.owner=r;
  for(const d of m.teams[1-t])if(d.mark===p)d.mark=r;

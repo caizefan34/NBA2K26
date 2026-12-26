@@ -30,10 +30,11 @@ import {el,esc,platform,go,click,ico} from "./src/kit.js";
 import * as menu from "./src/shell.js";
 import {MatchHud,results,paused,leavePrompt,replayHud,showRange} from "./src/hud.js";
 
-const defaults={volume:.53,quality:1,performance:false,frameCap:120,level:1,camera:"default",arena:"main",photos:true,assist:true,hints:true,touch:"auto",labels:"all",rosterInfo:false,shirts:true,meter:"arc",opening:true,jumpBall:true,rosterFirst:true,nameFormat:"full"};
+import {displayRoutes} from "./src/guide.js";
+const defaults={guides:"auto",volume:.53,quality:1,performance:false,frameCap:120,level:1,camera:"default",arena:"main",photos:true,assist:true,hints:true,touch:"auto",labels:"all",rosterInfo:false,shirts:true,meter:"arc",opening:true,jumpBall:true,rosterFirst:true,nameFormat:"full"};
 const pages={home:menu.home,career:careerPage,setup:menu.matchSetup,lineup:menu.lineupView,db:menu.database,
   practice:menu.training,studio:menu.showroom,tour:tourPanel,coach:coaching};
-const optionIds=["level","quality","performance","frameCap","camera-mode","arena","photos","assist","hints","touch","labels","rosterInfo","shirts","meter","opening","jumpBall","rosterFirst","nameFormat"];
+const optionIds=["level","quality","performance","frameCap","camera-mode","arena","photos","assist","hints","touch","labels","rosterInfo","shirts","meter","opening","jumpBall","rosterFirst","nameFormat","guides"];
 const system=window.UI;
 const read=(key,fallback)=>{try{return JSON.parse(localStorage.getItem("cl27-"+key))??fallback}catch{return fallback}};
 const write=(key,data)=>{try{localStorage.setItem("cl27-"+key,JSON.stringify(data));return true}catch{return false}};
@@ -1182,6 +1183,7 @@ export class Game {
     this.view.opening=this.ready&&this.cfg.opening&&!m.cfg.practice&&!matchMedia("(prefers-reduced-motion: reduce)").matches?
       clamp((this.ready-.19)/1.9):0;
     this.director.track(m);
+    this.view.chalk?.draw(m,!this.ready&&displayRoutes(this,m));
     this.view.render(renderFrame,Math.min(dt*speed,.2));
     this.hud.update();
     if(m.phase==="final")this.finish();

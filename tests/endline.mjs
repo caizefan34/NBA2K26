@@ -26,7 +26,7 @@ try{
  const entry=process.env.GAME_URL||pathToFileURL(resolve("index.html")).href;
  p.on("request",r=>{if(/^https?:/.test(r.url())&&new URL(r.url()).origin!==new URL(entry).origin)errors.push(r.url())});
  await p.addInitScript(quality=>localStorage.setItem("cl27-settings",JSON.stringify({
-   photos:false,volume:0,quality,hints:false,camera:"default",opening:false
+   photos:false,volume:0,quality,hints:false,jumpBall:false,camera:"default",opening:false
  })),Number(process.env.QUALITY||1));
  await p.goto(entry);
  const get=fn=>p.evaluate(fn);

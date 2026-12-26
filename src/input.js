@@ -16,6 +16,9 @@ export class Controls {
       if(e.isComposing||e.ctrlKey||e.metaKey||e.altKey)return;
       if(e.code==="F11"){e.preventDefault();if(!e.repeat)this.commands("full");return}
       if(this.mode!=="game")return;
+      if(e.code==="KeyY"){
+        e.preventDefault();if(!e.repeat)this.commands("director-guide");return;
+      }
       const call=this.players===0?({KeyZ:"director-rate:-1",KeyX:"director-rate:1",KeyQ:"director-follow",KeyH:"director-clean",Space:"pause",
         ArrowLeft:"director-rate:-1",ArrowRight:"director-rate:1",ArrowUp:"direct",ArrowDown:"rotation"})[e.code]:null;
       if(call||e.code==="KeyF"||!this.players&&/^Digit\d$/.test(e.code)){

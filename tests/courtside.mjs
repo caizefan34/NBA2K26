@@ -19,7 +19,7 @@ try{
  p.on("console",m=>{if(m.type()==="error")faults.push(m.text().slice(0,420))});
  p.setDefaultTimeout(22000);
  await p.addInitScript(()=>{
-   if(!localStorage.getItem("cl27-settings"))localStorage.setItem("cl27-settings",JSON.stringify({photos:false,volume:0,quality:1,opening:false}));
+   if(!localStorage.getItem("cl27-settings"))localStorage.setItem("cl27-settings",JSON.stringify({photos:false,volume:0,quality:1,opening:false,jumpBall:false}));
    window.controller={connected:false,buttons:Array.from({length:17},()=>({pressed:false})),axes:[0,0,0,0]};
    Object.defineProperty(navigator,"getGamepads",{value:()=>[window.controller]});
  });
@@ -78,7 +78,7 @@ try{
    await act("stop-replay");
    await wait("!Courtline.replay && Courtline.paused");
  };
- await act("quick");await act("tip-live");await live();
+ await act("quick");await key("Enter");await live();
  assert.equal(await evaluate(()=>!!Courtline.view.diagram&&!Courtline.view.athletes),true);
  await key("F3");await wait("Courtline.meter.stats?.fps>0 && !Courtline.meter.el.hidden");
  const metrics=await evaluate(()=>({text:Courtline.meter.el.innerText,adapter:Courtline.view.gpu,gl:Courtline.view.renderer.getContext().getError()}));
@@ -133,7 +133,7 @@ try{
  await replay(true,[before,data[6]]);
  await leave();
  check("Real names, number, label cycle, 9 viewports, 13 reserves, timeout, individual shooting, replay");
- await key("Enter");await live();
+ await act("tip");await live();
  assert.equal(await evaluate(()=>Courtline.view.athletes.appearance.filter(g=>g.group.visible&&!g.key.startsWith("ref")).length),10);
  assert.equal(await p.locator(".team-guide").isVisible(),false);
  assert.equal(await p.locator("#pos-0").textContent(),"沃克");
@@ -156,7 +156,7 @@ try{
  await key("v");
  assert.equal(await p.locator(".team-guide").isVisible(),true);
  assert.equal(await evaluate(()=>Courtline.view.canvas.clientHeight<810),true);
- check("Enter starts full 3D with 10 athlete meshes, separate fixed team lineups, V & 9 unobstructed viewport sizes");
+ check("The separate 3D start runs with 10 athlete meshes, separate fixed team lineups, V & 9 unobstructed viewport sizes");
  const starters=await evaluate(()=>Courtline.match.teams[0].map(q=>q.uid));
  assert.equal(await evaluate(()=>!Courtline.view.diagram&&!!Courtline.view.athletes&&Courtline.match.squads.flat().every(p=>!p.espn&&!p.fullName)),true);
  await key("Escape");await evaluate(()=>controller.connected=true);await pad(5);await wait("Courtline.modal==='rotation'");

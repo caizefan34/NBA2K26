@@ -17,7 +17,7 @@ try{
  const errors=[];
  p.on("pageerror",e=>{errors.push(String(e));console.error(e)});
  p.on("console",m=>{if(m.type()==="error"){errors.push(m.text());console.error(m.text().slice(0,300))}});
- await p.addInitScript(()=>localStorage.setItem("cl27-settings",JSON.stringify({photos:false,volume:0,quality:1})));
+ await p.addInitScript(()=>localStorage.setItem("cl27-settings",JSON.stringify({photos:false,volume:0,quality:1,jumpBall:false})));
  await p.goto(process.env.GAME_URL||pathToFileURL(resolve("index.html")).href);
  const act=id=>p.locator(`[data-do="${id}"]:not([inert] *)`).first().click();
  await act("quick");await act(board?"tip-live":"tip");

@@ -184,7 +184,7 @@ namespace Courtline {
       using(Stream athlete=File.Create(Path.Combine(Program.Root,"career.png")))
         await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,athlete);
       await core.ExecuteScriptAsync("Courtline.act('pro-tip')");
-      await WaitFor(core,"Courtline.match?.elapsed>.24 && Courtline.match.units[0].uid==='GSW-8' && document.getElementById('pro-grade')");
+      await WaitFor(core,"Courtline.match?.elapsed>1.98 && Courtline.match.tip?.winner>=0 && Courtline.match.units[0].uid==='GSW-8' && document.getElementById('pro-grade')");
       log.AppendLine(await core.ExecuteScriptAsync("({career:Courtline.match.lock.uid,role:Courtline.match.units[0].pos,saved:JSON.parse(localStorage['cl27-career-0']).role})"));
       await core.ExecuteScriptAsync("Courtline.exitMatch()");
       await WaitFor(core,"Courtline.studio && Courtline.page==='career' && Courtline.pro.data.logs.length===0");
@@ -206,7 +206,7 @@ namespace Courtline {
       await WaitFor(core,"Courtline.modal==='venues' && !Courtline.tour && !Courtline.match && Courtline.view.scene.children.length===0");
       await core.ExecuteScriptAsync("Courtline.act('host-here')");
       await WaitFor(core,"!Courtline.modal && Courtline.page==='setup' && Courtline.sides[0]==='GSW'");
-      await core.ExecuteScriptAsync("document.querySelector('[data-do=tip]').click()");
+      await core.ExecuteScriptAsync("Courtline.cfg.jumpBall=false;document.querySelector('[data-do=tip]').click()");
       await WaitFor(core,"!Courtline.busy && Courtline.match?.elapsed>.25");
       log.AppendLine(await core.ExecuteScriptAsync(
         "({app:document.title,page:Courtline.page,webgl2:Courtline.view.renderer.capabilities.isWebGL2,"+

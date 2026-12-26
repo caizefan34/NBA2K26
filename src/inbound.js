@@ -17,10 +17,10 @@ export function runningClock(m){
 // Keep the two lineups on the floor. A big recovers the make under the net
 // while the guard shows for the ball and both wings start up the sidelines.
 function restartRoles(m,side){
-  const team=side?m.poss:1-m.poss,dir=dirOf(team);
+  const team=side?.team??(side?m.poss:1-m.poss),dir=dirOf(team);
   const offense=m.teams[team],ball=m.ball;
   const x=side?clamp(ball.x,-FOUL,FOUL):-dir*(LENGTH+.38);
-  const spot={x,z:(ball.z<0?-1:1)*(side?WIDTH+.34:2.37)};
+  const spot=side?.spot||{x,z:(ball.z<0?-1:1)*(side?WIDTH+.34:2.37)};
   const from=best(offense,p=>p.uid===m.lock?.uid?-100:side?-dist(p,spot)-(p.id===side.id?9:0):
         -dist(p,ball)+p.height*2.5+(p.index===0?-1.7:0));
   if(!side)spot.z=from.z<0?-2.37:2.37;
@@ -53,7 +53,7 @@ export function startInbound(m){
   m.phase="inbound";m.poss=team;m.posTime=0;m.owner=null;m.delay=0;
   m.route=null;m.lastPass=null;m.pickPlay=null;m.whistle=null;
   m.clock=side?.clock??24;m.backcourt=8;m.crossed=!!side?.front;
-  m.inbound={team,side:!!side,run,spot,from:from.id,to:to.id,dir,t:0,hold:0,origin:null,ready:0};
+  m.inbound={team,side:!!side,end:!!side?.end,run,spot,from:from.id,to:to.id,dir,t:0,hold:0,origin:null,ready:0};
   m.units[team]=to;m.units[1-team]=m.teams[1-team][0];
   for(const p of m.all){
     p.charging=false;p.charge=0;p.gather=null;p.pick=0;p.roll=0;p.fumble=0;
@@ -65,7 +65,8 @@ export function startInbound(m){
 
 function outlet(n){
   const {side,spot,dir}=n;
-  if(side)return {x:clamp(spot.x-dir*1.67,-11,11),z:Math.sign(spot.z)*3.67};
+  if(n.end)return {x:spot.x*.72,z:spot.z*.68};
+  if(side)return {x:clamp(spot.x-dir*(n.dir*spot.x<1.97?-1.51:1.67),-11,11),z:Math.sign(spot.z)*3.67};
   return {x:-dir*9.12,z:Math.sign(spot.z)*3.15};
 }
 function transition(m,n,p,to){
@@ -109,7 +110,7 @@ export function inboundTick(m,input,dt){
     if(p===from){
       const avoid=!side&&n.origin&&Math.abs(p.z)<1.45;
       const lane=avoid?{x:-n.dir*(LENGTH-.77),z:n.spot.z}:n.spot;
-      const point=flight?{x:n.spot.x*(side?1:.86),z:n.spot.z*(side?.73:1)}:n.origin?lane:ball;
+      const point=flight?{x:n.spot.x*(side&&!n.end?1:.86),z:n.spot.z*(side&&!n.end?.73:1)}:n.origin?lane:ball;
       m.to(p,point,flight?.67:.96,true);
       p.facing=Math.atan2(to.x-p.x,to.z-p.z);
     }else{

@@ -131,6 +131,7 @@ export function settings(a){
       ${choice("性能显示 · F3","performance",+v.performance,[[1,"开启"],[0,"关闭"]])}
       ${choice("电脑难度","level",v.level,[[0,"新秀"],[1,"职业"],[2,"全明星"]])}
       ${choice("投篮条","meter",v.meter,[["arc","弧线"],["bar","横条"],["off","关闭"]])}
+      ${choice("战术路线 · Y","guides",v.guides,[["auto","执教和实名"],["on","五对五"],["off","关闭"]])}
       ${choice("场上标识","labels",v.labels,nameModes)}
       ${choice("3D 首发资料","rosterInfo",+v.rosterInfo,[[1,"显示"],[0,"隐藏"]])}
       ${choice("默认入场","rosterFirst",+v.rosterFirst,[[1,"实名战术棋"],[0,"3D 原创球员"]])}
