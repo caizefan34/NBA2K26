@@ -52,7 +52,7 @@ function drawRotation(a,focus){
    <div class="rot-team"><b>${title}</b><span>${list.length} 人${bench&&list.length>5?"　·　滚动查看":""}</span></div>${head}
    <div class="rot-scroll">${list.map((p,i)=>listRow(p,bench?-1:i,bench?p===sub:p===out,queued.some(q=>bench?q.uid===p.uid:q.slot===i))).join("")}</div>
  </section>`;
- const teams=m.cfg.clubs.slice(0,m.cfg.players).map((c,side)=>click("rot-team:"+side,"P"+(side+1)+" · "+c.id,"rot-side",`aria-pressed="${t===side}"`)).join("");
+ const teams=m.cfg.clubs.slice(0,m.cfg.broadcast==="watch"?2:Math.max(1,m.cfg.players)).map((c,side)=>click("rot-team:"+side,(m.cfg.players?"P"+(side+1):m.cfg.broadcast==="coach"?"教练":"CPU")+" · "+c.id,"rot-side",`aria-pressed="${t===side}"`)).join("");
  const notice=valid?season?"NBA / ESPN　"+rosterDate+"　·　常规赛数据，本场统计见上方。":"先选场上球员，再选替补。号码跟随球员，传球键跟随席位。":"球在空中或正在罚球时可预约，在下次死球换人。";
  a.showModal("rotation",`<div class="modal-box bench-room rot-real ${real?"rot-nba":"rot-local"}" style="${arenaStyle(team)}">
     <header class="rot-title">${crest(team)}<div><small>ROTATION　/　${m.label}　${m.timed?clock(m.time):m.score.join(" – ")}</small>
@@ -79,7 +79,7 @@ function drawRotation(a,focus){
  if(selected)selected.parentElement.scrollTop=Math.max(0,selected.offsetTop-2*selected.offsetHeight);
 }
 function selectSide(a,t){
- const m=a.match,team=t>=m.cfg.players?0:t;
+ const m=a.match,team=t>=(m.cfg.broadcast==="watch"?2:m.cfg.players)?0:t;
  const slot=restSlot(m,team);
  a.subState={team,slot,uid:bestSub(m,team,slot)?.uid,season:false};
  drawRotation(a,"rot-out:"+slot);

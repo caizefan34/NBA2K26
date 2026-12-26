@@ -11,13 +11,13 @@ const label=m=>m.timed?`${m.cfg.period/60} 分钟 × ${m.cfg.periods} 节`:`抢 
 export function faceoff(a){
  const m=a.match,c=m.cfg;
  const club=(t,i)=>{
-  const home=(c.homeSide||0)===i,who=i?(c.players===2?"P2":"CPU"):"P1";
+  const home=(c.homeSide||0)===i,who=c.players===0?(c.broadcast==="coach"&&!i?"主教练":"CPU"):i?(c.players===2?"P2":"CPU"):"P1";
   return `<div class="intro-club" style="${colorVars(t)}">
    <div class="intro-copy"><small>${who}　/　${home?"主场":"客场"}</small>${teamName(t)}</div>${crest(t)}
   </div>`;
  };
  return `<section id="match-intro" class="match-intro" hidden aria-label="本场对阵">
-   <div class="intro-row"><div class="intro-now"><span>COURTLINE <em>27</em></span>${a.gmGame?a.gmGame.game.roundLabel:"快速比赛"}</div>
+   <div class="intro-row"><div class="intro-now"><span>COURTLINE <em>27</em></span>${a.gmGame?a.gmGame.game.roundLabel:c.broadcast==="watch"?"电脑对战":c.broadcast==="coach"?"临场执教":"快速比赛"}</div>
     <div class="intro-teams">${club(c.clubs[0],0)}<b class="intro-vs">VS</b>${club(c.clubs[1],1)}</div>
     <div class="intro-rule">${c.rosterSheets?"实名战术板　/　":""}${c.n} V ${c.n}　 /　${label(m)}　 /　${a.cfg.arena==="night"?"夜场":VENUES[c.clubs[c.homeSide||0].id].name}</div>
    </div>
@@ -153,6 +153,7 @@ export function breakMenu(a,plot){
    <div class="timeout-content">
     <nav class="timeout-menu">
      ${go("resume",practice?"继续训练":"继续比赛")}
+     ${!practice&&m.cfg.players!==2?action("direct","court",m.cfg.broadcast==="watch"?"观赛设置 · 接管":"场边指挥　 F"):""}
      ${m.rotations?action("rotation","swap","暂停换人"+(pad?"　RB":"　T")):""}
      ${action("stats","stats",practice?"训练数据":"比赛数据")}
      ${action("replay","replay","全场回放",a.frames.length<4?"disabled":"")}

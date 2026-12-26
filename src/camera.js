@@ -67,7 +67,7 @@ function indicator(scene,team){
   attack.rotation.x=-PI/2;
   scene.add(g);
   return m=>{
-    const p=m.units[team];
+    const p=m.cfg?.players>team?m.units[team]:null;
     if(!p){g.visible=false;return}
     g.visible=true;g.position.set(p.x,0,p.z);
     gauge.setDrawRange(0,Math.round(60*p.energy)*6);
@@ -108,7 +108,7 @@ export class CourtView{
     if(settings.quality>0)this.pass=new Telecast(this.renderer,this.quality,settings.arena);
     const team=m.cfg.clubs[m.cfg.homeSide||0];
     this.updateCourt=buildArena(this.scene,team,settings.arena,settings.quality,m.cfg.clubs[m.cfg.homeSide?0:1]);
-    this.rings=[0,1].slice(0,m.cfg.challenge?0:m.cfg.players).map(t=>indicator(this.scene,t));
+    this.rings=[0,1].slice(0,m.cfg.challenge?0:Math.max(1,m.cfg.players)).map(t=>indicator(this.scene,t));
     if(m.cfg.rosterSheets){
       this.diagram=new Diagram(this.scene,m,settings.shirts);
       this.drawShadow=contact(this.scene,0);

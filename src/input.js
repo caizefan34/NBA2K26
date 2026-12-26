@@ -16,11 +16,19 @@ export class Controls {
       if(e.isComposing||e.ctrlKey||e.metaKey||e.altKey)return;
       if(e.code==="F11"){e.preventDefault();if(!e.repeat)this.commands("full");return}
       if(this.mode!=="game")return;
+      const call=this.players===0?({KeyZ:"director-rate:-1",KeyX:"director-rate:1",KeyQ:"director-follow",KeyH:"director-clean",Space:"pause",
+        ArrowLeft:"director-rate:-1",ArrowRight:"director-rate:1",ArrowUp:"direct",ArrowDown:"rotation"})[e.code]:null;
+      if(call||e.code==="KeyF"||!this.players&&/^Digit\d$/.test(e.code)){
+        e.preventDefault();
+        if(!e.repeat)this.commands(call||(e.code==="KeyF"?"direct":"director-quick:"+e.code.slice(-1)));
+        return;
+      }
       if(["Escape","KeyP","KeyC","KeyR","KeyB","KeyT","KeyN","KeyG","KeyV"].includes(e.code)){
         e.preventDefault();
         if(!e.repeat)this.commands(({KeyC:"camera",KeyR:"replay",KeyB:"baseline",KeyT:"rotation",KeyN:"names",KeyG:"top-play",KeyV:"toggle-shirts"})[e.code]||"pause");
         return;
       }
+      if(!this.players)return;
       if([...[...Object.values(layouts[0]),...Object.values(layouts[1])],"Digit1","Digit2","Digit3","Digit4","Digit5"].includes(e.code)){
         e.preventDefault();
         if(!e.repeat){this.held.add(e.code);this.buffer.add(e.code)}
@@ -72,6 +80,13 @@ export class Controls {
         if(pressed(9))this.commands("pad-menu");
         else if(pressed(8))this.commands("camera");
         else if(pressed(5))this.commands("replay");
+        else if(this.players===0){
+          if(pressed(0))this.commands("pause");
+          else if(pressed(1))this.commands("director-clean");
+          else if(pressed(3)||pressed(12))this.commands("direct");
+          else if(pressed(13))this.commands("rotation");
+          else if(pressed(14)||pressed(15))this.commands("director-rate:"+(pressed(14)?-1:1));
+        }
       }else if(i===0){
         const keys=[[9,"start"],[0,"accept"],[1,"back"],[2,"extra"],[3,"preferences"],
           [4,"lb"],[5,"rb"],[6,"lt"],[7,"rt"],[12,"up"],[13,"down"],[14,"left"],[15,"right"]];

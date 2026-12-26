@@ -20,7 +20,7 @@ export function sidePanel(a,t){
   const side=a.gmGame?(t===(a.gmGame.userHome?0:1)?"主场":"客场"):(t===0?"主场":"客场");
   return `<section class="side side-${t}" style="${colorVars(club)}">
    <div class="side-head">
-    <div><strong>${t===0?"P1":a.setup.versus?"P2":"CPU"}</strong>　${side}</div>
+    <div><strong>${a.setup.watch?"CPU":t===0?(a.setup.coach?"主教练":"P1"):a.setup.versus?"P2":"CPU"}</strong>　${side}</div>
     <div class="muted">${club.id}　·　${window.NBA_SNAPSHOT.coaches[club.id]}</div>
    </div>
    <div class="team-art">
@@ -41,7 +41,8 @@ export function sidePanel(a,t){
   </section>`;
 }
 export function matchSetup(a){
-  const s=a.setup, gm=a.gmGame,coach=s.n===5&&s.coach;
+  const s=a.setup, gm=a.gmGame,coach=s.n===5&&s.coach,watch=s.watch;
+  const primary=coach?"3D 执教":watch?"3D 观赛":"3D 实战";
   const [left,right]=a.sides.map(id=>CLUB[id]);
   const pad=a.input.padActive;
   const controls=gm?"":pad?hint("LB / RB","切换左队")+hint("LT / RT","切换右队")+padHint("X","随机对阵"):
@@ -53,19 +54,20 @@ export function matchSetup(a){
       ${gm?`<span class="round-line">${gm.game.date}</span>`:`<div class="pair-control">${click("random",icon("shuffle",17)+" 随机对阵","random")}${click("swap-teams",icon("swap",16)+" 交换主客","random")}</div>`}
       <div class="match-options">
         ${gm?"":choice("比赛人数","size",s.n,[[5,"5V5"],[3,"3V3"],[1,"1V1"]])}
-        ${choice("比赛方式","playstyle",coach?2:+s.versus,gm?[[0,"亲自上场"],[2,"战术执教"]]:
-          s.n===5?[[0,"单人实战"],[1,"本地双人"],[2,"战术执教"]]:[[0,"单人实战"],[1,"本地双人"]])}
-        ${coach?`<section class="coach-note"><strong>每节 12 分钟　/　共四节</strong><p>用所选首发逐回合执教。指定主攻手，调整打法，随时从替补席换人。</p></section>`:s.n===5?choice("每节时长 · 共四节","period",s.period,[[60,"1 分"],[120,"2 分"],[300,"5 分"]]):
+        ${choice("比赛方式","playstyle",watch?3:coach?2:+s.versus,
+          [[0,gm?"亲自上场":"单人"],...(gm?[]:[[1,"双人"]]),...(s.n===5?[[2,"执教"]]:[]),[3,"观赛"]],"style-switch")}
+        ${s.n===5?choice("每节时长 · 共四节","period",s.period,[[60,"1 分"],[120,"2 分"],[300,"5 分"],[720,"12 分"]]):
           choice("率先得分","to",s.to,[[7,"7 分"],[11,"11 分"],[21,"21 分"]])}
         ${choice("电脑难度","level",a.cfg.level,[[0,"新秀"],[1,"职业"],[2,"全明星"]])}
-        ${coach?"":choice("球场","arena",a.cfg.arena,[["main","主场馆"],["night","夜场"]])}
+        ${choice("球场","arena",a.cfg.arena,[["main","主场馆"],["night","夜场"]])}
       </div>
-      ${coach?go("tip","开始执教","main-action"):`<div class="start-types">
-        ${go("tip","3D 实战","main-action")}${click("tip-live",icon("shirt",18)+"战术板","main-action sim-start",`title="实名战术板，只显示战术标记"`)}
-      </div>`}
-      <p class="fine">${coach?"以文字和技术统计呈现比赛。球员资料照为静态图片。":"3D 实战使用原创球员和常见姓氏。战术板展示实名标记。"}</p>
+      <div class="start-types">
+        ${go("tip",primary,"main-action")}${click("tip-live",icon("shirt",18)+"战术板","main-action sim-start",`title="实名战术板，只显示战术标记"`)}
+      </div>
+      ${coach?`<div class="desk-fallback"><span>F 调战术　·　T 换人</span>${click("tip-desk","文字快推 ›","desk-link",'title="每节 12 分钟的文字执教"')}</div>`:
+        `<p class="fine">${watch?"电脑对战　·　可调速、切机位、回看整场":"3D 实战使用原创球员和常见姓氏。战术板展示实名标记。"}</p>`}
     </div>${sidePanel(a,1)}</div>
-    <footer class="game-foot"><div>${(pad?padHint("B","返回"):hint("Esc","返回"))+controls+(pad?hint("菜单",coach?"开始执教":"3D 实战"):hint("Enter",coach?"开始执教":"3D 实战"))}</div><div>${coach?"每回合均按球员能力、体力和战术计算":s.versus?"P1　WASD　/　P2　方向键　·　一只手柄默认控制 P2":"按住空格蓄力，在绿色区域松手投篮"}</div></footer>
+    <footer class="game-foot"><div>${(pad?padHint("B","返回"):hint("Esc","返回"))+controls+(pad?hint("菜单",primary):hint("Enter",primary))}</div><div>${watch?"CPU 对 CPU　·　F 可中途接管":coach?"场边指挥　/　CPU 执行战术":s.versus?"P1　WASD　/　P2　方向键　·　一只手柄默认控制 P2":"按住空格蓄力，在绿色区域松手投篮"}</div></footer>
   </div>`;
 }
 
@@ -157,7 +159,9 @@ export function guide(a){
         <h4>02　进攻选择</h4><p>侧面镜头下 P1 攻右框，P2 攻左框。按 B 切到底线镜头，进攻方朝上，方向键和摇杆跟随画面。加速冲至篮下再按投篮键，可上篮或扣篮。传球时按方向指定队友，按挡拆键呼叫掩护。</p>
         <h4>03　防守与篮板</h4><p>按住跟防贴近持球人，预判投篮起跳封盖。球弹出后靠近落点抢板。脚下圆环显示体力。</p>
         <h4>04　菜单与镜头</h4><p>首页用 Q / E 切换球星，在档案中可设为封面。选队时 A / D 换主队，J / L 换客队，X 随机，V 打开球馆巡礼。3D 看馆可拖动、滚轮缩放、H 清屏。比赛中按 C 换机位，按 B 切换底线和之前的镜头。</p>
-        <h4>05　本地双人</h4><p>一只手柄控制 P2，两只手柄依次控制双方。单人也可以使用方向键移动。触屏建议横屏游玩。</p>
+        <h4>05　全场回放</h4><p>按 R 默认回到最近 30 秒。拖动时间轴或点节次可回看本场任意时刻。Home 从头，End 跳至末尾，[ 和 ] 各跳十秒，Z / X 跳到前后进球。G 看精彩进球。空格暂停，左右逐帧，上下调速，C 切镜头，拖动环绕，滚轮缩放，H 清屏。</p>
+        <h4>06　观赛与执教</h4><p>快速比赛选择观赛或执教。F 打开指挥台，T 换人，Z / X 调速，Q 切换自动镜头，H 清屏。执教时数字键 1–5 依次为自由、挡拆、外线、低位、突破，6–0 依次为换防、收缩、贴防、紧逼、夹击。手柄 Y 指挥，十字键左右调速，A 暂停，B 清屏。</p>
+        <h4>07　本地双人</h4><p>一只手柄控制 P2，两只手柄依次控制双方。单人也可以使用方向键移动。触屏建议横屏游玩。</p>
       </div>
     </div>
     ${go("close","知道了")}

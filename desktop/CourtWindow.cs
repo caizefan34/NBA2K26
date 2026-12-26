@@ -226,6 +226,15 @@ namespace Courtline {
       using(Stream outFile=File.Create(Path.Combine(Program.Root,"replay.png")))
         await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,outFile);
       log.AppendLine(await core.ExecuteScriptAsync("({clean:document.querySelector('.replay-hud.clean')!==null,orbit:Courtline.replay.camera,players:Courtline.match.all.length})"));
+      await core.ExecuteScriptAsync("Courtline.stopReplay();Courtline.act('direct');Courtline.act('director-mode:watch');Courtline.act('director-speed:8');Courtline.resume()");
+      await WaitFor(core,"!Courtline.paused && Courtline.match.cfg.players===0 && Courtline.match.elapsed>34 && Courtline.view.athletes");
+      await core.ExecuteScriptAsync("Courtline.act('direct');Courtline.act('director-mode:coach');Courtline.act('director-offense:pick');Courtline.act('director-defense:drop')");
+      await WaitFor(core,"Courtline.paused && Courtline.modal==='director' && Courtline.match.plans[0].offense==='pick' && Courtline.match.plans[0].defense==='drop'");
+      using(Stream benchImage=File.Create(Path.Combine(Program.Root,"live-coach.png")))
+        await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,benchImage);
+      await core.ExecuteScriptAsync("Courtline.act('replay');Courtline.replayAction('begin')");
+      await WaitFor(core,"Courtline.replay?.at===0 && !Courtline.replay.dirty && Courtline.replay.frame.score[0]===0 && Courtline.replay.end>1800");
+      log.AppendLine(await core.ExecuteScriptAsync("({mode:Courtline.match.cfg.broadcast,full:Courtline.replay.end/60,history:Courtline.tape.scores.length,at:Courtline.replay.at,gl:Courtline.view.renderer.getContext().getError()})"));
       await core.ExecuteScriptAsync("Courtline.stopReplay()");
       await core.ExecuteScriptAsync("Courtline.exitMatch();Courtline.cfg.camera='default';Courtline.cfg.opening=false;Courtline.act('tip-live')");
       await WaitFor(core,"!Courtline.busy && Courtline.match?.elapsed>.32 && !!Courtline.view.diagram && " +
@@ -277,7 +286,7 @@ namespace Courtline {
       }
       if(!verified)throw new IOException("Desktop JSON export did not complete");
       log.AppendLine("seasonBook + exported JSON: "+new FileInfo(verifyDownload).Length+" bytes");
-      await core.ExecuteScriptAsync("document.getElementById('save-dialog-close').click();document.getElementById('btn-coach-match').click();Courtline.act('tip');Courtline.act('advance:all');");
+      await core.ExecuteScriptAsync("document.getElementById('save-dialog-close').click();document.getElementById('btn-coach-match').click();Courtline.act('tip-desk');Courtline.act('advance:all');");
       await WaitFor(core,"Courtline.desk?.done && UI.engine.state.gamesPlayed===4 && UI.engine.state.book.length===4");
       log.AppendLine(await core.ExecuteScriptAsync("({coach:Courtline.desk.score,ledger:UI.engine.state.book.length})"));
       log.AppendLine("PASS");

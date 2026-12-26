@@ -78,7 +78,7 @@ export class MatchHud {
   }
   refresh(){
     const {a}=this,m=a.match,c=m.cfg;
-    this.touch=a.cfg.touch==="on"||a.cfg.touch==="auto"&&a.input.touch;
+    this.touch=c.players>0&&(a.cfg.touch==="on"||a.cfg.touch==="auto"&&a.input.touch);
     this.offense=attackHints(this.touch,a.input.padActive,c.practice);
     this.defense=defenseHints(this.touch,a.input.padActive);
     this.nodes.clear();this.kitId=null;
@@ -87,10 +87,10 @@ export class MatchHud {
       <span class="number" id="number-${t}"></span><b id="pos-${t}"></b><i class="control-energy" id="energy-${t}"></i><span class="dir" id="dir-${t}">${t?"◀":"▶"}</span></div>
       ${shootingMeter(a,t)}`;
     this.released=null;this.pointsUntil=[-1,-1];
-    this.root.innerHTML=`<div class="play-ui ${c.rosterSheets?"roster-live":""} ${this.touch?"touch-screen":""}">
+    this.root.innerHTML=`<div class="play-ui ${c.broadcast?"casting":""} ${c.rosterSheets?"roster-live":""} ${this.touch?"touch-screen":""}">
       <div class="in-game">
         <div class="situation"><b id="situation"></b><span id="location"></span></div>
-        <div class="tools">${c.rosterSheets?ico("toggle-shirts","shirt","背名球衣 / 号码圆牌 V"):live?ico("toggle-shirts","stats","首发资料 V"):""}${m.rotations?ico("rotation","swap","暂停换人 T"):""}${ico("camera","camera","镜头 C")}${ico("replay","replay","全场回放 R")}${ico("pause","pause","暂停 Esc")}</div>
+        <div class="tools">${a.director.toolbar()}${c.rosterSheets?ico("toggle-shirts","shirt","背名球衣 / 号码圆牌 V"):live?ico("toggle-shirts","stats","首发资料 V"):""}${m.rotations?ico("rotation","swap","暂停换人 T"):""}${ico("camera","camera","镜头 C")}${ico("replay","replay","全场回放 R")}${ico("pause","pause","暂停 Esc")}</div>
       </div>
       ${c.rosterSheets?`<aside id="live-print" hidden></aside>`:""}
       <div class="event-box" id="event-box" hidden><b id="event-lead"></b><span id="event-sub"></span></div>
@@ -157,7 +157,7 @@ export class MatchHud {
     if(c.rosterSheets){
       const t=m.owner?.team??m.poss,subject=m.owner||m.units[t],art=get("live-print");
       art.hidden=!a.cfg.shirts||a.cfg.labels==="off"||a.ready>0||m.phase==="period"||
-        (a.cfg.labels==="team"&&t>=c.players)||(a.cfg.labels==="active"&&!m.units.slice(0,c.players).includes(subject));
+        (a.cfg.labels==="team"&&t>=Math.max(1,c.players))||(a.cfg.labels==="active"&&c.players&&!m.units.slice(0,c.players).includes(subject));
       if(subject.uid!==this.kitId){
         this.kitId=subject.uid;
         art.innerHTML=collectorShirt(subject,c.clubs[t],v.diagram.colors[t])+
@@ -171,7 +171,7 @@ export class MatchHud {
       this.poss=mode;this.cameraMode=a.cfg.camera;
       const off=m.poss===0;
       for(let t=0;t<c.players;t++)txt(get("dir-"+t),a.cfg.camera==="baseline"?(m.poss===t?"▲":"▼"):t?"◀":"▶");
-      get("live-hints").innerHTML=free?hint(a.input.padActive?"X":"空格","按住投篮，进入绿区松开"):off?this.offense:this.defense;
+      get("live-hints").innerHTML=c.broadcast?a.director.hints(a):free?hint(a.input.padActive?"X":"空格","按住投篮，进入绿区松开"):off?this.offense:this.defense;
       txt(get("situation"),c.practice?"瞄准右侧篮筐　→":(off?"P1　进攻　→":"←　"+(c.players===2?"P2":"CPU")+"　进攻"));
       if(a.cfg.camera==="baseline")txt(get("situation"),c.practice?"瞄准前方篮筐　↑":(off?"P1":c.players===2?"P2":"CPU")+"　进攻　↑");
       if(free)txt(get("situation"),`${c.clubs[m.poss].id}　罚球 ${m.trip.turn} / ${m.trip.total}`);
@@ -186,7 +186,8 @@ export class MatchHud {
       if(this.touch)for(const [k,x,y] of [["shoot","投","盖"],["pass","传","切"],["move","变向","抢断"],["screen","挡拆","跟防"]])txt(get("pad-"+k),off?x:y);
       if(!c.practice)for(let t=0;t<2;t++)get("score-team-"+t).classList.toggle("has-ball",m.poss===t);
     }
-    txt(get("location"),m.poss===0?`${player.name}  #${player.number}　·　距离 ${range(player).toFixed(1)} m`:m.owner?`防守　·　${player.name}  #${player.number}`:"争夺球权");
+    if(c.broadcast)a.director.refresh(this);
+    else txt(get("location"),m.poss===0?`${player.name}  #${player.number}　·　距离 ${range(player).toFixed(1)} m`:m.owner?`防守　·　${player.name}  #${player.number}`:"争夺球权");
     if(c.challenge){
       txt(get("location"),RACKS[m.rack][2]+(m.currentShot%RACK_SIZE===4?"　·　双倍球":""));
       txt(get("rack-time"),timeLabel(m.time));
@@ -232,7 +233,7 @@ export class MatchHud {
       txt(get("banner-title"),a.ready>0?(c.challenge?"三分挑战":c.practice?"自由训练":"准备开球"):m.period>=c.periods?"加时赛":m.label+" 结束");
     }
     if(skipProject)return;
-    const endline=a.cfg.camera==="baseline"?(m.poss===1?-1:1):0;
+    const endline=v.settings.camera==="baseline"?(m.poss===1?-1:1):0;
     const busy=[],labels=a.cfg.labels,scale=clamp(innerWidth/1536,.86,1.45);
     const width=innerWidth,height=this.withBand?v.canvas.clientHeight:innerHeight,compact=width<790;
     const strip=height!==innerHeight;
@@ -314,8 +315,8 @@ export class MatchHud {
     for(let pass=0;pass<2;pass++)for(const p of m.all){
       if((pass===0)!==(p===m.owner))continue;
       const tag=get("tag-"+p.id);
-      if(labels==="off"||labels==="active"||c.practice||a.ready>0||m.phase==="period"||
-        m.units.slice(0,c.players).includes(p)||labels==="team"&&p.team>=c.players){tag.hidden=true;continue}
+      if(labels==="off"||labels==="active"&&(c.players>0||p!==(m.owner||m.units[m.poss]))||c.practice||a.ready>0||m.phase==="period"||
+        m.units.slice(0,c.players).includes(p)||labels==="team"&&p.team>=Math.max(1,c.players)){tag.hidden=true;continue}
       const at=anchors[p.id];
       const r=clamp((18+6.5*p.tag.length)*scale,22,89),h=(compact?16:21)*scale;
       if(Math.abs(at.depth)>1||at.y<38||at.y>height+10||at.x<2||at.x>width-2){tag.hidden=true;continue}
@@ -493,11 +494,11 @@ function resultBody(a){
 }
 export function results(a){
   const m=a.match,done=m.phase==="final",club=m.cfg.clubs,practice=m.cfg.practice;
-  const top=m.cfg.challenge?(done?(a.personalBest?"刷新纪录":"挑战结束"):"三分挑战"):done?(m.cfg.players===2?"P"+(m.outcome+1)+" 获胜":m.outcome?"惜败":"胜利"):practice?"自由训练":"比赛数据";
+  const top=m.cfg.challenge?(done?(a.personalBest?"刷新纪录":"挑战结束"):"三分挑战"):done?(m.cfg.broadcast==="watch"?club[m.outcome].name+" 获胜":m.cfg.players===2?"P"+(m.outcome+1)+" 获胜":m.outcome?"惜败":"胜利"):practice?"自由训练":"比赛数据";
   const button=t=>click("result:"+t[0],t[1],a.resultTab===t[0]?"selected":"");
   return `<div class="modal-box postgame">
     <div class="result-title"><span>${done?"FINAL":"STATS"}　 /　 ${m.label}</span><h2>${top}</h2>
-      <span>${m.cfg.challenge?"本机最佳　"+a.bestThree+" / 30":done?a.gmGame?(a.gmError?"赛程写入失败":"王朝战绩已更新"):"快速比赛":m.timed?timeLabel(m.time):""}</span></div>
+      <span>${m.cfg.challenge?"本机最佳　"+a.bestThree+" / 30":done?a.gmGame?(a.gmError?"赛程写入失败":"王朝战绩已更新"):a.director.spectated?"观赛 · 不计个人战绩":"快速比赛":m.timed?timeLabel(m.time):""}</span></div>
     <div class="final-line">${m.cfg.challenge?`<b>${m.score[0]} / 30 分　·　命中 ${m.summary(0).fgm} / ${m.summary(0).fga}</b>`:practice?`<b>${club[0].name}　·　命中 ${m.summary(0).fgm} / ${m.summary(0).fga}</b>`:
       `<span style="${colorVars(club[0])}">${crest(club[0])}${club[0].name}</span>
       <b>${m.score[0]} <i>—</i> ${m.score[1]}</b>

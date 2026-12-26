@@ -1,6 +1,6 @@
 {
   "name": "courtline-27",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "description": "Courtline 27 | 巅峰球场 • 3D 篮球与王朝经营",
   "private": true,
   "type": "module",
@@ -19,6 +19,7 @@
     "atlas": "node scripts/atlas.mjs",
     "endline": "node tests/endline.mjs",
     "franchise": "node tests/front-office.mjs",
+    "director": "node tests/director.mjs",
     "courtside": "node tests/courtside.mjs",
     "uniforms": "node tests/uniforms.mjs"
   },

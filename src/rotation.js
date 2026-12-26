@@ -12,7 +12,7 @@ export function rotations(m,make){
  });
  m.pending=[[],[]];m.transactions=[];
  m.timeouts=enabled?[c.n===5?3:1,c.n===5?3:1]:[0,0];
- m.autoSub=[false,c.players===1];m.subAt=[-100,-100];
+ m.autoSub=[c.players===0,c.players!==2];m.subAt=[-100,-100];
  m.lineupVersion=0;
 }
 export const onBench=(m,side)=>m.squads[side].filter(p=>p.id<0);
@@ -67,6 +67,8 @@ function replace(m,t,slot,reserve,why){
  r.dunk=r.layup=false;const protect=Math.min(.18,p.protect);
  m.clearActions(r);r.protect=protect;
  m.teams[t][slot]=r;m.all[id]=r;
+ if(m.plans[t].focus===p.uid)m.plans[t].focus="";
+ if(m.route?.target===p.uid)m.route.target=null;
  if(m.units[t]===p)m.units[t]=r;
  if(m.owner===p)m.owner=r;
  for(const d of m.teams[1-t])if(d.mark===p)d.mark=r;
@@ -106,8 +108,11 @@ export function stoppage(m){
  for(let t=0;t<2;t++){
    const queued=m.pending[t].splice(0);
    for(const {slot,uid} of queued)swap(m,t,slot,uid,"stoppage");
-   if(queued.length||!m.autoSub[t]||m.elapsed-m.subAt[t]<10)continue;
-   const slot=restSlot(m,t),out=m.teams[t][slot],sub=bestSub(m,t,slot);
+   if(queued.length||!m.autoSub[t]||m.elapsed-m.subAt[t]<(m.timed?Math.max(10,m.cfg.period*.095):10))continue;
+   const focused=m.plans[t].focus;
+   const strain=p=>p.energy+(p.uid===focused&&p.energy>.42?.28:0);
+   const slot=m.teams[t].reduce((best,p)=>strain(p)<strain(best)?p:best).index;
+   const out=m.teams[t][slot],sub=bestSub(m,t,slot);
    if(sub&&out.energy<.73&&sub.energy>out.energy+.19)swap(m,t,slot,sub.uid,"cpu");
  }
 }

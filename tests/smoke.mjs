@@ -89,8 +89,8 @@ try {
  await p.keyboard.press("ArrowRight");assert.equal(await get("Courtline.replay.at"),21);
  await p.keyboard.press("ArrowLeft");assert.equal(await get("Courtline.replay.at"),20);
  await p.keyboard.press("KeyC");await act("playback:camera");await act("playback:up");
- assert.equal(await get("Courtline.replay.camera"),2);
- assert.equal(await get("Courtline.replay.speed"),1);
+ assert.equal(await get("Courtline.replay.camera"),3);
+ assert.equal(await get("Courtline.replay.speed"),1.5);
  await act("stop-replay");
  assert.equal(await get("Courtline.match.elapsed"),paused);
  assert.equal(await get("Courtline.modal"),"pause");
@@ -125,7 +125,7 @@ try {
  assert.equal(await get("Courtline.record.games"),0);
  check("two-player keyboard, directional pass, simulated gamepad assignment, graphics changes and abandoned match");
 
- await act("size:5");await act("playstyle:2");await act("tip");await act("focus");await act("offense:arc");await act("defense:chase");
+ await act("size:5");await act("playstyle:2");await act("tip-desk");await act("focus");await act("offense:arc");await act("defense:chase");
  await act("advance:one");await act("advance:two");
  await act("seat:2");await act("swap");await act("sub:0");await act("advance:period");
  await act("coach-stats");await act("sheet:1");await act("coach-stats");await act("advance:all");
@@ -156,7 +156,7 @@ try {
  assert.equal(await get("UI.engine.state.gamesPlayed"),1);
  await act("result:runs");await act("result:chart");await act("confirm-leave");
  assert.equal(await get("UI.engine.state.gamesPlayed"),1);
- await by("#btn-coach-match");await act("tip");await act("advance:all");await act("end-desk");
+ await by("#btn-coach-match");await act("tip-desk");await act("advance:all");await act("end-desk");
  assert.equal(await get("UI.engine.state.gamesPlayed"),2);
  await by("#btn-broadcast-game");await by("#broadcast-close");
  assert.equal(await get("UI.engine.state.gamesPlayed"),3);
