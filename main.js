@@ -30,10 +30,10 @@ import {el,esc,platform,go,click,ico} from "./src/kit.js";
 import * as menu from "./src/shell.js";
 import {MatchHud,results,paused,leavePrompt,replayHud,showRange} from "./src/hud.js";
 
-const defaults={volume:.53,quality:1,performance:false,frameCap:120,level:1,camera:"default",arena:"main",photos:true,assist:true,hints:true,touch:"auto",labels:"all",rosterInfo:false,shirts:true,meter:"arc",opening:true,jumpBall:true};
+const defaults={volume:.53,quality:1,performance:false,frameCap:120,level:1,camera:"default",arena:"main",photos:true,assist:true,hints:true,touch:"auto",labels:"all",rosterInfo:false,shirts:true,meter:"arc",opening:true,jumpBall:true,rosterFirst:true,nameFormat:"full"};
 const pages={home:menu.home,career:careerPage,setup:menu.matchSetup,lineup:menu.lineupView,db:menu.database,
   practice:menu.training,studio:menu.showroom,tour:tourPanel,coach:coaching};
-const optionIds=["level","quality","performance","frameCap","camera-mode","arena","photos","assist","hints","touch","labels","rosterInfo","shirts","meter","opening","jumpBall"];
+const optionIds=["level","quality","performance","frameCap","camera-mode","arena","photos","assist","hints","touch","labels","rosterInfo","shirts","meter","opening","jumpBall","rosterFirst","nameFormat"];
 const system=window.UI;
 const read=(key,fallback)=>{try{return JSON.parse(localStorage.getItem("cl27-"+key))??fallback}catch{return fallback}};
 const write=(key,data)=>{try{localStorage.setItem("cl27-"+key,JSON.stringify(data));return true}catch{return false}};
@@ -617,7 +617,7 @@ export class Game {
     if(id==="preferences"&&["home","setup","practice","db","career"].includes(this.page))return this.prefs();
     if(this.page==="career")return this.pro.shortcut(id,sign);
     if(id==="start"){
-      if(this.page==="setup")return this.act("tip");
+      if(this.page==="setup")return this.act(this.cfg.rosterFirst?"tip-live":"tip");
       if(this.page==="lineup")return this.act("apply-lineup");
       return this.command("accept");
     }
@@ -953,6 +953,9 @@ export class Game {
         const m=this.match=new Match({clubs,n,rosterSheets,broadcast,jumpBall:this.cfg.jumpBall,...(career?{career,seed:career.seed}:{}),liveBench:!practice&&n>=3,period:career?.period||this.setup.period,periods:4,to:practice||n===5?0:this.setup.to,
           players:career?1:broadcast?0:!practice&&this.setup.versus?2:1,difficulty:this.cfg.level,practice,challenge,
           assist:this.cfg.assist,homeSide:career?+!career.home:this.gmGame&&!this.gmGame.userHome?1:0});
+        if((kind==="game"||kind==="board")&&this.cfg.rosterFirst!==(kind==="board")){
+          this.cfg.rosterFirst=kind==="board";this.saveSettings();
+        }
         this.director=new Director(this,m);
         this.view.prepare(m,this.renderOptions());
         this.showPage("court");this.ready=practice?(challenge?1.25:.55):(this.cfg.opening?2.15:.34);this.personalBest=false;

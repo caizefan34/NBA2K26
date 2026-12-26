@@ -24,11 +24,11 @@ export function reboundValue(m,p,ball){
  const d=dist(p,ball),lift=elevation(p);
  // A hand reaching out to the side cannot also reach straight up.
  // Reward a well-timed vertical jump and avoid grabbing through a body.
- const skill=p.team===m.poss?p.finish:p.def;
+ const skill=p.glass??(p.team===m.poss?p.finish:p.def);
  const reach=p.height+.26+lift*(.542+(skill-78)*.0028)-.24*d*d+(p.seal>0?.046:0);
  if((p.fumble>0||p.follow>.29||d>.9||ball.y>reach)&&ball.t<2.65)return -Infinity;
  const leverage=p.seal>0?.043:0;
- return .52*lift+p.height*.65+leverage-d;
+ return .52*lift+p.height*.65+leverage-d+((p.glass??76)-76)*.005;
 }
 function landingPoint(ball){
  // Aim for where the descending ball enters hand range. Wait for the

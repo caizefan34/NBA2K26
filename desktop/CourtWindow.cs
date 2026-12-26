@@ -253,7 +253,7 @@ namespace Courtline {
       await core.ExecuteScriptAsync("Courtline.stopReplay()");
       await core.ExecuteScriptAsync("Courtline.exitMatch();Courtline.cfg.camera='default';Courtline.cfg.opening=false;Courtline.act('tip-live')");
       await WaitFor(core,"!Courtline.busy && Courtline.match?.elapsed>.32 && !!Courtline.view.diagram && " +
-        "!Courtline.view.athletes && document.querySelector('#pos-0')?.textContent==='库里' && " +
+        "!Courtline.view.athletes && document.querySelector('#pos-0')?.textContent==='斯蒂芬·库里' && " +
         "Courtline.match.all[0].fullName==='Stephen Curry' && Courtline.match.all[0].number==='30'");
       using(Stream outFile=File.Create(Path.Combine(Program.Root,"court-board.png")))
         await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,outFile);

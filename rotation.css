@@ -282,3 +282,8 @@ body.lineup-band:not(.reviewing) #court{height:calc(100% - var(--line-depth))}
 .live-tag.offset-tag:before{content:"";position:absolute;top:var(--edge);left:calc(50% + var(--tail));
   height:1px;width:var(--length);background:#fffdf3ad;box-shadow:0 1px 1px #0713208c;
   transform:rotate(var(--theta));transform-origin:left center;pointer-events:none}
+
+#live-print>div small{font-weight:600;font-size:.76em;color:#cbd5e8}
+#live-print>div small strong{font:400 1.17em var(--score);color:#ffde9f}
+.roster-live .live-tag b{white-space:nowrap}
+@media(max-width:740px){#live-print>div small{display:none}}

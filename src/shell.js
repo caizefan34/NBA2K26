@@ -43,6 +43,8 @@ export function sidePanel(a,t){
 export function matchSetup(a){
   const s=a.setup, gm=a.gmGame,coach=s.n===5&&s.coach,watch=s.watch;
   const primary=coach?"3D 执教":watch?"3D 观赛":"3D 实战";
+  const first=a.cfg.rosterFirst;
+  const real=coach?"实名执教":watch?"实名观赛":"实名对局";
   const [left,right]=a.sides.map(id=>CLUB[id]);
   const pad=a.input.padActive;
   const controls=gm?"":pad?hint("LB / RB","切换左队")+hint("LT / RT","切换右队")+padHint("X","随机对阵"):
@@ -62,12 +64,12 @@ export function matchSetup(a){
         ${choice("球场","arena",a.cfg.arena,[["main","主场馆"],["night","夜场"]])}
       </div>
       <div class="start-types">
-        ${go("tip",primary,"main-action")}${click("tip-live",icon("shirt",18)+"战术板","main-action sim-start",`title="实名战术板，只显示战术标记"`)}
+        ${go(first?"tip-live":"tip",first?real:primary,"main-action")}${click(first?"tip":"tip-live",first?primary:real,"main-action sim-start",`title="${first?"原创人物 · 全身动作":"实名战术标记 · 个人能力"}"`)}
       </div>
-      ${coach?`<div class="desk-fallback"><span>F 调战术　·　T 换人</span>${click("tip-desk","文字快推 ›","desk-link",'title="每节 12 分钟的文字执教"')}</div>`:
-        `<p class="fine">${watch?"电脑对战　·　可调速、切机位、回看整场":"3D 实战使用原创球员和常见姓氏。战术板展示实名标记。"}</p>`}
+      ${coach?`<div class="desk-fallback"><span>实名战术棋　/　3D 原创球员</span>${click("tip-desk","文字快推 ›","desk-link",'title="每节 12 分钟的文字执教"')}</div>`:
+        `<p class="fine">实名用战术棋和个人能力，3D 用原创人物。${watch?"F 中途接管。":""}</p>`}
     </div>${sidePanel(a,1)}</div>
-    <footer class="game-foot"><div>${(pad?padHint("B","返回"):hint("Esc","返回"))+controls+(pad?hint("菜单",primary):hint("Enter",primary))}</div><div>${watch?"CPU 对 CPU　·　F 可中途接管":coach?"场边指挥　/　CPU 执行战术":s.versus?"P1　WASD　/　P2　方向键　·　一只手柄默认控制 P2":"按住空格蓄力，在绿色区域松手投篮"}</div></footer>
+    <footer class="game-foot"><div>${(pad?padHint("B","返回"):hint("Esc","返回"))+controls+(pad?hint("菜单",first?real:primary):hint("Enter",first?real:primary))}</div><div>${watch?"CPU 对 CPU　·　F 可中途接管":coach?"场边指挥　/　CPU 执行战术":s.versus?"P1　WASD　/　P2　方向键　·　一只手柄默认控制 P2":"按住空格蓄力，在绿色区域松手投篮"}</div></footer>
   </div>`;
 }
 
@@ -131,6 +133,8 @@ export function settings(a){
       ${choice("投篮条","meter",v.meter,[["arc","弧线"],["bar","横条"],["off","关闭"]])}
       ${choice("场上标识","labels",v.labels,nameModes)}
       ${choice("3D 首发资料","rosterInfo",+v.rosterInfo,[[1,"显示"],[0,"隐藏"]])}
+      ${choice("默认入场","rosterFirst",+v.rosterFirst,[[1,"实名战术棋"],[0,"3D 原创球员"]])}
+      ${choice("实名场上姓名","nameFormat",v.nameFormat,[["full","全名"],["short","简称"],["english","英文姓氏"]])}
       ${choice("战术板标记","shirts",+v.shirts,[[1,"背名球衣"],[0,"号码圆牌"]])}
       ${choice("开场对阵","opening",+v.opening,[[1,"开启"],[0,"关闭"]])}
       ${choice("五对五开局","jumpBall",+v.jumpBall,[[1,"中圈跳球"],[0,"直接持球"]])}

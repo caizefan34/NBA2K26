@@ -46,7 +46,7 @@ function makePlayer(data, team, index, id){
 }
 export function shotWindow(p,pressure=0,difficulty=1){
   const dist=range(p);
-  const ability=dist<3?p.finish:p.shoot;
+  const ability=dist<3?p.finish:deep(p)?p.shoot:p.mid??p.shoot;
   const fatigue=1-p.energy;
   const optimal=0.61 + clamp((dist-3)*0.015,-0.04,0.09) + fatigue*0.075 - (ability-80)*0.0018;
   const tolerance=clamp(0.096+(ability-80)*0.0011-0.038*pressure-0.023*fatigue
@@ -250,7 +250,7 @@ export class Match {
     const dist=distance(p,d);
     const exposed=1-bounceLift(p);
     const reach=this.human(d)?.213-.043*this.level:.32;
-    if(dist<1.62 && this.random()<clamp(reach+(d.def-p.speed)*.007+(1.2-dist)*.18+exposed*.13,.042,.59)){
+    if(dist<1.62 && this.random()<clamp(reach+((d.swipe??d.def)-(p.control??p.speed))*.007+(1.2-dist)*.18+exposed*.13,.042,.59)){
       this.stolen(d,p);
     }else{
       d.stun=this.human(d)?.38:.25;
@@ -316,7 +316,7 @@ export class Match {
       if((human&&key&&!this.lastInput[t]?.shoot)||(!human&&trip.wait>=.64)||trip.wait>5){
         p.pocket=ballOffset(p,this.ball);
         p.charging=true;p.charge=0;
-        p.window={optimal:.636,tolerance:clamp(.109+(p.shoot-80)*.001+(1-this.level)*.019,.066,.151)};
+        p.window={optimal:.636,tolerance:clamp(.109+((p.foulShot??p.shoot)-80)*.001+(1-this.level)*.019,.066,.151)};
         trip.auto=trip.wait>5;
       }
     }
@@ -326,7 +326,7 @@ export class Match {
       if(ai?p.charge>=p.window.optimal:!key||p.charge>=p.window.optimal*1.54){
         const error=p.charge-p.window.optimal;
         const green=!ai&&Math.abs(error)<=p.window.tolerance;
-        const chance=ai?clamp(.762+(p.shoot-77)*.006,.53,.92):green?1:clamp(.87-2.05*(Math.abs(error)-p.window.tolerance),.05,.94);
+        const chance=ai?clamp(p.foulShot!=null?p.foulShot*.01:.762+(p.shoot-77)*.006,.46,.967):green?1:clamp(.87-2.05*(Math.abs(error)-p.window.tolerance),.05,.94);
         const made=this.random()<chance;
         const kind=ai?"罚球":green?"完美罚球":error<0?"罚球偏早":"罚球偏晚";
         this.ballPosition();
@@ -376,7 +376,7 @@ export class Match {
     const missBy=finish?0:Math.max(0,Math.abs(timing)-p.window.tolerance);
     const dunk=!!finish?.dunk, close=d<2.75;
     const soft=finish?.move==="floater",euro=finish?.move==="euro";
-    const attr=close||soft?p.finish:p.shoot;
+    const attr=close||soft?p.finish:is3?p.shoot:p.mid??p.shoot;
     const far=Math.max(0,d-7.65);
     const difficulty=ai?(this.level-1)*0.087:(1-this.level)*0.06;
     let chance=(is3?0.46:close?0.76:0.585)+(attr-81)*0.0066-pressure*(ai?(is3?0.168:0.218):0.30)
@@ -401,7 +401,7 @@ export class Match {
       if(q.block<0.085 || q.block>0.565 || distance(q,p)>1.75 || (q.x-p.x)*dir< -0.45)return -Infinity;
       return q.def*0.01+q.height-distance(q,p);
     });
-    const blocked=!!blocker && this.random()<clamp((this.human(blocker)?.77:c.liveBench?.268:.405)+(blocker.def-80)*0.007
+    const blocked=!!blocker && this.random()<clamp((this.human(blocker)?.77:c.liveBench?.268:.405)+((blocker.rimDef??blocker.def)-80)*0.007
       +(blocker.height-p.height)*0.68-(dunk?0.27:is3?0.17:0)-Math.max(0,distance(blocker,p)-1)*0.53,0.07,0.94);
     const made=c.challenge?great:!blocked && this.random()<clamp(chance,0.008,1);
     const closeGuard=this.nearest(p,1-p.team);
@@ -500,7 +500,7 @@ export class Match {
       const a=advancePass(b);
       if(a>0.17 && a<0.86 && b.y<2.05){
         for(const d of this.other(b.from)){
-          if(distance(d,b)<(d.steal>0?0.94:0.4) && d.stun<=0 && (d.steal>0 || this.random()<(this.cfg.liveBench?.032:.05)+this.level*(this.cfg.liveBench?.012:.025))){
+          if(distance(d,b)<(d.steal>0?0.94:0.4) && d.stun<=0 && (d.steal>0 || this.random()<((this.cfg.liveBench?.032:.05)+this.level*(this.cfg.liveBench?.012:.025))*clamp(1+((d.swipe??76)-(b.from.creation??76))*.019,.42,1.67))){
             this.stolen(d,b.from);return;
           }
         }

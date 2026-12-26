@@ -1,3 +1,4 @@
+import {shortSkills} from "./scouting.js";
 import {onBench,canChange,callTime,remaining,exchange,restSlot,bestSub} from "./rotation.js";
 import {click,ico,icon,go,esc,pad,hint} from "./kit.js";
 import {kitColors} from "./club-kit.js";
@@ -17,7 +18,7 @@ const overview=(p,title,a,season)=>{
  const style=a.view.diagram?.colors[p.team]||kitColors(clubs[p.team],p.team===host,clubs[host]);
  const [pts,reb,ast,gp]=p.snapshotStats||[];
  const stats=season?[["得分",pts],["篮板",reb],["助攻",ast],["场次",gp]]:
-   [["投射",p.shoot],["终结",p.finish],["防守",p.def],["速度",p.speed]];
+   p.fullName?shortSkills(p):[["投射",p.shoot],["终结",p.finish],["防守",p.def],["速度",p.speed]];
  return `<div class="rot-overview">
     <div class="rot-print">${collectorShirt(p,clubs[p.team],style)}</div>
     <small>${title}　/　${season?"常规赛场均":"游戏能力"}</small>

@@ -255,3 +255,16 @@
  .kit-zoom{display:none}
  .player-file .folio-ops .go,.player-file .folio-ops .compare-button{font-size:12px;padding-inline:.8em}
 }
+
+.player-file .folio-info{gap:clamp(8px,1.47vh,22px);padding-block:clamp(12px,1.7vh,26px)}
+.scouting{display:grid;gap:.55em}
+.scouting header{display:flex;align-items:center;justify-content:space-between;font-size:.88em;color:#f7f7fa}
+.scouting header span{color:#b9c5d7;font-size:.9em}
+.scouting>div{display:grid;grid-template-columns:repeat(5,1fr);gap:.76em .85em}
+.scouting>div span{display:flex;align-items:center;justify-content:space-between;gap:.23em;font-size:clamp(10px,.83vw,20px);color:#ced6e5;position:relative;padding:0 0 .28em}
+.scouting b{font:400 1.44em/1.2 var(--tall);color:white}
+.scouting .elite b{color:#ffd489}
+.scouting i{position:absolute;inset:auto 0 0;height:2px;background:linear-gradient(to right,#b9cced var(--mark),#ffffff26 var(--mark))}
+.scouting .elite i{background:linear-gradient(to right,#ff9a5e var(--mark),#ffffff26 var(--mark))}
+@media(max-height:670px){.player-file .folio-info{gap:6px}.scouting{gap:4px}.scouting>div{gap:6px 12px}.scouting>div span{font-size:10px}.player-file .folio-figures div b{font-size:21px}}
+@media(max-width:660px){.scouting>div{gap:7px 9px}.scouting header{font-size:11px}.scouting>div span{font-size:10px}.scouting b{font-size:13px}}

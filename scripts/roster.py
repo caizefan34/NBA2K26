@@ -36,6 +36,16 @@ def box(year,fn):
 
 now=box(2027,"allstats.json")
 last=box(2026,"prior.json")
+def sample(values):
+    """Keep source totals for reproducible split ratings. No games => no row."""
+    if not values or not values.get("gamesPlayed"): return None
+    fields=["gamesPlayed","minutes","fieldGoalsMade","fieldGoalsAttempted",
+       "threePointFieldGoalsMade","threePointFieldGoalsAttempted",
+       "freeThrowsMade","freeThrowsAttempted","assists","turnovers","rebounds","steals","blocks"]
+    if any(values.get(key) is None for key in fields): return None
+    assert all(values[key]>=0 for key in fields)
+    return [int(values[key]) for key in fields]
+
 def rate(pid):
     before=last.get(pid,({},{}))[1]
     current=now.get(pid,({},{}))[1]
@@ -102,7 +112,8 @@ if official:
             details[pid]=dict(nbaId=sheet["nbaIds"][pid],leagueName=league_name,shirt=family_name.upper(),dob=dob,kg=round(lb*.45359237,1) if lb else None,pro=pro,
               fg=metric("fieldGoalPct","fieldGoalsAttempted"),three=metric("threePointFieldGoalPct","threePointFieldGoalsAttempted"),
               ft=metric("freeThrowPct","freeThrowsAttempted"),mins=metric("avgMinutes"),
-              stl=metric("avgSteals"),blk=metric("avgBlocks"),attempt3=metric("avgThreePointFieldGoalsAttempted"))
+              stl=metric("avgSteals"),blk=metric("avgBlocks"),attempt3=metric("avgThreePointFieldGoalsAttempted"),
+              totals=[sample(info),sample(last.get(pid,({},{}))[1])],baseline=row[6:9])
         rosters[tid]=sorted(group,key=lambda a:-a[6])
     rows=[r for team in rosters.values() for r in team]
     assert len(rows)==len(current_ids)==526

@@ -1,4 +1,5 @@
 import {label as playerLabel} from "./league.js";
+import {shortSkills} from "./scouting.js";
 import {shortName,leagueName} from "./players.js";
 import {mayJump,launch,release as tossRelease,tap} from "./jump-ball.js";
 import {proStats,role,proHints,updatePro} from "./pro-hud.js";
@@ -171,7 +172,8 @@ export class MatchHud {
       if(subject.uid!==this.kitId){
         this.kitId=subject.uid;
         art.innerHTML=collectorShirt(subject,c.clubs[t],v.diagram.colors[t])+
-            `<div><b>${esc(subject.backName)}</b><span>${esc(subject.name)}　#${esc(subject.number)}</span></div>`;
+            `<div><b>${esc(subject.backName)}</b><span>${esc(subject.name)}　#${esc(subject.number)}</span>
+            <small>${shortSkills(subject).map(([k,n])=>k+" <strong>"+n+"</strong>").join("　")}</small></div>`;
         art.style.cssText=colorVars(c.clubs[t]);
       }
       art.classList.toggle("quiet",m.elapsed<=this.until);
@@ -285,6 +287,8 @@ export class MatchHud {
     const busy=[],labels=a.cfg.labels,scale=clamp(innerWidth/1536,.86,1.45);
     const width=innerWidth,height=this.withBand?v.canvas.clientHeight:innerHeight,compact=width<790;
     const strip=height!==innerHeight;
+    const caption=p=>!c.rosterSheets||a.cfg.nameFormat==="short"?p.tag:
+       a.cfg.nameFormat==="english"?p.backName:p.name;
     const chips=new Map(),anchors=[],bodies=[];
     const scoreMovable=!strip&&!this.touch&&width>=740&&width>height*.97;
     if(this.scoreSize?.width!==width||this.scoreSize?.height!==height){
@@ -351,10 +355,10 @@ export class MatchHud {
       if(!id.hidden){
         id.style.transform=`translate3d(${Math.round(clamp(pos.x,46,innerWidth-46))}px,${Math.round(Math.min(pos.y,height-27*scale))}px,0) translateX(-50%)`;
         txt(get("number-"+t),c.players===2?"P"+(t+1)+" · "+p.number:p.number);
-        txt(get("pos-"+t),p.tag);
+        txt(get("pos-"+t),caption(p));
         get("energy-"+t).style.width=Math.round(p.energy*100)+"%";
         get("energy-"+t).classList.toggle("tired",p.energy<.39);
-        busy.push([pos.x,Math.min(pos.y,height-27*scale),30+7*p.tag.length+(c.players===2?16:0),33*scale]);
+        busy.push([pos.x,Math.min(pos.y,height-27*scale),30+7*caption(p).length+(c.players===2?16:0),33*scale]);
       }
       paintMeter(this,t,p,free);
     }
@@ -366,7 +370,7 @@ export class MatchHud {
       if(labels==="off"||labels==="active"&&(c.players>0||p!==(m.owner||m.units[m.poss]))||c.practice||a.ready>0||m.phase==="period"||
         !m.lock?.sidelined&&m.units.slice(0,c.players).includes(p)||labels==="team"&&p.team>=Math.max(1,c.players)){tag.hidden=true;continue}
       const at=anchors[p.id];
-      const r=clamp((18+6.5*p.tag.length)*scale,22,89),h=(compact?16:21)*scale;
+      const r=clamp((18+6.5*caption(p).length)*scale,22,c.rosterSheets?138:89),h=(compact?16:21)*scale;
       if(Math.abs(at.depth)>1||at.y<38||at.y>height+10||at.x<2||at.x>width-2){tag.hidden=true;continue}
       const chip=chips.get(p.id);
       const offY=chip?chip.ry+4:2;
@@ -382,13 +386,13 @@ export class MatchHud {
         if(sy>height-h-7||sy<42||busy.some(([bx,by,bw,bh])=>Math.abs(sx-bx)<bw+r&&sy<by+bh&&sy+h>by))continue;
         free=true;x=sx;y=sy;break;
       }
-      if(!free&&!chip){
+      if(!free){
         const open=freeLane(anchor,r,h,width,height,busy);
         if(open){x=open.x;y=open.y;free=true}
       }
       if(!free){tag.hidden=true;continue}
       const dx=anchor.x-x,dy=anchor.y-(y+(y<anchor.y?h:0));
-      const shifted=!chip&&(Math.abs(dx)>r*.71||Math.abs(dy)>h*.97);
+      const shifted=Math.abs(dx)>r*.71||Math.abs(dy)>h*.97+(chip?.ry||0);
       tag.classList.toggle("offset-tag",shifted);
       if(shifted){
         const slip=clamp(dx,-.67*r,.67*r),distance=Math.hypot(dx-slip,dy);
@@ -400,7 +404,7 @@ export class MatchHud {
       tag.hidden=false;busy.push([x,y,r+2,h]);
       tag.style.transform=`translate3d(${Math.round(x)}px,${Math.round(y)}px,0) translateX(-50%)`;
       tag.classList.toggle("handler",p===m.owner);
-      txt(tag.firstElementChild,p.number);txt(tag.lastElementChild,p.tag);
+      txt(tag.firstElementChild,p.number);txt(tag.lastElementChild,caption(p));
     }
   }
 }

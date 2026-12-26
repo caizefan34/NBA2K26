@@ -3,6 +3,7 @@ import {click,ico,icon,nav,hint,go,bar,esc,pad,colorVars,money} from "./kit.js";
 import {aliases,label,rosterDate,profileName,directory,photo,positionNames} from "./league.js";
 import {tools} from "./lobby.js";
 import {crest} from "./crest.js";
+import {ability,skills} from "./scouting.js";
 import {shirtLabel,leagueName} from "./players.js";
 import {kitColors} from "./club-kit.js";
 import {VENUES} from "./venues.js";
@@ -82,13 +83,20 @@ function about(a,p,t,detail){
   <div class="folio-stat-title"><strong>常规赛</strong><i></i><span>2026–27</span></div>
   ${figures(p)}
   ${detail&&bio?profileDetails(bio):""}
-  <div class="folio-ranks"><div>${bar("进攻",p.off)+bar("防守",p.def)}</div>${pin&&!p.evolving?`<div class="league-place"><strong><i>#</i>${order}</strong><small>综合排名</small></div>`:""}</div>
+  ${detail?skillGrid(p,bio):`<div class="folio-ranks"><div>${bar("进攻",p.off)+bar("防守",p.def)}</div>${pin&&!p.evolving?`<div class="league-place"><strong><i>#</i>${order}</strong><small>综合排名</small></div>`:""}</div>`}
   <div class="folio-ops">
    ${detail?click("shirt-view",icon("shirt",20)+"3D 球衣","compare-button","title=\"查看球衣 U\"")+(pin?go("set-cover",a.coverId===String(p.espn)?"恢复默认封面":"设为首页球星","pin-cover"):""):
      go("card:"+p.espn,"完整档案")+click("db-compare",icon("swap",19)+"对比","compare-button")}
   </div>
-  ${detail?`<small class="source-note">NBA / ESPN　/　${rosterDate}　·　能力值由游戏估算，缺失数据标为 —。${p.evolving?"能力为当前王朝存档，常规赛数据为名单快照。":""}</small>`:""}
+  ${detail?`<small class="source-note">NBA / ESPN　/　${rosterDate}　·　能力为游戏估算，统计缺项为 —。${p.evolving?"能力为当前王朝存档，常规赛数据为名单快照。":""}</small>`:""}
  </div>`;
+}
+function skillGrid(p,bio){
+ const data=ability(p,bio);
+ const title=data.current&&data.previous?`本季 ${data.current} 场　+　上季 ${data.previous} 场`:
+   data.current?`本季 ${data.current} 场`:data.previous?`上季 ${data.previous} 场`:"缺少比赛样本，按位置与综合分估算";
+ return `<section class="scouting"><header><strong>实名对局能力</strong><span>${title}</span></header>
+   <div>${skills.map(([k,v])=>`<span class="${data[k]>=90?"elite":""}">${v}<b>${data[k]}</b><i style="--mark:${data[k]}%"></i></span>`).join("")}</div></section>`;
 }
 function profileDetails(d){
  const pc=n=>n==null?"—":n+"%";

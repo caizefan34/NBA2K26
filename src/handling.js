@@ -9,7 +9,8 @@ export function beginPass(m,from,to,lob){
  const {x,y,z}=ball,d=distance(from,to);
  const low=clamp((1.08-y)/.9);
  const wind=.084+.058*low+.012*clamp(d/10);
- const flight=clamp((d-.65)/(lob?13.5:19),.16,.89);
+ const speed=(lob?13.5:19)*(1+((from.creation??76)-76)*.0042);
+ const flight=clamp((d-.65)/speed,.16,.89);
  const short=clamp(d/2.2);
  return {
    x,y,z,from,to,type:"pass",t:0,wind,duration:wind+flight,origin:{x,y,z},
