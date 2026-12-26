@@ -99,7 +99,7 @@ if official:
                 if key not in info or (attempts and not info.get(attempts)):return None
                 return round(info[key],1)
             assert family_name and family_name in league_name
-            details[pid]=dict(leagueName=league_name,shirt=family_name.upper(),dob=dob,kg=round(lb*.45359237,1) if lb else None,pro=pro,
+            details[pid]=dict(nbaId=sheet["nbaIds"][pid],leagueName=league_name,shirt=family_name.upper(),dob=dob,kg=round(lb*.45359237,1) if lb else None,pro=pro,
               fg=metric("fieldGoalPct","fieldGoalsAttempted"),three=metric("threePointFieldGoalPct","threePointFieldGoalsAttempted"),
               ft=metric("freeThrowPct","freeThrowsAttempted"),mins=metric("avgMinutes"),
               stl=metric("avgSteals"),blk=metric("avgBlocks"),attempt3=metric("avgThreePointFieldGoalsAttempted"))

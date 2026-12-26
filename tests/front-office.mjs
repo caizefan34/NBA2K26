@@ -157,4 +157,30 @@ try{
  assert.equal(playoffs.after,"regular");assert.equal(playoffs.season,2027);
  assert.deepEqual(faults,[]);
  check("season rollover, playoff match availability and offline rendering");
+ // Test the two independent portrait hosts without relying on a network,
+ // remote assets, or sending a user's search/query to a third party.
+ const images=await browser.newPage({viewport:{width:1450,height:850}});
+ images.on("pageerror",e=>faults.push(e.message));
+ let fallback=true;
+ const portraitRequests=[];
+ await images.route(/^https:\/\/(a\.espncdn\.com|cdn\.nba\.com)\//,route=>{
+   const url=route.request().url();portraitRequests.push(url);
+   if(fallback&&url.includes("cdn.nba.com"))return route.fulfill({path:resolve("assets/mark.svg"),contentType:"image/svg+xml"});
+   return route.abort();
+ });
+ await images.goto(url);
+ const card=()=>images.evaluate(()=>{
+   const a=window.Courtline;
+   if(a.page!=="db")a.act("rosters");
+   a.card(a.dbList.find(q=>q.name==="Stephen Curry"));
+ });
+ await card();
+ const portrait=".folio-id ~ .portrait";
+ await images.waitForFunction(sel=>[...Courtline.overlay.querySelectorAll(sel+" img")].some(im=>im.naturalWidth>0&&im.src.endsWith("/201939.png")),portrait);
+ assert.ok(portraitRequests.some(url=>url.includes("espncdn")&&url.endsWith("/3975.png")));
+ fallback=false;await images.reload();await card();
+ await images.waitForFunction(sel=>Courtline.overlay.querySelector(sel+".no-photo")&&!Courtline.overlay.querySelector(sel+" img"),portrait,{timeout:7000});
+ assert.ok(await images.evaluate(()=>!!Courtline.overlay.querySelector('.collector[data-print="CURRY"][data-number="30"]')));
+ await images.close();assert.deepEqual(faults,[]);
+ check("Static headshots switch host, then fall back to the local jersey when both hosts fail");
 }finally{await browser.close()}

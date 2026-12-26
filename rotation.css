@@ -278,3 +278,7 @@ body.lineup-band:not(.reviewing) #court{height:calc(100% - var(--line-depth))}
 #performance-live::first-line{font-weight:800;color:#ceff9e;letter-spacing:.02em;font-size:1.15em}
 .preferences .settings-scroll .device-value,.preferences .settings-scroll .adapter-note{font-weight:700;color:#d4f1fa}
 .preferences .settings-scroll .adapter-note{color:var(--fire)}
+
+.live-tag.offset-tag:before{content:"";position:absolute;top:var(--edge);left:calc(50% + var(--tail));
+  height:1px;width:var(--length);background:#fffdf3ad;box-shadow:0 1px 1px #0713208c;
+  transform:rotate(var(--theta));transform-origin:left center;pointer-events:none}

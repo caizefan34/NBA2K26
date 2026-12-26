@@ -1,6 +1,6 @@
 import {label as playerLabel} from "./league.js";
 import {shortName,leagueName} from "./players.js";
-import {dockSide} from "./hud-layout.js";
+import {dockSide,freeLane} from "./hud-layout.js";
 import {collectorShirt} from "./records.js";
 import {boxPlayers} from "./rotation.js";
 import {minutes} from "./bench-ui.js";
@@ -332,7 +332,21 @@ export class MatchHud {
         if(sy>height-h-7||sy<42||busy.some(([bx,by,bw,bh])=>Math.abs(sx-bx)<bw+r&&sy<by+bh&&sy+h>by))continue;
         free=true;x=sx;y=sy;break;
       }
+      if(!free&&!chip){
+        const open=freeLane(anchor,r,h,width,height,busy);
+        if(open){x=open.x;y=open.y;free=true}
+      }
       if(!free){tag.hidden=true;continue}
+      const dx=anchor.x-x,dy=anchor.y-(y+(y<anchor.y?h:0));
+      const shifted=!chip&&(Math.abs(dx)>r*.71||Math.abs(dy)>h*.97);
+      tag.classList.toggle("offset-tag",shifted);
+      if(shifted){
+        const slip=clamp(dx,-.67*r,.67*r),distance=Math.hypot(dx-slip,dy);
+        tag.style.setProperty("--tail",`${slip.toFixed(1)}px`);
+        tag.style.setProperty("--edge",y<anchor.y?"100%":"0%");
+        tag.style.setProperty("--length",`${Math.round(distance)}px`);
+        tag.style.setProperty("--theta",`${Math.atan2(dy,dx-slip).toFixed(3)}rad`);
+      }
       tag.hidden=false;busy.push([x,y,r+2,h]);
       tag.style.transform=`translate3d(${Math.round(x)}px,${Math.round(y)}px,0) translateX(-50%)`;
       tag.classList.toggle("handler",p===m.owner);

@@ -89,7 +89,12 @@ export class Game {
       }
     },true);
     document.addEventListener("error",e=>{
-      if(e.target.matches?.(".portrait img")){e.target.parentNode.classList.add("no-photo");e.target.remove()}
+      const img=e.target;
+      if(!img.matches?.(".portrait img"))return;
+      if(img.dataset.second&&img.isConnected){
+        const second=img.dataset.second;delete img.dataset.second;img.src=second;return;
+      }
+      img.parentNode.classList.remove("ready");img.parentNode.classList.add("no-photo");img.remove();
     },true);
     document.addEventListener("load",e=>{
       if(e.target.matches?.(".portrait img"))e.target.parentNode.classList.add("ready");

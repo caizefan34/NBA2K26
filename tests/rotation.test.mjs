@@ -8,7 +8,7 @@ import {onBench,boxPlayers,canChange,callTime,exchange,stoppage,bestSub,remainin
 import {snap,sample} from "../src/replay.js";
 globalThis.window={};
 await import("../rosters.js");
-const {directory,pool,starters,label}=await import("../src/league.js");
+const {directory,pool,starters,label,portraitSources}=await import("../src/league.js");
 const {gameRecap}=await import("../src/report.js");
 const nba=window.NBA_SNAPSHOT;
 const sheet=(c,n=5,players=pool[c.id])=>matchRoster(c,starters(players,[],n),players,nba.details);
@@ -19,6 +19,7 @@ test("all 526 active IDs map to the correct team, number, measurements and stati
  const source=JSON.parse(readFileSync("scripts/nba-20261226.json","utf8"));
  assert.equal(source.date,nba.date);
  assert.equal(directory.length,526);
+ assert.equal(new Set(directory.map(q=>nba.details[q.espn].nbaId)).size,526);
  assert.equal(directory.filter(p=>p.snapshotStats).length,496);
  let missing=0;
  for(const c of CLUBS){
@@ -30,6 +31,9 @@ test("all 526 active IDs map to the correct team, number, measurements and stati
      assert.match(p.name,/[\u3400-\u9fff]/);
      assert.equal(p.snapshotStats,q.snapshotStats);
      assert.equal(p.backName,familyName.toUpperCase());
+     assert.equal(nba.details[id].nbaId,source.nbaIds[id]);
+     assert.deepEqual(portraitSources(q,false),[]);
+     assert.equal(portraitSources(q,true,true).at(-1),"https://cdn.nba.com/headshots/nba/latest/1040x760/"+source.nbaIds[id]+".png");
      assert.equal(nba.details[id].leagueName,leagueName);
      assert.ok(leagueName.includes(familyName));
      assert.match(p.backName,/\p{L}/u);

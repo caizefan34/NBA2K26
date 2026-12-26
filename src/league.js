@@ -46,9 +46,19 @@ export function clubStrength(team,players,extras={}){
   return {...team,shoot,def,speed,ovr:scale(mean(p=>p.ovr),55,99)};
 }
 export function profileName(id){return CLUB[id]?.city+CLUB[id]?.name}
+// Static archive images use a validated league ID. They stay out of every
+// motion rig and WebGL texture, and a disabled preference sends no request.
+export function portraitSources(p,enabled=true,large=false){
+  if(!enabled||!/^\d+$/.test(p.espn||""))return [];
+  const key=window.NBA_SNAPSHOT.details?.[p.espn]?.nbaId;
+  const sources=[];
+  if(!["4684443","4997530","5106708"].includes(String(p.espn)))sources.push(`https://a.espncdn.com/i/headshots/nba/players/full/${p.espn}.png`);
+  if(/^\d+$/.test(key||""))sources.push(`https://cdn.nba.com/headshots/nba/latest/${large?"1040x760":"260x190"}/${key}.png`);
+  return sources;
+}
 export function photo(p,enabled=true,large=false){
-  const available=enabled&&/^\d+$/.test(p.espn||"")&&!["4684443","4997530","5106708"].includes(p.espn);
+  const [available,backup]=portraitSources(p,enabled,large);
   const initial=(p.fullName&&p.number!=null?String(p.number):p.name.split(" ").slice(0,2).map(x=>x[0]).join("").toUpperCase()).replace(/[<>&"]/g,"");
   const fallback=`<span aria-hidden="true">${initial}</span>`;
-  return `<div class="portrait${available?"":" no-photo"}">${fallback}${available?`<img decoding="async" referrerpolicy="no-referrer" loading="${large?"eager":"lazy"}" alt="" draggable="false" src="https://a.espncdn.com/i/headshots/nba/players/full/${p.espn}.png">`:""}</div>`;
+  return `<div class="portrait${available?"":" no-photo"}">${fallback}${available?`<img decoding="async" referrerpolicy="no-referrer" loading="${large?"eager":"lazy"}" alt="" draggable="false" src="${available}"${backup?` data-second="${backup}"`:""}>`:""}</div>`;
 }

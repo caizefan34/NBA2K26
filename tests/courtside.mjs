@@ -80,6 +80,12 @@ try{
  };
  await act("quick");await act("tip-live");await live();
  assert.equal(await evaluate(()=>!!Courtline.view.diagram&&!Courtline.view.athletes),true);
+ await key("F3");await wait("Courtline.meter.stats?.fps>0 && !Courtline.meter.el.hidden");
+ const metrics=await evaluate(()=>({text:Courtline.meter.el.innerText,adapter:Courtline.view.gpu,gl:Courtline.view.renderer.getContext().getError()}));
+ assert.ok(metrics.text.includes(metrics.adapter)&&metrics.text.includes("FPS")&&metrics.text.includes("P95"));
+ assert.equal(metrics.gl,0);
+ await key("F3");await wait("!Courtline.meter.stats && Courtline.meter.el.hidden");
+ check("F3 displays the real WebGL adapter, frame time and p95, then clears on hide");
  assert.equal(await p.locator("#pos-0").textContent(),"库里");
  assert.equal(await p.locator("#number-0").textContent(),"30");
  const labels=sel=>p.locator(sel).evaluateAll(nodes=>nodes.map(s=>[s.dataset.print,s.dataset.number]));
