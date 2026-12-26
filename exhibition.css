@@ -169,3 +169,89 @@
 .file-extra dd{font:800 1.39em var(--score);margin:.12em 0 0;font-variant-numeric:tabular-nums}
 .player-file .folio-info{gap:clamp(10px,1.61vh,22px);padding-block:1.5em}
 @media(max-width:900px){.file-extra dd{font-size:1.13em}}
+
+
+/* Garment study. The viewing light and the floor stay fixed when the
+   jersey turns. Only the canvas takes pointer capture. */
+.kit-room.modal-box{padding:0;overflow:hidden;display:flex;flex-direction:column;background:#101622;
+ width:min(1240px,93vw,169dvh);height:min(900px,90dvh);min-height:360px;
+ border:1px solid #ffffff35;box-shadow:0 26px 100px #000b;font-size:clamp(13px,min(1.14vw,1.83vh),19px)}
+.kit-room .fp-trim{flex:none}
+.kit-split{display:grid;grid-template-columns:minmax(0,1.57fr) minmax(0,1fr);min-height:0;flex:1}
+.kit-stand{position:relative;isolation:isolate;overflow:hidden;background:#111723;min-height:0;min-width:0}
+.kit-decor{position:absolute;inset:0;z-index:-1;overflow:clip}
+.kit-wall,.kit-light,.kit-watermark{position:absolute;inset:0;z-index:-3}
+.kit-wall{background:linear-gradient(180deg,#04071522,#080a11aa 67%,#080a11),var(--venue) center top/cover;opacity:.34;filter:blur(5px)}
+.kit-watermark{z-index:-2;display:flex;align-items:center;justify-content:center;text-align:center;
+ color:transparent;-webkit-text-stroke:2px #ffffff33;transform:skew(-9deg);
+ font:400 min(23vw,40vh,368px)/1 var(--tall);letter-spacing:-.015em;overflow:hidden}
+.kit-light{z-index:-1;background:radial-gradient(ellipse at 50% 37%,#ffffff36,transparent 68%),
+ linear-gradient(135deg,#0c0e197a,transparent 40%,#060910a6),
+ linear-gradient(115deg,color-mix(in srgb,var(--team) 60%,transparent),transparent 88%)}
+.kit-light:after{content:"";position:absolute;inset:0;background-image:var(--grain);opacity:.18}
+.kit-floor{position:absolute;inset:auto -9% -11% -9%;height:24%;border-radius:50%;transform:rotate(-1deg);
+ background:radial-gradient(ellipse at 50% 31%,#000d 3%,#010208bd 19%,#becce211 36%,#0c101988 65%,#0d121de6 80%);box-shadow:0 -1px 2px #dce8ff21;z-index:-1}
+.kit-stand canvas,.kit-flat{position:absolute;width:100%;height:96%;inset:0;display:block;touch-action:none;cursor:grab}
+.kit-stand canvas:active{cursor:grabbing}
+.kit-flat{width:100%;display:grid;place-items:center;pointer-events:none}
+.kit-flat .collector{height:85%;max-width:86%;width:auto}
+.kit-ready .kit-flat,.kit-static canvas,.kit-static :is(.kit-angle,.kit-zoom){display:none}
+.kit-note{position:absolute;left:50%;bottom:2.4%;transform:translateX(-50%);white-space:nowrap;
+ display:flex;align-items:center;gap:.55em;color:#e0e2e9;text-shadow:0 1px 4px #000;pointer-events:none;font-size:.89em;font-weight:bold}
+.kit-info{background:linear-gradient(152deg,#222837,#111725 61%);border-left:1px solid #ffffff34;
+ display:flex;flex-direction:column;justify-content:center;gap:1.18em;overflow:auto;
+ align-items:stretch;padding:4% 8.2%;min-width:0}
+.kit-info>*{flex-shrink:0}
+.kit-badge{display:flex;align-items:center;gap:1em;font-size:1.09em}
+.kit-badge .crest{width:3.88em;height:3.88em;flex:none}
+.kit-badge span{display:block;color:#b5bdcc;font-weight:800;font-size:.81em;margin-top:.25em}
+.kit-id h2{font-weight:900;letter-spacing:.02em;font-size:1.52em;line-height:1.3;overflow-wrap:anywhere}
+.kit-id p{color:#bbc4d3;font:600 1.29em/1.32 var(--score);letter-spacing:.025em}
+.kit-tag{display:flex;align-items:center;justify-content:space-between;gap:.15em;margin:.4em 0 .23em;
+ padding-top:.36em;border-top:1px solid #fff3;font:400 min(3.49vw,5.35vh,57px)/1.18 var(--tall)}
+.kit-tag strong{font-weight:400;overflow-wrap:anywhere}
+.kit-tag b,.kit-tag i{font-weight:400;font-size:.97em;line-height:1.11;color:var(--fire);white-space:nowrap}
+.kit-tag i{font-size:.6em;margin-right:.08em}
+.kit-cycle,.kit-choices{display:flex;align-items:stretch;gap:.48em}
+.kit-cycle{align-items:center;justify-content:space-between;color:#d5dfed;border-block:1px solid #ffffff25;min-height:3.08em;font-weight:700}
+.kit-cycle .ico{width:2.9em;height:2.9em}
+.kit-controls{display:grid;gap:.54em}
+.cl .kit-btn{min-height:3.2em;flex:1;border:1px solid #ffffff40;background:#ffffff07;font-weight:800}
+.cl .kit-btn:hover{background:#ffffff20}
+.cl .kit-btn[aria-pressed=true]{background:var(--chalk);color:#111824;box-shadow:inset 0 -3px var(--flame)}
+.kit-info small{color:#b4bbc8;line-height:1.25}
+.kit-zoom .kit-btn:nth-child(2){flex:2.3}
+.kit-zoom .kit-btn:not(:nth-child(2)){font-size:1.44em;min-height:2.2em}
+@media(max-height:670px) and (min-aspect-ratio:1/1){
+ .kit-info{justify-content:safe center;gap:.69em;padding:1em 6%}
+ .kit-info small{font-size:.78em}.kit-badge .crest{width:3em;height:3em}.kit-badge{font-size:.92em}
+ .kit-cycle{min-height:2.5em}.kit-cycle .ico{width:2.47em;height:2.47em}
+ .cl .kit-btn,.kit-info .go{min-height:2.58em}.kit-zoom .kit-btn:not(:nth-child(2)){min-height:1.77em}
+ .kit-tag{margin:.28em 0;padding-top:.24em}
+}
+@media(max-height:500px) and (min-aspect-ratio:1/1){
+ .kit-room.modal-box{height:94dvh;width:95vw;min-height:290px;font-size:11.8px}
+ .kit-room .fp-trim{padding-block:.12em}.kit-room .fp-trim .ico{width:30px;height:30px}
+ .kit-info{padding:.47em 5%;gap:.46em}.kit-badge,.kit-info small{display:none}
+ .kit-tag{border:none;font-size:2.25em;margin:0 0 .1em;padding:0}.kit-id h2{font-size:1.2em}
+ .kit-cycle .ico{width:2.32em;height:2.32em}.kit-id p{font-size:1.1em}
+ .cl .kit-btn{min-height:2.43em}
+ .kit-zoom .kit-btn:not(:nth-child(2)){min-height:1.69em}
+}
+@media(max-aspect-ratio:1/1){
+ .kit-room.modal-box{height:93dvh;width:min(96vw,670px);font-size:clamp(12px,2vw,16px)}
+ .kit-split{display:flex;flex-direction:column;overflow:auto}
+ .kit-stand{min-height:32dvh;flex:1}
+ .kit-info{border:0;border-top:1px solid #fff3;flex:none;display:grid;grid-template-columns:1fr 1fr;
+  align-content:center;padding:.87em 1.14em;gap:.68em}
+ .kit-badge{display:none}.kit-info small{grid-column:1/-1}
+ .kit-tag{font-size:clamp(22px,5.2vw,36px);margin:0 0 .16em;padding:0;border-top:0}
+ .kit-id h2{font-size:1.25em}.kit-id p{font-size:1.03em}.kit-id{grid-column:1/-1}
+ .kit-cycle{grid-column:1/-1;min-height:2.66em}.kit-cycle .ico{width:2.6em;height:2.6em}
+ .kit-controls{display:flex;grid-column:1/-1;gap:.5em}
+ .kit-choices{flex:1;gap:.19em}
+ .cl .kit-btn{min-height:2.92em;font-size:.93em}.kit-info .go{grid-column:1/-1;min-height:2.78em}
+ .kit-watermark{font-size:35vw}.kit-note{font-size:.83em;bottom:1.35%}
+ .kit-zoom{display:none}
+ .player-file .folio-ops .go,.player-file .folio-ops .compare-button{font-size:12px;padding-inline:.8em}
+}

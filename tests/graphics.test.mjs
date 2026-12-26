@@ -1,7 +1,9 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {CLUBS} from "../src/clubs.js";
+import {CLUBS,lineup} from "../src/clubs.js";
+import {headShape,contour} from "../src/features.js";
+import {armChart,inkStyle} from "../src/markings.js";
 import * as T from "three";
 import {netting} from "../src/net.js";
 import {officials,positionOfficial} from "../src/officials.js";
@@ -163,4 +165,36 @@ test("Blink, effort, breathing and celebration are bounded and replayable for al
     assert.deepEqual(expression(p,2.7,.31),frame);
     assert.equal(expression({...p,celebrate:.44},2.7,0).cheer,1);
   }
+});
+
+
+test("all 300 face parameter sets preserve the original neck seam and eye symmetry",()=>{
+ const profiles=new Set(),tile=new Set(),cuts=new Set();
+ for(const club of CLUBS)for(const reserve of [false,true])for(const p of lineup(club,5,reserve)){
+   const shape=headShape(p);
+   assert.deepEqual(shape,headShape(p));
+   profiles.add(JSON.stringify(shape));cuts.add(p.hair);
+   for(const pos of [[.042,-.164,.038],[.018,-.172,-.055],[0,-.219,.035]]){
+     assert.deepEqual(contour(p,shape,...pos),pos);
+   }
+   const a=contour(p,shape,-.0325,0,.091),b=contour(p,shape,.0325,0,.091);
+   assert.equal(a[0],-b[0]);assert.ok(b[0]>=.029&&b[0]<=.036);
+   assert.equal(a[1],b[1]);assert.equal(a[2],b[2]);
+   const [l,r,alpha]=inkStyle(p.sculpt+p.face*151);
+   assert.ok(alpha>.6&&alpha<1);tile.add(l);tile.add(r);
+ }
+ assert.equal(profiles.size,300);assert.equal(cuts.size,8);
+ assert.deepEqual([...tile].sort((a,b)=>a-b),[-1,0,1,2,3,4,5,6,7]);
+});
+test("rest pose arm texture is continuous close to the elbow and bilateral",()=>{
+ const joints=Array.from({length:4},(_,i)=>new T.Vector3(...[0,4,8].map(j=>arms.readFloatLE(8+12*i+j))));
+ const points=Float32Array.from({length:na*3},(_,i)=>arms.readFloatLE(56+i*4));
+ const uv=armChart(points,joints);
+ assert.ok(uv.every(Number.isFinite));
+ const axis=joints[2].clone().sub(joints[0]).normalize(),p=joints[1].clone().add(new T.Vector3(.017,.026,.041));
+ const coords=[-1e-6,1e-6].flatMap(t=>p.clone().addScaledVector(axis,t).toArray());
+ const seams=armChart(coords,joints);
+ for(let i=0;i<3;i++)assert.ok(Math.abs(seams[i]-seams[3+i])<.00001);
+ const mirrored=coords.map((value,k)=>k%3===0?-value:value);
+ assert.deepEqual(armChart(mirrored,joints),seams);
 });

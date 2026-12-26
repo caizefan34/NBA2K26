@@ -1,6 +1,6 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {Match,DT} from "../src/simulation.js";
+import {Match,DT,RIM} from "../src/simulation.js";
 import {snap,sample} from "../src/replay.js";
 import {ankleTarget,resetPose,locomotion,steer,bounceLift,ballOffset} from "../src/motion.js";
 
@@ -130,4 +130,27 @@ test("a sub-frame between hold and release cannot collapse the jumping pose or s
  }
  const after=sample([a,b],1);assert.equal(after.all[0].charging,false);
  assert.ok(after.all[0].follow>0);
+});
+
+
+test("rim finishes protect the ball on the outside, or both hands for a close power finish",()=>{
+ for(const team of [0,1])for(const side of [-1,1])for(const kind of ["power","layup","dunk"]){
+   const m=new Match({n:5,players:2,seed:31});
+   m.reset(team,true);
+   const p=m.owner,dir=team?-1:1,z=side*(kind==="power"?.58:.95);
+   const hoop=dir*RIM;
+   Object.assign(p,{x:hoop-dir*(kind==="power"?.8:1.31),z,height:kind==="power"?2.1:1.95,
+       role:kind==="power"?4:0,finish:kind==="layup"?59:91,drive:0,angle:dir*Math.PI/2});
+   for(const q of m.all)if(q!==p){q.x=0;q.z=(q.id-4)*1.15}
+   m.ballPosition();m.beginShot(p,true);
+   assert.equal(p.finishSide,-side*dir);
+   assert.equal(p.gather.dunk,kind!=="layup");assert.equal(p.twoHand,kind==="power");
+   for(let i=0;i<36&&p.gather;i++)m.step();
+   assert.equal(m.ball.type,"shot");
+   const pos=ballOffset(p,m.ball.source);
+   if(kind==="power")near(pos.x,0,.035);
+   else assert.equal(Math.sign(pos.x),p.finishSide);
+   assert.equal(snap(m).all[p.id].finishSide,p.finishSide);
+   assert.ok(m.ball.source.y>2.46&&m.ball.source.y<=3.27);
+ }
 });

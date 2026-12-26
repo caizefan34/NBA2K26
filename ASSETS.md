@@ -16,6 +16,8 @@
 - **馆名与装饰**　参考 [联盟球馆目录](https://www.nba.com/news/all-30-nba-arenas-by-team)、[76 人主场更名公告](https://www.nba.com/sixers/news/home-of-76ers-to-have-new-name-xfinity-mobile-arena)、[冠军队史](https://www.nba.com/news/most-championships-nba-history)、[凯尔特人 6 号纪念图案](https://www.nba.com/news/boston-celtics-add-no-6-to-home-court-in-celebration-of-bill-russell)、[纽约球馆结构资料](https://www.severud.com/icons/madison-square-garden/) 和 [快船场馆资料](https://www.nba.com/gamenotes/clippers.pdf#page=3)。年份按现存球队沿革统计，1948 年已解散的巴尔的摩子弹队不计入华盛顿。场馆使用共享结构、独立装饰与按画质调整的座位数。旗帜取部分年份，灯光亮度为游戏美术参数。
 - **球衣**　参考 LockerVision 所示 [金州](https://lockervision.nba.com/game-outfit/golden-state-warriors?gameid=0022600101)、[洛杉矶](https://lockervision.nba.com/game-outfit/los-angeles-lakers?gameid=0022600380)、[芝加哥](https://lockervision.nba.com/game-outfit/chicago-bulls?gameid=0022600443)、[波特兰](https://lockervision.nba.com/game-outfit/portland-trail-blazers?gameid=0022600413)、[奥兰多](https://lockervision.nba.com/game-outfit/orlando-magic?gameid=0022600096) 等队的配色和图案。`src/club-kit.js`、`src/jersey.js` 用本地绘图生成衣料、文字、条纹和号码。主客配色以游戏中易于区分为准，3D 实战用 1 至 10 号区分首发与替补，战术棋保留真实球员的号码。未接入真实赛程的逐场换装。
 
+- **背名与号码**　档案和战术棋按 NBA 名单的拼法保留重音、复姓及后缀。姓名顺序参考[杨瀚森亮相](https://www.ttplus.cn/publish/app/data/2025/06/28/560960/os_news.html)，重音参考[湖人商店的东契奇球衣](https://lakersstore.com/collections/nike/products/doncic-association-edition-authentic-jersey)。未逐件核验 526 人每一款实物球衣的排印。`src/garment.js`、`src/display-kit.js` 用前后裁片、滚边和折痕生成独立球衣物件。3D 实战使用 `src/court-names.js` 中的 32 个常见姓氏，每个姓氏至少出现在两份球员条目中，分配给原创球员时不对应同队真人。脚下名称、比赛统计、替补名单和球衣共享这一标识。
+
 ## 球员记录
 
 数据集为 `rosters.js`，由 `scripts/roster.py` 保存，名单响应的 UTC 日期为 2026-12-26。静态快照不会在开局时重新抓取。名单变化时，外部网页可能显示其他日期的数据。
@@ -36,7 +38,7 @@
 ## 造型与依赖
 
 - 3D 造型使用 [MakeHuman 通用网格与形态数据](https://github.com/makehumancommunity/makehuman/tree/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/makehuman/data)。上游 [许可说明 C 节](https://github.com/makehumancommunity/makehuman/blob/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/LICENSE.md) 与 [随附 CC0 文本](licenses/makehuman-CC0.md) 说明图形数据的许可。未包含 MakeHuman 应用源码。
-- `src/sculpts.bin`、`src/arms.bin`、`src/legs.bin` 存储裁剪并处理后的 12 组面部基形、上肢和腿部几何及权重。300 套原创外观按球队、位置和首发或替补的固定种子组合五官、轮廓、发型、体型、护具和配色。骨骼、衣裤、发型和姿态在运行时生成。
+- `src/sculpts.bin`、`src/arms.bin`、`src/legs.bin` 存储裁剪并处理后的 12 组面部基形、上肢和腿部几何及权重。300 套原创外观按球队、位置和首发或替补的固定种子组合五官、轮廓、发型、体型、护具和配色。`src/features.js` 细调眼距、颧骨、下颌、鼻梁和额头，保留颈部拼接环。`src/markings.js` 在本地绘制 8 幅几何、植物和星形图案，投影到部分运动员的手臂。骨骼、衣裤、发型和姿态在运行时生成。不同造型使用共享拓扑和动画算法。
 - `src/expressions.bin` 用同一套 CC0 网格的眼睑、眉眼、口鼻等相对位移组合了眨眼、发力、呼吸与庆祝四组表情。`scripts/neck.py` 统一头部与躯干的边界，`scripts/skin_uv.py` 写入 `src/head-uv.bin`、`src/arms-uv.bin` 和 `src/legs-uv.bin`。这些数据只描述游戏中的独立人物，和实名档案没有身份关联。
 - `src/maps/` 的材质取自 Mindfront 在 [MakeHuman 社区 skins02 素材包](https://static.makehumancommunity.org/assets/assetpacks/skins02.html) 中以 CC0 提供的 `mindfront_aksel_skin` 和 `mindfront_skin_male_african_middleage`。从两套基础色与法线图中保留头部、手臂和腿部网格需要的区域，生成 4 张 WebP。运行时按角色肤色调节明暗与凹凸度。程序不联网获取模型、动作或材质。
 - 可选重建步骤为分别运行 `python scripts/faces.py <makehuman/data>`、`python scripts/upper.py <makehuman/data>`、`python scripts/legs.py <makehuman/data>`。使用上面指定的提交与 numpy、trimesh、scipy、embreex。其中 `faces.py` 同时写入表情文件。日常编译直接读取仓库中的二进制数据。

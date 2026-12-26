@@ -49,9 +49,9 @@ function section(a,book,team,post){
       ${info("实名场均得分",average(scoring,confirmed.length))}
       ${info("场均得分王",leaders[0]?esc(label(leaders[0])):"—")}
     </div>
-    <p class="fine">场均统计包括实名对局、执教、解说和模拟。3D 实战计入战绩，单场可按球衣号码查看。</p>
+    <p class="fine">场均统计包括实名战术板、执教、解说和模拟。3D 实战计入战绩，单场可按球衣号码查看。</p>
     ${leaders.length?table(["球员","出场","得分","篮板","助攻","三分命中","投篮","命中率"],leaders.map(row).join("")):
-      `<div class="report-empty">暂无实名出场。打一场实名对局、执教或模拟即可查看。${click("book:fixtures","查看赛程","outline")}</div>`}`;
+      `<div class="report-empty">暂无实名出场。打一场实名战术板、执教或模拟即可查看。${click("book:fixtures","查看赛程","outline")}</div>`}`;
 }
 export function upcoming(engine,team){
   const s=engine.state,future=[];

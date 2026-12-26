@@ -1,7 +1,9 @@
 import * as T from "three";
 import {PI,mesh,vec,flat,canvas,texture,disposeTree} from "./graphics.js";
 import {visiblePossession} from "./handling.js";
+import {rendererName} from "./performance.js";
 import {Telecast} from "./telecast.js";
+import {highlightView} from "./highlights.js";
 import {Diagram} from "./diagram.js";
 import {Athletes} from "./athletes.js";
 import {buildArena,basketball} from "./arena.js";
@@ -81,6 +83,8 @@ export class CourtView{
     this.camera=new T.PerspectiveCamera(38,1,0.18,125);
     this.camera.layers.enable(1);
     this.renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:true,powerPreference:"high-performance"});
+    this.gpu=rendererName(this.renderer);
+    canvas.addEventListener("webglcontextrestored",()=>{this.gpu=rendererName(this.renderer)});
     this.renderer.shadowMap.type=T.PCFSoftShadowMap;
     this.renderer.outputColorSpace=T.SRGBColorSpace;
     this.point=vec();this.track=vec();this.cam=vec();
@@ -106,7 +110,7 @@ export class CourtView{
     this.updateCourt=buildArena(this.scene,team,settings.arena,settings.quality,m.cfg.clubs[m.cfg.homeSide?0:1]);
     this.rings=[0,1].slice(0,m.cfg.challenge?0:m.cfg.players).map(t=>indicator(this.scene,t));
     if(m.cfg.rosterSheets){
-      this.diagram=new Diagram(this.scene,m);
+      this.diagram=new Diagram(this.scene,m,settings.shirts);
       this.drawShadow=contact(this.scene,0);
     }else{
       this.athletes=new Athletes(this.scene,m);
@@ -126,6 +130,13 @@ export class CourtView{
   }
   frame(m,delta,mode,replay){
     const b=m.ball,dir=ATTACK(m.poss), aspect=this.camera.aspect;
+    if(replay?.camera===4&&replay.clip){
+      const {camera,aim,fov}=highlightView(replay.clip,replay.at,aspect);
+      this.camera.position.copy(camera);this.camera.fov=fov;this.camera.userData.endline=0;
+      this.track.copy(aim);this.cam.copy(camera);this.camera.lookAt(this.track);
+      this.camera.updateProjectionMatrix();this.camera.updateMatrixWorld();
+      this.axis=0;this.first=true;return;
+    }
     const track=this.track;
     const axis=mode==="baseline"&&!replay?dir:0;
     // A period reset can teleport the ball without changing possession.

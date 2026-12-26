@@ -24,11 +24,15 @@ test("all 526 active IDs map to the correct team, number, measurements and stati
  for(const c of CLUBS){
    const list=sheet(c),official=source.players[c.id];
    assert.equal(official.length,list.length);assert.equal(new Set(list.map(p=>p.uid)).size,list.length);
-   for(const [id,jersey,pos,cm,lb,dob,age,pro] of official){
+   for(const [id,jersey,pos,cm,lb,dob,age,pro,leagueName,familyName] of official){
      const p=list.find(q=>q.espn===id),q=pool[c.id].find(a=>a.espn===id);
      assert.deepEqual([p.fullName,p.name,p.number,p.pos,p.cm,p.age],[q.name,label(q),jersey||"—",pos,cm,age]);
      assert.match(p.name,/[\u3400-\u9fff]/);
      assert.equal(p.snapshotStats,q.snapshotStats);
+     assert.equal(p.backName,familyName.toUpperCase());
+     assert.equal(nba.details[id].leagueName,leagueName);
+     assert.ok(leagueName.includes(familyName));
+     assert.match(p.backName,/\p{L}/u);
      const d=nba.details[id];assert.equal(d.dob,dob);assert.equal(d.pro,pro);
      if(lb)assert.ok(Math.abs(p.kg-lb*.45359237)<.051);
      else assert.equal(p.kg,null);
@@ -43,9 +47,11 @@ test("all 526 active IDs map to the correct team, number, measurements and stati
 test("300 original uniforms and standalone diagrams have separate identities",()=>{
  const designs=new Set(),keys=new Set();
  for(const club of CLUBS)for(const reserve of [false,true])for(const p of lineup(club,5,reserve)){
-   designs.add([p.sculpt,p.face,p.skin,p.build,p.hair,p.shoe].join("/"));
+   designs.add(p.sculpt);
    keys.add(p.uid);
-   assert.equal(p.espn,undefined);assert.equal(p.shirt,club.id);
+   assert.equal(p.espn,undefined);assert.equal(p.fullName,undefined);
+   assert.notEqual(p.tag,club.name);assert.equal(p.name,p.tag);
+   assert.match(p.shirt,/^[A-Z]+$/);assert.match(p.tag,/^[\u3400-\u9fff]+$/);
  }
  assert.equal(designs.size,300);assert.equal(keys.size,300);
  const m=manual();
@@ -157,5 +163,29 @@ test("whole games preserve minutes, scoreboard and shot credit across all ten sl
    }
    assert.equal(m.pending.flat().length,0);
    assert.equal(exchange(m,0,0,onBench(m,0)[0].uid),"invalid");
+ }
+});
+
+
+test("each club keeps ten separate nameplates across modes, without importing a player's identity",()=>{
+ const slots=CLUBS.map(c=>[...lineup(c,5),...lineup(c,5,true)]);
+ const base=s=>s.replace(/ (JR\.?|SR\.?|II|III|IV)$/,"");
+ const frequencies=new Map();
+ for(const v of Object.values(nba.details))frequencies.set(base(v.shirt),1+(frequencies.get(base(v.shirt))||0));
+ for(const [i,team] of slots.entries()){
+    const shirts=team.map(p=>p.shirt),c=CLUBS[i];
+    assert.equal(new Set(shirts).size,10);
+    assert.equal(new Set(team.map(p=>p.tag)).size,10);
+    const actual=pool[c.id].map(p=>base(nba.details[p.espn].shirt));
+    for(const p of team){
+      assert.ok(frequencies.get(p.shirt)>=2,p.shirt);
+      assert.ok(!actual.includes(p.shirt),c.id+" "+p.shirt);
+    }
+    const three=[...lineup(c,3),...lineup(c,3,true)];
+    for(const p of three)assert.deepEqual(p.shirt,shirts[p.number-1]);
+    for(const other of slots.slice(i+1)){
+      assert.ok(other.every((p,n)=>p.shirt!==shirts[n]));
+      assert.ok(other.slice(0,5).filter(p=>shirts.slice(0,5).includes(p.shirt)).length<=1);
+    }
  }
 });

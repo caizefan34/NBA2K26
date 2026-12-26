@@ -44,9 +44,17 @@ namespace Courtline {
 
     private async void Start(object sender,EventArgs e) {
       try {
-        var env=await CoreWebView2Environment.CreateAsync(null,Path.Combine(Program.Root,"profile"),null);
+        // This preference affects only the game's own WebView2 process. Never
+        // change the OS graphics policy or another WebView2 application's profile.
+        string gpuPreference=Path.Combine(Program.Root,"system-gpu");
+        bool high=!Program.SystemGpu && !File.Exists(gpuPreference);
+        var options=new CoreWebView2EnvironmentOptions();
+        if(high)options.AdditionalBrowserArguments="--force_high_performance_gpu";
+        var env=await CoreWebView2Environment.CreateAsync(null,Path.Combine(Program.Root,"profile"),options);
         await view.EnsureCoreWebView2Async(env);
         var core=view.CoreWebView2;
+        await core.AddScriptToExecuteOnDocumentCreatedAsync(
+          "window.courtlineGpuMode='"+(high?"fast":"auto")+"';");
         core.SetVirtualHostNameToFolderMapping("courtline.local",Path.Combine(Program.Payload,"site"),
           CoreWebView2HostResourceAccessKind.DenyCors);
         var settings=core.Settings;
@@ -67,6 +75,13 @@ namespace Courtline {
         core.WebMessageReceived+=(s,evt)=>{
           if(!evt.Source.StartsWith(Origin,StringComparison.OrdinalIgnoreCase))return;
           var value=evt.TryGetWebMessageAsString();
+          if(value=="gpu-fast"||value=="gpu-auto"){
+            try{
+              if(value=="gpu-auto")File.WriteAllText(gpuPreference,"1");
+              else if(File.Exists(gpuPreference))File.Delete(gpuPreference);
+            }catch(IOException){core.PostWebMessageAsString("gpu-write-error");}
+            catch(UnauthorizedAccessException){core.PostWebMessageAsString("gpu-write-error");}
+          }
           if(value=="full")BeginInvoke((MethodInvoker)ToggleFullscreen);
           if(value=="quit"&&!Program.Verify)BeginInvoke((MethodInvoker)Close);
         };
@@ -183,6 +198,16 @@ namespace Courtline {
         "players:Courtline.match.all.length,clock:Courtline.match.time,shots:Courtline.match.shots.length,"+
         "draw:Courtline.view.renderer.info.render.calls,canQuit:!!window.chrome.webview})"));
       await WaitFor(core,"Courtline.match.all.length===10 && Courtline.view.renderer.info.render.calls>30");
+      await WaitFor(core,"Courtline.view.athletes && !Courtline.view.diagram && document.querySelector('#pos-0').textContent===Courtline.match.units[0].tag");
+      await core.ExecuteScriptAsync("window.dispatchEvent(new KeyboardEvent('keydown',{code:'F3'}))");
+      await WaitFor(core,"Courtline.meter.values.length>20 && !!Courtline.meter.stats");
+      await Task.Delay(2100);
+      log.AppendLine(await core.ExecuteScriptAsync(
+        "({gpu:Courtline.view.gpu,preference:Courtline.gpuMode,px:[Courtline.view.canvas.width,Courtline.view.canvas.height],"+
+        "performance:Courtline.meter.stats,shown:!Courtline.meter.el.hidden,name:document.querySelector('#pos-0').textContent})"));
+      using(Stream perfImage=File.Create(Path.Combine(Program.Root,"performance.png")))
+        await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,perfImage);
+      await core.ExecuteScriptAsync("window.dispatchEvent(new KeyboardEvent('keydown',{code:'F3'}))");
       using(Stream outFile=File.Create(Path.Combine(Program.Root,"court.png")))
         await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,outFile);
       await core.ExecuteScriptAsync("document.querySelector('[data-do=pause]').click()");
@@ -202,11 +227,39 @@ namespace Courtline {
         await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,outFile);
       log.AppendLine(await core.ExecuteScriptAsync("({clean:document.querySelector('.replay-hud.clean')!==null,orbit:Courtline.replay.camera,players:Courtline.match.all.length})"));
       await core.ExecuteScriptAsync("Courtline.stopReplay()");
-      await core.ExecuteScriptAsync("Courtline.exitMatch();Courtline.home();document.querySelector('[data-do=gm]').click()");
+      await core.ExecuteScriptAsync("Courtline.exitMatch();Courtline.cfg.camera='default';Courtline.cfg.opening=false;Courtline.act('tip-live')");
+      await WaitFor(core,"!Courtline.busy && Courtline.match?.elapsed>.32 && !!Courtline.view.diagram && " +
+        "!Courtline.view.athletes && document.querySelector('#pos-0')?.textContent==='库里' && " +
+        "Courtline.match.all[0].fullName==='Stephen Curry' && Courtline.match.all[0].number==='30'");
+      using(Stream outFile=File.Create(Path.Combine(Program.Root,"court-board.png")))
+        await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,outFile);
+      await core.ExecuteScriptAsync("Courtline.act('rotation');Courtline.act('rot-time');Courtline.act('rot-out:0');Courtline.act('rot-in:GSW-6589');Courtline.act('rot-season')");
+      await WaitFor(core,"Courtline.modal==='rotation' && document.querySelectorAll('.rot-sheet:last-child .rot-player').length===13 && Courtline.match.timeouts[0]===2");
+      using(Stream outFile=File.Create(Path.Combine(Program.Root,"rotation.png")))
+        await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,outFile);
+      await core.ExecuteScriptAsync("Courtline.act('rot-confirm');Courtline.act('close');Courtline.act('stats')");
+      await WaitFor(core,"Courtline.modal==='results' && Courtline.match.all[0].uid==='GSW-6589' && document.querySelectorAll('.box-person').length===11");
+      log.AppendLine(await core.ExecuteScriptAsync("({roster:Object.values(NBA_SNAPSHOT.rosters).flat().length,timeouts:Courtline.match.timeouts[0],in:Courtline.match.units[0].fullName,out:Courtline.match.squads[0][0].fullName,transactions:Courtline.match.transactions.length})"));
+      await core.ExecuteScriptAsync("Courtline.exitMatch();Courtline.home();Courtline.act('rosters')");
+      await WaitFor(core,"Courtline.page==='db' && document.querySelectorAll('.db-card').length===526");
+      await core.ExecuteScriptAsync("Courtline.card(Courtline.dbList.find(p=>p.name==='Luka Doncic'));Courtline.act('shirt-view')");
+      await WaitFor(core,"Courtline.uniform?.root.dataset.render==='3d' && Courtline.uniform.kit.fabric.map.name==='DONČIĆ #77'");
+      using(Stream outfit=File.Create(Path.Combine(Program.Root,"uniform.png")))
+        await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,outfit);
+      await core.ExecuteScriptAsync("Courtline.act('shirt-front');Courtline.act('shirt-light');Courtline.back();Courtline.back()");
+      await WaitFor(core,"!Courtline.modal && !Courtline.uniform && Courtline.page==='db'");
+      log.AppendLine("Uniform viewer: 3D DONČIĆ #77, front, alternate and return OK");
+      await core.ExecuteScriptAsync("Courtline.act('db-compare')");
+      await WaitFor(core,"!!document.querySelector('#db-focus')");
+      using(Stream outFile=File.Create(Path.Combine(Program.Root,"archive.png")))
+        await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,outFile);
+      await core.ExecuteScriptAsync("Courtline.home();document.querySelector('[data-do=gm]').click()");
       await WaitFor(core,"Courtline.page==='gm' && document.querySelectorAll('.team-card').length===30");
       await core.ExecuteScriptAsync("document.querySelector('[data-id=NYK]').click();document.getElementById('btn-start-game').click(); document.getElementById('btn-sim-week').click()");
       await WaitFor(core,"UI.engine.state.gamesPlayed===3 && JSON.parse(localStorage.getItem('nba_dynasty_saves_v1')).slot_0");
       log.AppendLine(await core.ExecuteScriptAsync("({team:UI.engine.state.userTeamId,week:UI.engine.state.week,played:UI.engine.state.gamesPlayed,paused:true})"));
+      using(Stream outFile=File.Create(Path.Combine(Program.Root,"dynasty.png")))
+        await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,outFile);
       await core.ExecuteScriptAsync("document.getElementById('gm-report').click()");
       await WaitFor(core,"Courtline.modal==='book' && document.querySelectorAll('.book-table tbody tr').length>=5");
       await core.ExecuteScriptAsync("Courtline.close();document.getElementById('btn-save-game').click();document.getElementById('btn-export-save').click()");

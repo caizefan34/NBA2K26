@@ -1,10 +1,11 @@
 import {onBench,canChange,callTime,remaining,exchange,restSlot,bestSub} from "./rotation.js";
 import {click,ico,icon,go,esc,pad,hint} from "./kit.js";
-import {arenaStyle} from "./records.js";
+import {kitColors} from "./club-kit.js";
+import {arenaStyle,collectorShirt} from "./records.js";
 import {crest} from "./crest.js";
 import {snap} from "./replay.js";
 import {clock} from "./simulation.js";
-import {photo,rosterDate} from "./league.js";
+import {rosterDate} from "./league.js";
 
 export const nameModes=[["all","全场"],["team","本队"],["active","受控"],["off","隐藏"]];
 export const minutes=s=>Math.floor((s+1e-6)/60)+":"+pad(Math.floor((s+1e-6)%60));
@@ -12,13 +13,15 @@ const pc=f=>Math.round(f*100);
 const number=p=>esc(p.number);
 const overview=(p,title,a,season)=>{
  if(!p)return `<div class="rot-overview"><small>本队没有可换的替补。</small></div>`;
+ const host=a.match.cfg.homeSide||0,clubs=a.match.cfg.clubs;
+ const style=a.view.diagram?.colors[p.team]||kitColors(clubs[p.team],p.team===host,clubs[host]);
  const [pts,reb,ast,gp]=p.snapshotStats||[];
  const stats=season?[["得分",pts],["篮板",reb],["助攻",ast],["场次",gp]]:
    [["投射",p.shoot],["终结",p.finish],["防守",p.def],["速度",p.speed]];
  return `<div class="rot-overview">
-    ${p.fullName?photo(p,a.cfg.photos):""}
+    <div class="rot-print">${collectorShirt(p,clubs[p.team],style)}</div>
     <small>${title}　/　${season?"常规赛场均":"游戏能力"}</small>
-    <div><b>${esc(p.name)}</b><span>#${number(p)}　${esc(p.pos)}${p.cm?"　"+p.cm+" cm":""}</span></div>
+    <div><b>${esc(p.name)}</b><em>${esc(p.backName||p.shirt)}</em><span>#${number(p)}　${esc(p.pos)}${p.cm?"　"+p.cm+" cm":""}</span></div>
     <ul>${stats.map(([k,v])=>`<li>${k}<strong>${v??"—"}</strong></li>`).join("")}</ul>
  </div>`;
 };
@@ -51,7 +54,7 @@ function drawRotation(a,focus){
  </section>`;
  const teams=m.cfg.clubs.slice(0,m.cfg.players).map((c,side)=>click("rot-team:"+side,"P"+(side+1)+" · "+c.id,"rot-side",`aria-pressed="${t===side}"`)).join("");
  const notice=valid?season?"NBA / ESPN　"+rosterDate+"　·　常规赛数据，本场统计见上方。":"先选场上球员，再选替补。号码跟随球员，传球键跟随席位。":"球在空中或正在罚球时可预约，在下次死球换人。";
- a.showModal("rotation",`<div class="modal-box bench-room ${real?"rot-real":""}" style="${arenaStyle(team)}">
+ a.showModal("rotation",`<div class="modal-box bench-room rot-real ${real?"rot-nba":"rot-local"}" style="${arenaStyle(team)}">
     <header class="rot-title">${crest(team)}<div><small>ROTATION　/　${m.label}　${m.timed?clock(m.time):m.score.join(" – ")}</small>
      <h2>暂停换人</h2></div><div class="rot-sides">${teams}</div>${ico("close","cross","返回暂停菜单")}</header>
     <div class="rot-body">
@@ -60,7 +63,7 @@ function drawRotation(a,focus){
        ${click("rot-auto","自动轮换 · "+(m.autoSub[t]?"开":"关"),"rot-util",`aria-pressed="${m.autoSub[t]}"`)}
        ${click("rot-time","战术暂停　"+m.timeouts[t]+" 次","rot-util",timeout?'title="双方球员获得休息，比分和剩余时间保持不变"':'disabled title="本队稳定持球时可用"')}
        ${real?click("rot-season",season?"看游戏能力":"看赛季数据","rot-util"):""}
-       ${click("rot-names",(real?"姓名":"标识")+" · "+(nameModes.find(([v])=>v===a.cfg.labels)?.[1]||"全场"),"rot-util")}
+       ${click("rot-names","姓名 · "+(nameModes.find(([v])=>v===a.cfg.labels)?.[1]||"全场"),"rot-util")}
      </div>
      <main class="rot-list">${section("场上阵容",active,false)}${section("替补席",reserves,true)}</main>
      <div class="rot-versus">${overview(out,"换下",a,season)}${icon("swap",24)}${overview(sub,"换上",a,season)}</div>
@@ -90,7 +93,7 @@ export function openRotation(a,team=0){
 export function cycleNames(a){
  a.cfg.labels=nameModes[(nameModes.findIndex(e=>e[0]===a.cfg.labels)+1)%nameModes.length][0];
  a.saveSettings();
- a.toast((a.match?.cfg.rosterSheets?"球员姓名　":"球员标识　")+nameModes.find(e=>e[0]===a.cfg.labels)[1]);
+ a.toast("球员姓名　"+nameModes.find(e=>e[0]===a.cfg.labels)[1]);
  if(a.modal==="rotation")drawRotation(a,"rot-names");
  else a.hud?.update();
 }

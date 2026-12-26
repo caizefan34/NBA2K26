@@ -58,6 +58,7 @@ try{
  };
  const replay=async (board,expected)=>{
    await act("replay");await wait("!!Courtline.replay");
+   assert.equal(await evaluate(()=>Courtline.view.canvas.clientHeight),await evaluate(()=>innerHeight));
    const states=await p.evaluate(board=>{
      const a=Courtline,v=a.view,r=a.replay;
      return [0,r.end,0,r.end].map(n=>{
@@ -77,10 +78,19 @@ try{
    await act("stop-replay");
    await wait("!Courtline.replay && Courtline.paused");
  };
- await act("quick");await key("Enter");await live();
+ await act("quick");await act("tip-live");await live();
  assert.equal(await evaluate(()=>!!Courtline.view.diagram&&!Courtline.view.athletes),true);
  assert.equal(await p.locator("#pos-0").textContent(),"库里");
  assert.equal(await p.locator("#number-0").textContent(),"30");
+ const labels=sel=>p.locator(sel).evaluateAll(nodes=>nodes.map(s=>[s.dataset.print,s.dataset.number]));
+ assert.deepEqual(await labels("#live-print .collector"),[["CURRY","30"]]);
+ const visibleShirts=()=>evaluate(()=>Courtline.view.diagram.appearance.filter(q=>q.back.visible&&!q.disc.visible).map(q=>q.back.material.map.name));
+ assert.equal((await visibleShirts()).length,10);
+ for(const label of ["CURRY #30","DONČIĆ #77"])assert.ok((await visibleShirts()).includes(label));
+ await key("v");await wait("!Courtline.view.diagram.appearance[0].back.visible");
+ assert.deepEqual(await visibleShirts(),[]);
+ assert.equal(await evaluate(()=>Courtline.view.diagram.appearance.every(q=>q.disc.visible)&&!Courtline.cfg.shirts),true);
+ await key("v");await wait("Courtline.view.diagram.appearance[0].back.visible");
  const before=await evaluate(()=>Courtline.match.teams[0].map(q=>q.uid));
  for(const mode of ["team","active","off","all"]){
    await key("n");assert.equal(await evaluate(()=>Courtline.cfg.labels),mode);
@@ -90,6 +100,7 @@ try{
  const start=await evaluate(()=>Courtline.match.time);
  assert.equal(await p.locator(".rot-sheet:last-child .rot-player").count(),13);
  await act("rot-time");await act("rot-out:0");await act("rot-in:GSW-6589");await act("rot-season");
+ assert.deepEqual(await labels(".rot-print .collector"),[["CURRY","30"],["GREEN","23"]]);
  assert.equal(await p.locator(".rot-overview li strong").count(),8);
  assert.deepEqual(await evaluate(()=>[...document.querySelectorAll(".rot-overview li strong")].map(el=>el.textContent)),
    await evaluate(()=>[Courtline.match.all[0],Courtline.match.squads[0].find(q=>q.uid===Courtline.subState.uid)].flatMap(q=>q.snapshotStats.map(String))));
@@ -100,6 +111,8 @@ try{
  await resize([1440,810]);await act("rot-confirm");
  const data=await evaluate(()=>{const m=Courtline.match;return [m.time,m.timeouts,m.transactions.length,m.units[0].uid,m.owner.uid,m.all[0].fullName,m.teams[0].map(q=>q.uid)]});
  assert.deepEqual(data.slice(0,6),[start,[2,3],2,"GSW-6589","GSW-6589","Draymond Green"]);
+ assert.deepEqual(await labels("#live-print .collector"),[["GREEN","23"]]);
+ assert.equal((await visibleShirts())[0],"GREEN #23");
  await act("close");await act("stats");
  assert.equal(await p.locator(".box-person").count(),11);
  assert.match(await p.locator(".box-person").nth(5).textContent(),/格林/);
@@ -114,12 +127,37 @@ try{
  await replay(true,[before,data[6]]);
  await leave();
  check("Real names, number, label cycle, 9 viewports, 13 reserves, timeout, individual shooting, replay");
- await act("tip");await live();
+ await key("Enter");await live();
+ assert.equal(await evaluate(()=>Courtline.view.athletes.appearance.filter(g=>g.group.visible&&!g.key.startsWith("ref")).length),10);
+ assert.equal(await p.locator(".team-guide").isVisible(),false);
+ assert.equal(await p.locator("#pos-0").textContent(),"沃克");
+ assert.equal(await p.locator("#tag-5 b").textContent(),"米切尔");
+ assert.equal(await evaluate(()=>new Set(Courtline.match.all.map(q=>q.shirt)).size),10);
+ await key("v");await wait("Courtline.hud.withBand");
+ assert.deepEqual(await evaluate(()=>[...document.querySelectorAll(".band-club")].map(n=>[...n.querySelectorAll(".band-name")].map(c=>c.textContent))),[
+    ["30库里","2波杰姆斯基","1伦德伯格","10巴特勒","7波尔津吉斯"],["77东契奇","15里夫斯","12拉拉维亚","14凯斯勒","5格里姆斯"]
+ ]);
+ assert.equal(await evaluate(()=>Courtline.match.all.every(q=>q.tag===q.name&&!!q.shirt)),true);
+ for(const size of sizesWide){
+    await resize(size);await bounds(".team-guide",".scorebar",".score-body",".band-sides",".band-club");
+    assert.ok(await evaluate(()=>Math.abs(document.querySelector("#court").getBoundingClientRect().bottom-
+       document.querySelector(".team-guide").getBoundingClientRect().top)<1.5));
+ }
+ await resize([1440,810]);
+ await key("v");
+ assert.equal(await p.locator(".team-guide").isVisible(),false);
+ assert.equal(await evaluate(()=>Courtline.view.canvas.clientHeight),810);
+ await key("v");
+ assert.equal(await p.locator(".team-guide").isVisible(),true);
+ assert.equal(await evaluate(()=>Courtline.view.canvas.clientHeight<810),true);
+ check("Enter starts full 3D with 10 athlete meshes, separate fixed team lineups, V & 9 unobstructed viewport sizes");
  const starters=await evaluate(()=>Courtline.match.teams[0].map(q=>q.uid));
  assert.equal(await evaluate(()=>!Courtline.view.diagram&&!!Courtline.view.athletes&&Courtline.match.squads.flat().every(p=>!p.espn&&!p.fullName)),true);
  await key("Escape");await evaluate(()=>controller.connected=true);await pad(5);await wait("Courtline.modal==='rotation'");
  for(let i=0;i<5;i++){
-   await act("rot-out:"+i);await act("rot-in:GSW-"+(i+6));await act("rot-confirm");
+   await act("rot-out:"+i);await act("rot-in:GSW-"+(i+6));
+   if(!i)assert.deepEqual(await labels(".rot-print .collector"),[["WALKER","1"],["BLACK","6"]]);
+   await act("rot-confirm");
  }
  const after=await evaluate(()=>Courtline.match.teams[0].map(q=>q.uid));
  assert.deepEqual(after,["GSW-6","GSW-7","GSW-8","GSW-9","GSW-10"]);
@@ -127,7 +165,31 @@ try{
  await key("Escape");await replay(false,[starters,after]);
  await act("stats");
  assert.equal(await p.locator(".box-person").count(),15);
+ await act("pause");
+ const frozen=await evaluate(()=>{
+   const a=Courtline,m=a.match;a.resume();m.cfg.players=0;
+   for(let i=0;i<16&&a.highlights.list.length<3;i++)a.tick(7);
+   m.cfg.players=1;a.pause();return [m.elapsed,m.score,m.history.length,a.highlights.list.map(x=>x.id)];
+ });
+ assert.ok(frozen[3].length>=2);
+ await key("g");await wait("!!Courtline.replay?.clip");
+ assert.equal(await p.locator("#replay-camera").textContent(),"特写");
+ assert.equal(await evaluate(()=>Courtline.replay.clip.id),frozen[3].at(-1));
+ await key("z");assert.equal(await evaluate(()=>Courtline.replay.clip.id),frozen[3].at(-2));
+ await act("playback:next");assert.equal(await evaluate(()=>Courtline.replay.clip.id),frozen[3].at(-1));
+ await key("h");assert.equal(await p.locator(".clip-bug").isVisible(),false);
+ await key("h");await key("Escape");
+ await act("result:runs");assert.equal(await p.locator(".clip-link").count(),frozen[3].length);
+ for(const size of sizesWide){
+   await resize(size);await bounds(".postgame",".after-actions",".result-tabs",".film-log",".film-log>div");
+ }
+ await resize([1440,810]);
+ await by(".clip-link");await act("playback:accept");
+ await act("stop-replay");assert.equal(await evaluate(()=>Courtline.resultTab),"runs");
+ assert.deepEqual(await evaluate(()=>[Courtline.match.elapsed,Courtline.match.score,Courtline.match.history.length]),frozen.slice(0,3));
  await act("pause");await leave();
+ assert.equal(await evaluate(()=>Courtline.highlights),null);
+ check("Highlights, keyboard and pointer, 9 sizes, score and clock stay frozen while seeking");
  check("Five simultaneous 3D substitutions, controller navigation, appearance and GL state across scrubbing");
  await act("size:3");await act("playstyle:1");await act("tip-live");await live();
  await key("t");await act("rot-team:1");

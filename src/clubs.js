@@ -74,12 +74,12 @@ export function lineup(team,n,reserve=false){
       speed:attr(team.speed,[5,3,1,-3,-8][role]),
       skin:(team.index*3+[1,4,2,0,3][role]+(reserve?2:0))%5,
       face:(team.index*5+role*7+(reserve?5:0))%12,
-      sculpt:(slot*137+49)%151, jaw:.91+seeded()*.18, brow:.94+seeded()*.13,
+      sculpt:(slot*137+49)%300, jaw:.91+seeded()*.18, brow:.94+seeded()*.13,
       frame:.93+seeded()*.14, band:(team.index+role*2+(reserve?2:0))%5===0,
       sleeve:(team.index*3+role+(reserve?1:0))%4, shoe:(team.index+role*3+(reserve?3:0))%5,
       beard:(team.index*7+[1,2,0,3,1][role])%4,
       build:clamp((role-2)*0.045+seeded()*0.05,-0.08,0.13),
-      hair:(team.index*2+role+(reserve?3:0))%6,
+      hair:slot%11===3?6:slot%13===7?7:(team.index*2+role+(reserve?3:0))%6,
     };
     if(reserve){
       const specialty=["speed","shoot","def","finish","def"][role];

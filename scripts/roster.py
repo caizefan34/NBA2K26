@@ -84,7 +84,7 @@ if official:
     current_ids=set()
     for tid in ids:
         group=[]
-        for pid,jersey,pos,cm,lb,dob,age,pro in sheet["players"][tid]:
+        for pid,jersey,pos,cm,lb,dob,age,pro,league_name,family_name in sheet["players"][tid]:
             assert pid not in current_ids
             current_ids.add(pid)
             a,info=now.get(pid,({},{}))
@@ -98,7 +98,8 @@ if official:
             def metric(key,attempts=None):
                 if key not in info or (attempts and not info.get(attempts)):return None
                 return round(info[key],1)
-            details[pid]=dict(dob=dob,kg=round(lb*.45359237,1) if lb else None,pro=pro,
+            assert family_name and family_name in league_name
+            details[pid]=dict(leagueName=league_name,shirt=family_name.upper(),dob=dob,kg=round(lb*.45359237,1) if lb else None,pro=pro,
               fg=metric("fieldGoalPct","fieldGoalsAttempted"),three=metric("threePointFieldGoalPct","threePointFieldGoalsAttempted"),
               ft=metric("freeThrowPct","freeThrowsAttempted"),mins=metric("avgMinutes"),
               stl=metric("avgSteals"),blk=metric("avgBlocks"),attempt3=metric("avgThreePointFieldGoalsAttempted"))

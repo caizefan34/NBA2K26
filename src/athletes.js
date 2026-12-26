@@ -7,6 +7,7 @@ import {surfaces} from "./surface.js";
 import {makeShoes,sneakers} from "./footwear.js";
 import {kitColors} from "./club-kit.js";
 import {singlet,jersey} from "./jersey.js";
+import {markings} from "./markings.js";
 import {UpperBody} from "./arms.js";
 import {createHead,drawHead,complexion as skins} from "./heads.js";
 import * as T from "three";
@@ -119,7 +120,7 @@ export class Athletes{
     const actors=[...m.all,...this.staff];
     const uniform=this.staff.length?tailoring():null;
     this.soles=actors.map(()=>[vec(),vec()]);
-    const surface=surfaces(hi);
+    const surface=surfaces(hi),ink=markings();
     this.closet=new Map();
     this.build=(p,scene)=>{
       const maps=surface(p);
@@ -131,7 +132,7 @@ export class Athletes{
       const {kit,accent,trim}=dress;
       const shoe=[accent,trim,kit,IVORY,INK][p.shoe];
       const mat=jersey(p,team,dress,hi);
-      return {head:createHead(p,hi,maps),shorts:new Shorts(scene,kit,accent,trim,hi,team),legs:new Legs(scene,p,skins[p.skin],trim,maps),upper:new UpperBody(scene,p,skins[p.skin],kit,hi,maps),skin:skins[p.skin],kit,accent,trim,shoe,mat};
+      return {head:createHead(p,hi,maps),shorts:new Shorts(scene,kit,accent,trim,hi,team),legs:new Legs(scene,p,skins[p.skin],trim,maps),upper:new UpperBody(scene,p,skins[p.skin],kit,hi,maps,ink),skin:skins[p.skin],kit,accent,trim,shoe,mat};
     };
     this.appearance=actors.map(p=>this.equip(p));
   }
@@ -198,15 +199,19 @@ export class Athletes{
     const gather=p.gather?clamp(p.gather.timer/p.gather.duration):0;
     const drive=!!p.gather?.dunk || (p.follow>0 && p.dunk);
     const layup=!!(p.gather&&!p.gather.dunk)||(p.follow>0&&p.layup);
+    const fin=p.finishSide||1,power=drive&&p.twoHand;
     const follow=clamp(p.follow/(drive?0.59:0.49));
     const jumpUp=smooth((shooting-.368)/.632);
     const fall=follow?clamp((1-follow)/.697):1;
     const leftFloor=follow?1-fall*fall:0;
-    const stepUp=layup?Math.max(smooth(gather),leftFloor):0;
+    // Load the plant leg first. A ballistic rise and fall meet with
+    // matching slopes at the apex; the outside knee protects the ball.
+    const finishLift=gather?1-(1-clamp((gather-.31)/.69))**2:0;
+    const loadStep=.069*Math.sin(PI*clamp(gather/.32));
+    const stepUp=layup?Math.max(finishLift,leftFloor):0;
     const blockT=p.jump>0?1-clamp(p.jump/.6):0;
     const blocking=blockT?Math.max(0,1-((blockT-.519)/.415)**2):0;
     const shotLift=drive||layup?0:Math.max(jumpUp,leftFloor*smooth(((p.raise??1)-.368)/.632));
-    const finishLift=gather?smooth((gather-.135)/.865):0;
     const high=drive?Math.max(finishLift,leftFloor):0;
     const air=Math.max(shotLift*(m.phase==="free"?.068:.371),finishLift*.451,high*(3.265/scale-2.126),blocking*.511,stepUp*.483);
     const release=follow?mix(p.raise??1,1,smooth((1-follow)*5.1)):0;
@@ -222,7 +227,7 @@ export class Athletes{
        +.087*Math.sin(PI*clamp((blockT-.83)/.17))+.062*Math.sin(PI*clamp(blockT/.124));
     const bob=body?.bob??-Math.cos(motion*2);
     const hipX=swing*.021*v+sway,hipZ=-(close*.078+pressure*.35+.094*stop)*(1-set);
-    let base=.972-down-landing+air+.049*v*bob+.005*breath;
+    let base=.972-down-landing-loadStep+air+.049*v*bob+.005*breath;
     // Lower the pelvis to keep a stretched support leg within the lengths
     // of the femur and tibia. Airborne players can tuck both legs freely.
     if(feet&&air<.024)for(const [i,f] of feet.entries()){
@@ -238,7 +243,7 @@ export class Athletes{
        +.214*(body?.pass||0);
     const handsAcross=crossover?p.hand*Math.cos(PI*p.skill/.43):p.hand;
     const leanSide=-slideX*v*.11-.052*high-.074*sway-.174*(body?.ax||0)-.079*cut*handsAcross;
-    const torsoRot=quat(lean+.067*high,twist*(1-set)-.075*set,leanSide);
+    const torsoRot=quat(lean+.067*high,twist*(1-set)-.075*set+fin*(.182*stepUp+(power?0:.114)*high),leanSide-fin*.067*stepUp);
     const center=vec(dx*Math.cos(p.angle)-dz*Math.sin(p.angle),ball.y/scale,dx*Math.sin(p.angle)+dz*Math.cos(p.angle));
     const local=(x,y,z)=>vec(x,y,z).applyQuaternion(torsoRot).add(hip);
     b.origin(p.x,0,p.z,p.angle,scale);
@@ -249,6 +254,7 @@ export class Athletes{
     if(colors.head.mat.userData.gloss)colors.head.mat.userData.gloss.value=exertion;
     b.add(g.torso,hip,vec(1+p.build,1,1+p.build*0.54),"#fff",torsoRot,mat);
     if(p.official)belt(b,colors.uniform,hip);else colors.shorts.waist(b.base,hip);
+    colors.upper.warmth.value=exertion;
     colors.upper.body(b.base,hip,torsoRot);
     const head=local(0,0.788,0.033);
     // The head leads turns. A cutter checks the ball over his shoulder and
@@ -287,10 +293,11 @@ export class Athletes{
         ankle=mix(f.pitch,flex,weight);
         yaw=mix(f.yaw,side*.124,weight);
         if(high>0){
-          foot=blend(foot,vec(side*.193,air+.27+(side<0?.22:0),side<0?.28:-.42),high);
+          const knee=side===fin&&!power;
+          foot=blend(foot,vec(side*.193,air+.212+(knee?.221:0),knee?.237:power?-.344:-.402),high);
         }
         if(stepUp>0){
-          foot=blend(foot,vec(side*.153,air+(side>0?.409:.156),side>0?.292:-.239),stepUp);
+          foot=blend(foot,vec(side*.153,air+(side===fin?.409:.156),side===fin?.292:-.239),stepUp);
         }
       }else{
         const stride=step*(.393+.032*step*step)*clamp(v*1.72);
@@ -360,8 +367,8 @@ export class Athletes{
         if(owns&&p.charging){
           shootHand.y=m.ball.y/scale-0.04;shootHand.z=0.336;shootHand.x=0.059+side*0.12;
         }
-        if(drive&&side===-1)shootHand.copy(pos(shoulder,-.381,-.34+.104*high,-.102-.222*high));
-        else if(drive)shootHand.set(.039,base+1.206,.417);
+        if(drive&&side!==fin&&!power)shootHand.copy(pos(shoulder,side*.381,-.34+.104*high,-.102-.222*high));
+        else if(drive)shootHand.set(side*(power?.096:.066),base+1.206,.417);
         hand=blend(hand,shootHand,follow>0?smooth(follow*2.7):smooth(set*4));
       }
       if(follow>0&&!drive&&!layup){
@@ -369,7 +376,7 @@ export class Athletes{
         hand=blend(hand,elbow,smooth(follow*2.46)*smooth((1-follow)*(side>0?9:4.8)));
       }
       if(stepUp>0){
-        hand=blend(hand,side>0?local(.166,1.087,.49):local(-.551,.32,.16),stepUp);
+        hand=blend(hand,side===fin?local(side*.166,1.087,.49):local(side*.551,.32,.16),stepUp);
       }
       if(blocking>0){
         const tall=side===stagger;
@@ -385,19 +392,19 @@ export class Athletes{
       if(securing>.05){
         contact=grip(center,.123/scale,vec(side*.91,.07,-.42),vec(.32*side,.835,.59));
         contact.wrist.lerp(blend(shoulder,hand,.788),1-securing);
-      }else if(drive&&follow>0&&side===1){
+      }else if(drive&&follow>0&&(power||side===fin)){
         // Roll the finishing wrist over the rim and peel the palm away.
         const pull=smooth((1-follow)*3.3),weight=smooth(follow*2.62);
-        const wrist=blend(blend(shoulder,hand,.771),local(.11,1.087-.118*pull,.36+.129*pull),weight);
-        contact={wrist,normal:vec(.051,-.6-.237*pull,.644-.84*pull).normalize(),dir:vec(.009,.69-1.59*pull,.85).normalize()};
+        const wrist=blend(blend(shoulder,hand,.771),local(side*(power?.117:.098),1.087-.118*pull,.36+.129*pull),weight);
+        contact={wrist,normal:vec(-side*.051,-.6-.237*pull,.644-.84*pull).normalize(),dir:vec(side*.009,.69-1.59*pull,.85).normalize()};
       }else if(receiving&&receiving.catchStep>.4&&!p.gather&&!p.charging){
         const near=vec(side*.035,1.36,.548);
         const target=blend(near,center,smooth((.635-center.distanceTo(near))/.492));
         contact=grip(target,.124/scale,vec(side*.81,-.15,-.62),vec(0,.88,.433));
         contact.wrist.lerp(blend(shoulder,hand,.738),1-smooth((receiving.catchStep-.4)/.48));
-      }else if(layup&&follow>0&&side===1){
-        const wrist=blend(blend(shoulder,hand,.811),local(.145,1.017,.388),smooth(follow*3.4));
-        contact={wrist,normal:vec(-.3,.72,.63).normalize(),dir:vec(.047,.69,-.72).normalize()};
+      }else if(layup&&follow>0&&side===fin){
+        const wrist=blend(blend(shoulder,hand,.811),local(side*.157,1.017,.388),smooth(follow*3.4));
+        contact={wrist,normal:vec(-side*.3,.72,.63).normalize(),dir:vec(side*.047,.69,-.72).normalize()};
       }else if(!hero&&follow>0&&!drive&&side===1){
         // Cock and release the right wrist while the guide hand drops away.
         const snap=smooth((1-follow)*4);
@@ -412,11 +419,11 @@ export class Athletes{
           dir:vec(-side*(.16+.32*cut),-.59+.47*lift,.714).normalize()};
       }else if(hero?.ball&&side===-1){
         contact=grip(hero.ball,.122/scale,vec(-.90,-.34,.24),vec(.37,-.76,.61));
-      }else if(owns&&(p.charging||p.gather)&&!(side===-1&&(drive||stepUp>.15))){
+      }else if(owns&&(p.charging||p.gather)&&!(side!==fin&&((drive&&!power)||stepUp>.15))){
         const raised=smooth(Math.max(shooting,gather)*1.4);
-        contact=layup&&side>0?
-          grip(center,.125/scale,vec(.25,-.79,-.55),vec(.09,1,-.64)):drive?
-          grip(center,.126/scale,vec(.21,-.06,-1),vec(.02,.92,.09)):side===-1?
+        contact=layup&&side===fin?
+          grip(center,.125/scale,vec(side*.25,-.79,-.55),vec(side*.09,1,-.64)):drive?
+          grip(center,.126/scale,vec(side*(power?.95:.21),-.06,power?-.4:-1),vec(side*.02,.92,.09)):side===-1?
           grip(center,.126/scale,vec(-.92,-.26,-.22),vec(.05,-.52+raised*1.42,.76)):
           grip(center,.126/scale,vec(.83,-.37-raised*.16,-.39),vec(.02,-.41+raised*1.3,.86));
       }

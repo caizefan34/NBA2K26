@@ -19,7 +19,7 @@ export function faceoff(a){
  return `<section id="match-intro" class="match-intro" hidden aria-label="本场对阵">
    <div class="intro-row"><div class="intro-now"><span>COURTLINE <em>27</em></span>${a.gmGame?a.gmGame.game.roundLabel:"快速比赛"}</div>
     <div class="intro-teams">${club(c.clubs[0],0)}<b class="intro-vs">VS</b>${club(c.clubs[1],1)}</div>
-    <div class="intro-rule">${c.rosterSheets?"实名对局　/　":""}${c.n} V ${c.n}　 /　${label(m)}　 /　${a.cfg.arena==="night"?"夜场":VENUES[c.clubs[c.homeSide||0].id].name}</div>
+    <div class="intro-rule">${c.rosterSheets?"实名战术板　/　":""}${c.n} V ${c.n}　 /　${label(m)}　 /　${a.cfg.arena==="night"?"夜场":VENUES[c.clubs[c.homeSide||0].id].name}</div>
    </div>
    ${click("skip-intro",a.input.padActive?hint("菜单","跳过"):a.input.touch?`跳过 ${icon("next",15)}`:hint("Enter","跳过"),"skip-intro")}
  </section>`;
@@ -33,7 +33,7 @@ export function broadcastScore(a){
  </div>`;
  return `<section class="scorebar tv-score" aria-label="本场比分">
   <div class="score-head"><b>COURTLINE <span>27</span></b>
-   <span>${m.cfg.n} V ${m.cfg.n}　/　${a.gmGame?a.gmGame.game.roundLabel:m.cfg.rosterSheets?"实名对局":"快速比赛"}</span></div>
+   <span>${m.cfg.n} V ${m.cfg.n}　/　${a.gmGame?a.gmGame.game.roundLabel:m.cfg.rosterSheets?"实名战术板":"快速比赛"}</span></div>
   <div class="score-body">${team(m.cfg.clubs[0],0)}${team(m.cfg.clubs[1],1)}
    <div class="clocks"><div><span id="game-period"></span><b id="game-clock"></b></div><strong id="shot-clock"></strong></div>
   </div>
@@ -156,6 +156,7 @@ export function breakMenu(a,plot){
      ${m.rotations?action("rotation","swap","暂停换人"+(pad?"　RB":"　T")):""}
      ${action("stats","stats",practice?"训练数据":"比赛数据")}
      ${action("replay","replay","即时回放",a.frames.length<4?"disabled":"")}
+     ${a.highlights?.list.length?action("result:runs","play","精彩回放 · "+a.highlights.list.length):""}
      ${action("settings","settings","游戏设置")}
      ${action("help","pad","操作指南")}
      ${action("leave","exit",a.gmGame?"放弃比赛并返回王朝":practice?"结束训练":"退出本场")}

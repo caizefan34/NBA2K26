@@ -19,7 +19,8 @@
     "atlas": "node scripts/atlas.mjs",
     "endline": "node tests/endline.mjs",
     "franchise": "node tests/front-office.mjs",
-    "courtside": "node tests/courtside.mjs"
+    "courtside": "node tests/courtside.mjs",
+    "uniforms": "node tests/uniforms.mjs"
   },
   "dependencies": {
     "@fontsource/anton": "6.0.0",

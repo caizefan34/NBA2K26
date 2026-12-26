@@ -1,5 +1,6 @@
 /* Courtline — shared controls and page layouts */
 @font-face{font-family:Anton;src:url("assets/anton.woff2") format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:Anton;src:url("assets/anton-ext.woff2") format("woff2");font-weight:400;font-display:swap;unicode-range:U+0100-024F,U+1E00-1EFF}
 @font-face{font-family:Barlow;src:url("assets/barlow.woff2") format("woff2");font-weight:600;font-display:swap}
 @font-face{font-family:Barlow;src:url("assets/barlow-bold.woff2") format("woff2");font-weight:800;font-display:swap}
 :root{
@@ -882,5 +883,6 @@ body[data-page=studio] #court{cursor:grab}body[data-page=studio] #court:active{c
 }
 @media(min-width:740px){
  .play-ui.score-left :is(.scorebar,.practice-score){left:var(--safe-x);right:auto}
- .play-ui.score-left .live-hints{display:none}
+ .play-ui.score-left .live-hints{bottom:calc(var(--safe-y) + var(--score-height,5.5em) + .8em);gap:.84em}
+ .play-ui.hint-crowded .live-hints{visibility:hidden}
 }

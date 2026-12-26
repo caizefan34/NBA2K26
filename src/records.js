@@ -3,6 +3,7 @@ import {click,ico,icon,nav,hint,go,bar,esc,pad,colorVars,money} from "./kit.js";
 import {aliases,label,rosterDate,profileName,directory,photo,positionNames} from "./league.js";
 import {tools} from "./lobby.js";
 import {crest} from "./crest.js";
+import {shirtLabel,leagueName} from "./players.js";
 import {kitColors} from "./club-kit.js";
 import {VENUES} from "./venues.js";
 
@@ -11,22 +12,21 @@ export const recordFor=id=>byId.get(String(id));
 const categories=[["all","全部"],["G","后卫"],["F","前锋"],["C","中锋"]];
 const sorts=[["ovr","综合能力","综合"],["pts","场均得分","得分"],["reb","场均篮板","篮板"],["ast","场均助攻","助攻"],["cm","身高","身高"],["salary","年薪","年薪"],["off","进攻能力","进攻"],["def","防守能力","防守"]];
 const val=v=>v??"—";
-const no=p=>esc(p.jersey==null||p.jersey===""?"—":p.jersey);
+const no=p=>esc((p.jersey??p.number)==null||(p.jersey??p.number)===""?"—":p.jersey??p.number);
 const fold=v=>String(v).toLowerCase().normalize("NFD").replace(/[\s.'’·\-\u0300-\u036f]/g,"");
-const searchCards=new Map(directory.map(p=>[p,[label(p),p.name,aliases(p),profileName(p.teamId),p.teamId].map(fold)]));
+const searchCards=new Map(directory.map(p=>[p,[label(p),p.name,leagueName(p),shirtLabel(p),aliases(p),profileName(p.teamId),p.teamId].map(fold)]));
 const sortValue=(p,sort)=>{const idx=["pts","reb","ast","gp"].indexOf(sort);return (idx>-1?p.snapshotStats?.[idx]:p[sort])??-1};
 const age=p=>p.age?p.age+" 岁":"—";
 const stature=p=>p.cm?p.cm+" cm":"—";
 const pos=p=>esc(positionNames[p.pos]||p.pos||"—");
-const jerseyTag=p=>String(p.name).replace(/ (Jr\.?|II|III|IV|Sr\.?)$/i,"").trim().split(" ").pop().toUpperCase();
+const jerseyTag=p=>p.backName||p.shirt||shirtLabel(p);
 let fabricId=0;
 
-// Standalone, name-and-number artwork for the static roster. The artwork
-// can be used without the network. It is intentionally not a match uniform.
-export function collectorShirt(p,t){
- const {kit,accent,trim}=kitColors(t,true,t),id="mesh"+(++fabricId);
+// Static name-and-number artwork for the roster, scoreboard and bench.
+export function collectorShirt(p,t,colors){
+ const {kit,accent,trim}=colors||kitColors(t,true,t),id="mesh"+(++fabricId);
  const tag=jerseyTag(p),text=esc(tag),digits=no(p);
- return `<svg class="collector" aria-hidden="true" viewBox="0 0 340 394" xmlns="http://www.w3.org/2000/svg">
+ return `<svg class="collector" data-print="${text}" data-number="${digits}" aria-hidden="true" viewBox="0 0 340 394" xmlns="http://www.w3.org/2000/svg">
  <defs>
   <linearGradient id="${id}light" x1="0" y1="0" x2="1" y2=".14">
    <stop stop-opacity=".62"/><stop offset=".1" stop-color="white" stop-opacity=".07"/><stop offset=".19" stop-opacity=".23"/>
@@ -77,14 +77,14 @@ function about(a,p,t,detail){
  return `<div class="folio-info">
   <div class="folio-identity"><div><div class="folio-kicker">${t.id}　/　${pos(p)}　·　#${no(p)}</div>
   <h2 class="${label(p).length>10?"compact":""}">${esc(label(p))}</h2>
-  <p>${esc(p.name)}</p></div><div class="folio-ovr"><b>${p.ovr}</b><span>OVR</span></div></div>
+  <p>${esc(leagueName(p))}</p></div><div class="folio-ovr"><b>${p.ovr}</b><span>OVR</span></div></div>
   <div class="folio-measure"><span>${age(p)}</span><span>${stature(p)}</span><span>${p.realSalary?"年薪":"估算年薪"}　${money(p.salary)}</span></div>
   <div class="folio-stat-title"><strong>常规赛</strong><i></i><span>2026–27</span></div>
   ${figures(p)}
   ${detail&&bio?profileDetails(bio):""}
   <div class="folio-ranks"><div>${bar("进攻",p.off)+bar("防守",p.def)}</div>${pin&&!p.evolving?`<div class="league-place"><strong><i>#</i>${order}</strong><small>综合排名</small></div>`:""}</div>
   <div class="folio-ops">
-   ${detail?(pin?go("set-cover",a.coverId===String(p.espn)?"恢复默认封面":"设为首页球星","pin-cover"):""):
+   ${detail?click("shirt-view",icon("shirt",20)+"3D 球衣","compare-button","title=\"查看球衣 U\"")+(pin?go("set-cover",a.coverId===String(p.espn)?"恢复默认封面":"设为首页球星","pin-cover"):""):
      go("card:"+p.espn,"完整档案")+click("db-compare",icon("swap",19)+"对比","compare-button")}
   </div>
   ${detail?`<small class="source-note">NBA / ESPN　/　${rosterDate}　·　能力值由游戏估算，缺失数据标为 —。${p.evolving?"能力为当前王朝存档，常规赛数据为名单快照。":""}</small>`:""}
@@ -142,7 +142,7 @@ export function database(a){
     </section>
     <section id="db-focus" class="archive-focus" aria-label="当前球员"></section>
    </div>
-   <footer class="archive-foot"><div>${hint("↑ ↓","切换球员")}${hint("X","对比")}${hint("Enter","查看档案")}</div><div>ESPN　/　${rosterDate}　·　能力值为游戏估算</div></footer>
+   <footer class="archive-foot"><div>${hint("↑ ↓","切换球员")}${hint("X","对比")}${hint("Enter","查看档案")}</div><div>NBA + ESPN　/　${rosterDate}　·　能力值为游戏估算</div></footer>
  </div>`;
 }
 export function filtered(a){

@@ -75,7 +75,7 @@ export class Match {
 
   clearActions(p){
     for(const k of timerKeys)p[k]=0;
-    p.window=null;p.stride=0;p.pocket=null;p.transfer=null;
+    p.window=null;p.stride=0;p.pocket=null;p.transfer=null;p.finishSide=1;p.twoHand=false;
     p.raise=1;p.charge=0;p.charging=false;p.gather=null;p.pickup=null;p.dribbleMove=null;
     resetPose(p);
   }
@@ -335,6 +335,10 @@ export class Match {
     const d=range(p);
     if(sprint&&d<2.55&&p.energy>0.12){
       const dunk=d<2.22 && p.finish>71 && this.coverage(p)<0.83;
+      // Finish with the hand outside the lane. Keep that choice through
+      // contact and landing, even as the body rotates toward the rim.
+      p.finishSide=Math.abs(p.z)>.37?-Math.sign(p.z)*ATTACK(p.team):p.hand;
+      p.twoHand=!!(dunk&&d<1.56&&(p.role>=3||p.height>2.02));
       p.gather={timer:0,duration:dunk?0.48:0.4,x:p.x,z:p.z,dunk};
       p.vx=p.vz=0;
       p.protect=0.49;
@@ -767,7 +771,7 @@ export class Match {
       const p=this.all[i];
       for(let j=i+1;j<this.all.length;j++){
         const q=this.all[j];
-        const min=p.gather||q.gather?0.44:p.pick>0||q.pick>0?0.98:0.81;
+        const min=p.gather||q.gather?0.59:p.pick>0||q.pick>0?0.98:0.81;
         let dx=q.x-p.x,dz=q.z-p.z;
         const sq=dx*dx+dz*dz;
         if(sq>=min*min)continue;

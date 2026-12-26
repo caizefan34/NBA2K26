@@ -81,7 +81,7 @@ try{
  const result=await p.evaluate(()=>{
   const a=window.Courtline,m=a.match;
   return {phase:m.phase,score:m.score,elapsed:m.elapsed,stats:[m.summary(0),m.summary(1)],quarters:m.splits.map(s=>s.pts),
-    events:m.history.length,record:a.record,gl:a.view.renderer.info.memory,
+    events:m.history.length,clips:a.highlights.list.length,record:a.record,gl:a.view.renderer.info.memory,
     played:m.squads.map(list=>list.filter(p=>p.played).length),substitutions:m.transactions.filter(r=>!r.pause).length,
     seconds:m.squads.map(list=>list.reduce((sum,p)=>sum+p.seconds,0))};
  });
@@ -98,7 +98,17 @@ try{
    assert.equal(result.quarters.reduce((sum,q)=>sum+q[t],0),s.pts);
  }
  if(capture)await p.screenshot({path:join(capture,"final.png")});
- await act("result:chart");await act("result:runs");await act("replay");await act("stop-replay");
+ await act("result:chart");await act("result:runs");
+ assert.ok(result.clips>0&&result.clips<=6);
+ assert.equal(await p.locator(".clip-link").count(),result.clips);
+ if(capture)await p.screenshot({path:join(capture,"reel.png")});
+ await p.locator(".clip-link").first().click();
+ await p.waitForFunction(()=>!!Courtline.replay?.clip);
+ await p.evaluate(()=>Courtline.replayAction("seek",Courtline.replay.clip.jump));
+ await p.waitForFunction(()=>!Courtline.replay.dirty);
+ if(capture)await p.screenshot({path:join(capture,"feature.png")});
+ await act("stop-replay");
+ await act("replay");await act("stop-replay");
  assert.equal(await p.evaluate(()=>window.Courtline.record.games),1);
  await act("confirm-leave");await act("back");
  assert.equal(await p.evaluate(()=>window.Courtline.page),"home");

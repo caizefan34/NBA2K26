@@ -1,4 +1,5 @@
 import * as T from "three";
+import {armChart,inkStyle} from "./markings.js";
 import {mapSurface,finishSurface} from "./surface.js";
 import bytes from "./arms.bin";
 import {vec,standard} from "./graphics.js";
@@ -20,7 +21,7 @@ for(let i=0;i<nv;i++){
 }
 const reference=side=>[0,1,2,3].map(i=>vec(side*rest[i*3],rest[i*3+1],rest[i*3+2]));
 const bases=[reference(-1),reference(1)];
-const axis=vec(0,1,0);
+const axis=vec(0,1,0),chart=armChart(coords,bases[1]);
 const palmFrame=(toward,normal)=>{
   const y=toward.clone().normalize(),x=vec().crossVectors(y,normal).normalize();
   return new T.Matrix4().makeBasis(x,y,vec().crossVectors(x,y));
@@ -43,7 +44,7 @@ export const orient=(a,b,c,d,width)=>{
   return out.multiply(new T.Matrix4().makeTranslation(-a.x,-a.y,-a.z));
 };
 export class UpperBody {
-  constructor(root,p,skin,kit,hi,maps){
+  constructor(root,p,skin,kit,hi,maps,art=null){
     const g=new T.BufferGeometry();
     const vertices=coords.slice();
     // Keep the open seam inside the neck while the shoulders rotate.
@@ -72,22 +73,50 @@ export class UpperBody {
     }
     g.setAttribute("color",new T.BufferAttribute(rgb,3));
     const m=standard("#ffffff",{vertexColors:true,roughness:.465,side:T.DoubleSide});
-    if(hasSleeve){
-      // Use coordinates in the reference pose to make the cuff stay put as the elbow bends.
+    this.warmth={value:0};
+    if(art){
+      const style=inkStyle(p.sculpt+p.face*151);
+      const panels=new T.Vector4(...style,hasSleeve?1:0);
+      g.setAttribute("armChart",new T.BufferAttribute(chart,3));
+      // Also expose the shared texture to the scene's resource disposer.
+      m.armDecoration=art;
       m.onBeforeCompile=shader=>{
         shader.uniforms.sleeveColor={value:sleeve};
-        shader.vertexShader="varying vec3 restArm;\n"+shader.vertexShader
-          .replace("#include <begin_vertex>","#include <begin_vertex>\n restArm=position;");
-        shader.fragmentShader="varying vec3 restArm;\nuniform vec3 sleeveColor;\n"+shader.fragmentShader
-          .replace("#include <color_fragment>",`#include <color_fragment>
+        shader.uniforms.artSheet={value:art};
+        shader.uniforms.panel={value:panels};
+        shader.uniforms.warmth=this.warmth;
+        shader.vertexShader="attribute vec3 armChart;\nvarying vec3 coordsArm,restArm;\n"+shader.vertexShader
+          .replace("#include <begin_vertex>","#include <begin_vertex>\n restArm=position;coordsArm=armChart;");
+        shader.fragmentShader=`varying vec3 restArm,coordsArm;
+          uniform vec3 sleeveColor;
+          uniform sampler2D artSheet;
+          uniform vec4 panel;
+          uniform float warmth;
+        `+shader.fragmentShader;
+        shader.fragmentShader=shader.fragmentShader.replace("#include <color_fragment>",`#include <color_fragment>
+            float h=coordsArm.x;
+            float layer=restArm.x<0.?panel.x:panel.y;
+            float a=atan(coordsArm.z,coordsArm.y+.000001)-.36;
+            float u=clamp(a*.201+.5,.002,.998);
+            vec2 xy=vec2(u,clamp(h,.002,.998));
+            float idx=max(layer,0.);
+            vec2 uvInk=(vec2(mod(idx,4.),floor(idx*.25))+xy)*vec2(.25,.5);
+            float work=texture2D(artSheet,uvInk).a*smoothstep(.215,.267,abs(restArm.x))*
+              (1.-smoothstep(1.96,2.42,abs(a)))*step(0.,layer)*panel.z;
+            vec3 pigment=vec3(.012,.018,.022)+diffuseColor.rgb*vec3(.091,.139,.142);
+            diffuseColor.rgb=mix(diffuseColor.rgb,pigment,work);
             float top=restArm.y+.85*(restArm.x+.298);
             float bottom=restArm.y+.38*(restArm.x+.542)-.45*(restArm.z-.17);
-            float mask=(1.-smoothstep(.401,.404,top))*smoothstep(.188,.191,bottom)*(1.-smoothstep(-.247,-.218,restArm.x));
-            float weave=.91+.055*sin(865.*restArm.y);
+            float mask=panel.w*(1.-smoothstep(.401,.404,top))*smoothstep(.188,.191,bottom)*(1.-smoothstep(-.247,-.218,restArm.x));
+            float weave=.91+.054*sin(865.*restArm.y);
             float seam=1.-smoothstep(.001,.002,abs(top-.394));
-            diffuseColor.rgb=mix(diffuseColor.rgb,sleeveColor*weave+vec3(.024*seam),mask);`);
+            diffuseColor.rgb=mix(diffuseColor.rgb,sleeveColor*weave+vec3(.024*seam),mask);
+          `).replace("#include <roughnessmap_fragment>",`#include <roughnessmap_fragment>
+            float exposed=smoothstep(.175,.25,abs(restArm.x))*(1.-smoothstep(.89,1.04,h));
+            roughnessFactor=mix(roughnessFactor-.108*warmth*exposed,.785,mask);
+          `);
       };
-      m.customProgramCacheKey=()=>"courtline-sleeve";
+      m.customProgramCacheKey=()=>"courtline-arm-detail-v1";
     }
     mapSurface(g,"arms");
     finishSurface(m,maps,hi?.44:.34,.53);
@@ -112,8 +141,10 @@ export class UpperBody {
     const palm=contact?palmFrame(contact.dir,contact.normal)
       .multiply(palmRest[side<0?0:1]).scale(vec(.96,.88,.93)).setPosition(wrist)
       .multiply(new T.Matrix4().makeTranslation(-c.x,-c.y,-c.z)):orient(c,d,wrist,tip,1);
+    const fold=vec().subVectors(shoulder,elbow).normalize().dot(vec().subVectors(wrist,elbow).normalize());
+    const tension=clamp((fold+.88)*.76);
     for(const [i,m] of [
-      [0,orient(a,b,shoulder,elbow,this.width)],
+      [0,orient(a,b,shoulder,elbow,this.width*(1+.066*tension))],
       [1,orient(b,c,elbow,wrist,this.width)],
       [2,palm]
     ])this.bones[off+i].matrixWorld.copy(m);

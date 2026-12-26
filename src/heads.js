@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {vec,quat,standard,loft,PI,TAU} from './graphics.js';
 import {randomStream,clamp} from './clubs.js';
+import {contour,headShape} from "./features.js";
 import {mapSurface,finishSurface} from "./surface.js";
 import bytes from './sculpts.bin';
 import poses from './expressions.bin';
@@ -15,7 +16,7 @@ const origin=16+nQ*8;
 const stride=6+nV*7;
 const landmark=(offset)=>view.getInt16(offset,true)/1e5;
 export const complexion=["#dfa176","#955334","#bc724b","#6e3c29","#efbc8f"];
-export const haircuts=["渐层卷发","短寸","蓬松卷发","剃光","短发","束发"];
+export const haircuts=["渐层卷发","短寸","蓬松卷发","剃光","短发","束发","短脏辫","低渐层"];
 export const beards=["净面","短胡茬","络腮胡","山羊胡"];
 const noir="#171316";
 
@@ -26,16 +27,15 @@ function geometry(p,hi){
   if(!Number.isInteger(id)||id<0||id>=count)throw new RangeError("Invalid face profile");
   const at=origin+id*stride;
   const other=origin+((id+1+(p.sculpt%11))%count)*stride;
-  const blend=.14+(p.sculpt/150)*.30;
+  const shape=headShape(p);
+  const blend=.123+(p.sculpt/299)*.343;
   let v=[],quads=[];
   for(let i=0;i<nV;i++){
     const a=at+6+i*6,b=origin+6+i*6;
     const alt=other+6+i*6;
     const morph=k=>landmark(a+k)*(1-blend)+landmark(alt+k)*blend;
     const x=morph(0),y=morph(2),z=morph(4);
-    const jaw=clamp((-y-.025)/.071)*clamp((y+.155)/.03);
-    const brow=clamp((y-.01)/.026)*clamp((.074-y)/.025);
-    v.push([x*(1+jaw*(p.jaw-1)),y,z*(1+brow*(p.brow-1)*.33),landmark(b)/.111,landmark(b+2)/.111,landmark(b+4)/.108,
+    v.push([...contour(p,shape,x,y,z),landmark(b)/.111,landmark(b+2)/.111,landmark(b+4)/.108,
       view.getUint8(at+6+6*nV+i)/255]);
     for(let j=0;j<shapes.length;j++){
       const offset=6*(nV*j+i);
@@ -82,7 +82,7 @@ function geometry(p,hi){
     geo.setAttribute(name,attr);
   });
   geo.setIndex(indices);geo.computeVertexNormals();
-  return {geo,eye:vec(landmark(at),landmark(at+2),landmark(at+4))};
+  return {geo,shape,eye:vec(...contour(p,shape,landmark(at),landmark(at+2),landmark(at+4)))};
 }
 
 const cosmetics=`
@@ -132,7 +132,13 @@ const cosmetics=`
         -.28*(1.-smoothstep(.08,.61,z))-.38*(1.-smoothstep(-.29,.16,z))-.39*(1.-smoothstep(-.77,-.37,z));
     float fade=haircut==3.?0.:smoothstep(hairline-.052,hairline+.015,y+.021*stubble)*smoothstep(-.71,-.49,y);
     strandMask=fade;
-    if(haircut==1.)fade*=.74;
+    if(haircut==1.)fade*=.76;
+    if(haircut==7.){
+      float sideFade=smoothstep(.02,.35,y-hairline+.025*stubble);
+      fade*=.36+.64*sideFade;
+      float part=band(f.x-.28*z+.142*y,-.45,.013,.006)*smoothstep(.49,.76,y)*smoothstep(.12,.65,z);
+      fade*=1.-part*.89;
+    }
     float jawLine=-.961+.13*x+.42*smoothstep(.24,.719,x)+.32*(1.-smoothstep(.1,.58,z));
     float beard=(1.-smoothstep(jawLine-.04,jawLine+.025,y))*smoothstep(-.27,.162,z)*smoothstep(-1.35,-1.09,y);
     float mustache=band(y,-.565-.18*x,.047,.018)*smoothstep(.004,.078,x)*(1.-smoothstep(.25,.353,x))*front;
@@ -141,6 +147,7 @@ const cosmetics=`
     else if(chinType==1.)beard=(max(max(beard,mustache),soulPatch))*.36;
     else if(chinType==2.)beard=max(max(beard,mustache),soulPatch);
     else beard=max(max(beard*(1.-smoothstep(.21,.344,x)),mustache),soulPatch);
+    strandMask=max(strandMask,beard*.94);
     base=mix(base,dark,clamp(max(beard*(.78+.215*stubble),fade*(.93+.07*stubble)),0.,1.));
     if(haircut==5.){
       float strand=.5+.5*cos(32.*f.x-.4*z);
@@ -167,7 +174,8 @@ const cosmetics=`
   }
 `;
 function skinMaterial(p,hi){
-  const mat=standard(complexion[p.skin],{roughness:hi?.507:.47});
+  const mat=standard(complexion[p.skin],{roughness:hi?.498:.47});
+  mat.color.multiplyScalar(1+headShape(p).tone*.66);
   const collar=mat.userData.collar=new T.Matrix3();
   const gloss=mat.userData.gloss={value:0};
   const moods=mat.userData.moods=new T.Vector4(0,0,0,0);
@@ -224,9 +232,9 @@ function haircut(g,p,hi){
   if(style===3)return [];
   const {position:v,normal:n,profileData:f}=g.attributes;
   const rng=randomStream(47+p.sculpt*711+p.face*51);
-  const volume=[.012,.0017,.030,0,.009,.005][style];
+  const volume=[.012,.0017,.030,0,.009,.005,.008,.006][style];
   const pos=vec(),normal=vec(),w=new Float32Array(v.count);
-  const isCurly=style===0||style===2;
+  const isCurly=style===0||style===2||style===6;
   for(let i=0;i<v.count;i++){
     const x=f.getX(i),y=f.getY(i),z=f.getZ(i);
     if(y<-.68)continue;
@@ -244,7 +252,7 @@ function haircut(g,p,hi){
   g.computeVertexNormals();
   const tufts=[];
   if(!isCurly)return tufts;
-  const total=hi?1600:46,tri=[];
+  const total=style===6?(hi?112:59):hi?1600:46,tri=[];
   let sum=0;
   for(let i=0;i<g.index.count;i+=3){
     const a=g.index.getX(i),b=g.index.getX(i+1),c=g.index.getX(i+2);
@@ -265,6 +273,7 @@ function haircut(g,p,hi){
     const at=vec().addScaledVector(x,1-s).addScaledVector(y,s*(1-v)).addScaledVector(z,s*v);
     const scale=smooth(.025,.092,at.y);
     if(p.band && at.y < .069)continue;
+    if(style===6){tufts.push({at,normal});continue}
     const size=(hi?.0062:.013)*(style===0?.97:1.6)*(.84+rng()*.65)*(.15+.85*scale);
     at.addScaledVector(normal,size*(rng()*.57-.48));
     tufts.push({at,size:vec(size,size*1.04,size*.94),color:new T.Color(noir).multiplyScalar(.7+rng()*.5),
@@ -274,12 +283,15 @@ function haircut(g,p,hi){
 }
 
 export function createHead(p,hi,maps){
-  const {geo,eye}=geometry(p,hi);
-  const tufts=haircut(geo,p,hi);
+  const {geo,eye,shape}=geometry(p,hi);
+  if(shape.beard)facialHair(geo,p,shape);
+  const fur=haircut(geo,p,hi);
+  const locks=p.hair===6?shortLocks(fur,p,hi):null;
+  const tufts=locks?[]:fur;
   mapSurface(geo,"head",hi);
   const mat=skinMaterial(p,hi);
   finishSurface(mat,maps,hi?.41:.36,.55);
-  return {geo,mat,eye,tufts};
+  return {geo,mat,eye,tufts,locks};
 }
 
 export function drawHead(parts,head,p,at,rotation,hi,torso,pose,look){
@@ -291,6 +303,11 @@ export function drawHead(parts,head,p,at,rotation,hi,torso,pose,look){
   const q=(alt)=>rotation.clone().multiply(alt);
   const ell=(x,y,z,rx,ry,rz,col,extra=rotation)=>parts.ell(here(vec(x,y,z)),rx,ry,rz,col,extra);
   parts.add(head.geo,at,1,"#fff",rotation,head.mat);
+  if(head.locks){
+    const {geometry,material}=head.locks;
+    material.userData.bend.set(p.pose?.ax||0,p.pose?.az||0,p.pose?.turn||0);
+    parts.add(geometry,at,1,"#fff",rotation,material);
+  }
   ell(0,-.077-.0024*jaw,.067,.033,.013+.004*jaw,.015,"#251312");
   for(const side of [-1,1]){
     const x=head.eye.x*side,y=head.eye.y,z=head.eye.z;
@@ -314,4 +331,78 @@ export function drawHead(parts,head,p,at,rotation,hi,torso,pose,look){
       ell(offset,.093-Math.abs(offset)*.36,-.103,.014,.033,.036-Math.abs(offset)*.22,"#201917",q(quat(-.5,0,offset*-9)));
     }
   }
+}
+
+
+// Extend the lower jaw's own vertices. Beard growth must taper out before the
+// eyelids, cheeks, lips and the fixed collar seam.
+function facialHair(geo,p,shape){
+  const {position:v,normal:n,profileData:f}=geo.attributes;
+  const rng=randomStream(1944+23*p.sculpt),at=vec(),normal=vec();
+  for(let i=0;i<v.count;i++){
+    const x=Math.abs(f.getX(i)),y=f.getY(i),z=f.getZ(i);
+    if(y>-.412||v.getY(i)<-.138||z<-.25)continue;
+    const line=-.961+.13*x+.42*smooth(.24,.719,x)+.32*(1-smooth(.1,.58,z));
+    const edge=smooth(-.2,.22,z)*(1-smooth(line-.19,line-.03,y))*smooth(-1.23,-1.07,y);
+    const mask=p.beard===3?edge*(1-smooth(.21,.34,x)):edge;
+    if(!mask)continue;
+    const depth=shape.beard*mask*(.317+.68*(1-smooth(-1.04,-.456,y)))*(.78+.32*rng());
+    at.fromBufferAttribute(v,i);normal.fromBufferAttribute(n,i);
+    at.addScaledVector(normal,depth);
+    v.setXYZ(i,at.x,at.y-depth*.23,at.z);
+  }
+  geo.computeVertexNormals();
+}
+
+// Sweep fine tapered ropes directly from the sampled scalp surface. A per-vertex
+// tip weight lets the ends lag behind a sudden cut without moving the roots.
+function shortLocks(roots,p,hi){
+  const rng=randomStream(2626+27*p.sculpt),positions=[],bend=[],indices=[],colors=[];
+  const rings=hi?11:6,sides=hi?8:5;
+  const ink=new T.Color("#201918"),light=new T.Color("#4a3125");
+  for(const {at,normal} of roots){
+    const root=at.clone().addScaledVector(normal,-.004);
+    const length=(.039+.053*rng())*(p.band?.73:1);
+    const radius=.0053+.004*rng(),phase=rng()*TAU;
+    const right=vec(normal.z,0,-normal.x).normalize();
+    const out=vec(normal.x,.16,normal.z).normalize();
+    const q=rng()*2-1,base=positions.length/3;
+    const curve=new T.CatmullRomCurve3([
+      root,at.clone().addScaledVector(normal,.018),
+      at.clone().addScaledVector(out,.026).addScaledVector(right,.014*q).add(vec(0,.015,.004)),
+      at.clone().addScaledVector(out,.034).addScaledVector(right,.025*q).add(vec(0,.033-length,.005))
+    ]);
+    const axes=curve.computeFrenetFrames(rings,false);
+    const tipTint=(p.sculpt%3===0?.49:.12)*rng();
+    for(let j=0;j<=rings;j++){
+      const t=j/rings,o=curve.getPointAt(t);
+      const r=radius*(.85+.16*Math.sin(phase+t*TAU*3.5))*(1-.26*t)*(j===rings?.22:1);
+      for(let i=0;i<sides;i++){
+        const theta=TAU*i/sides+t*.78;
+        const point=o.clone().addScaledVector(axes.normals[j],r*Math.cos(theta)).addScaledVector(axes.binormals[j],r*Math.sin(theta));
+        positions.push(point.x,point.y,point.z);bend.push(t*t);
+        const tint=ink.clone().lerp(light,tipTint*t).multiplyScalar(.54+.43*t+.25*rng());
+        colors.push(tint.r,tint.g,tint.b);
+        if(j){
+          const a=base+(j-1)*sides+i,b=base+(j-1)*sides+(i+1)%sides;
+          indices.push(a,b,a+sides,a+sides,b,b+sides);
+        }
+      }
+    }
+  }
+  const geometry=new T.BufferGeometry(),material=standard("#ffffff",{vertexColors:true,roughness:.91,side:T.DoubleSide});
+  geometry.setAttribute("position",new T.Float32BufferAttribute(positions,3));
+  geometry.setAttribute("color",new T.Float32BufferAttribute(colors,3));
+  geometry.setAttribute("lag",new T.Float32BufferAttribute(bend,1));
+  geometry.setIndex(indices);geometry.computeVertexNormals();
+  const inertia=material.userData.bend=vec();
+  material.onBeforeCompile=s=>{
+    s.uniforms.inertia={value:inertia};
+    s.vertexShader="attribute float lag;\nuniform vec3 inertia;\n"+s.vertexShader.replace("#include <begin_vertex>",`#include <begin_vertex>
+      transformed.xz-=.014*lag*inertia.xy;
+      transformed.xz+=.135*lag*inertia.z*vec2(-position.z,position.x);
+    `);
+  };
+  material.customProgramCacheKey=()=>"twists-v1";
+  return {geometry,material};
 }

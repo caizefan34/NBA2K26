@@ -61,11 +61,11 @@ export function matchSetup(a){
         ${coach?"":choice("球场","arena",a.cfg.arena,[["main","主场馆"],["night","夜场"]])}
       </div>
       ${coach?go("tip","开始执教","main-action"):`<div class="start-types">
-        ${go("tip-live","实名对局","main-action")}${go("tip","3D 实战","main-action sim-start")}
+        ${go("tip","3D 实战","main-action")}${click("tip-live",icon("shirt",18)+"战术板","main-action sim-start",`title="实名战术板，只显示战术标记"`)}
       </div>`}
-      <p class="fine">${coach?"以文字和技术统计呈现比赛。球员资料照为静态图片。":"实名对局可手控战术棋，显示姓名和号码。3D 实战使用原创球员。"}</p>
+      <p class="fine">${coach?"以文字和技术统计呈现比赛。球员资料照为静态图片。":"3D 实战使用原创球员和常见姓氏。战术板展示实名标记。"}</p>
     </div>${sidePanel(a,1)}</div>
-    <footer class="game-foot"><div>${(pad?padHint("B","返回"):hint("Esc","返回"))+controls+(pad?hint("菜单",coach?"开始执教":"开始比赛"):hint("Enter",coach?"开始执教":"开始比赛"))}</div><div>${coach?"每回合均按球员能力、体力和战术计算":s.versus?"P1　WASD　/　P2　方向键　·　一只手柄默认控制 P2":"按住空格蓄力，在绿色区域松手投篮"}</div></footer>
+    <footer class="game-foot"><div>${(pad?padHint("B","返回"):hint("Esc","返回"))+controls+(pad?hint("菜单",coach?"开始执教":"3D 实战"):hint("Enter",coach?"开始执教":"3D 实战"))}</div><div>${coach?"每回合均按球员能力、体力和战术计算":s.versus?"P1　WASD　/　P2　方向键　·　一只手柄默认控制 P2":"按住空格蓄力，在绿色区域松手投篮"}</div></footer>
   </div>`;
 }
 
@@ -120,9 +120,16 @@ export function settings(a){
       <div class="volume-line"><span>现场音量</span><input type="range" id="volume" aria-label="音量" min="0" max="100" step="1" value="${Math.round(v.volume*100)}"><b id="vol-level">${Math.round(v.volume*100)}</b></div>
       ${choice("镜头","camera-mode",v.camera,cameras)}
       ${choice("画质","quality",v.quality,[[0,"流畅"],[1,"均衡"],[2,"精细"]])}
+      ${a.gpuMode?choice("显卡偏好","gpu",a.gpuMode,[["fast","独显优先"],["auto","跟随系统"]]):""}
+      ${a.gpuMode&&a.gpuMode!==window.courtlineGpuMode?`<p class="fine adapter-note">退出并重新启动游戏后切换显卡偏好。</p>`:""}
+      ${a.view?.gpu?`<p class="fine device-value">当前 WebGL 设备　${esc(a.view.gpu)}</p>`:""}
+      ${choice("帧率上限","frameCap",v.frameCap,[[60,"60 FPS"],[120,"120 FPS"]])}
+      ${choice("性能显示 · F3","performance",+v.performance,[[1,"开启"],[0,"关闭"]])}
       ${choice("电脑难度","level",v.level,[[0,"新秀"],[1,"职业"],[2,"全明星"]])}
       ${choice("投篮条","meter",v.meter,[["arc","弧线"],["bar","横条"],["off","关闭"]])}
       ${choice("场上标识","labels",v.labels,nameModes)}
+      ${choice("3D 首发资料","rosterInfo",+v.rosterInfo,[[1,"显示"],[0,"隐藏"]])}
+      ${choice("战术板标记","shirts",+v.shirts,[[1,"背名球衣"],[0,"号码圆牌"]])}
       ${choice("开场对阵","opening",+v.opening,[[1,"开启"],[0,"关闭"]])}
       ${choice("自动跟防","assist",+v.assist,[[1,"开启"],[0,"关闭"]])}
       ${choice("操作提示","hints",+v.hints,[[1,"开启"],[0,"隐藏"]])}
@@ -139,7 +146,7 @@ export function guide(a){
     ["投篮 / 盖帽","空格","Enter","X"],["传球 / 切人","J","/","A"],
     ["变向 / 抢断","K",".","B"],["背后运球","Shift + K","Shift + .","RT + B"],["后撤步","向后 + K","向后 + .","后拉 + B"],["挡拆 / 跟防","L",",","LB 或 LT"],
     ["指定传球 / 切人","数字 1 – 5","—","—"],["暂停","Esc / P","Esc / P","菜单键"],
-    ["镜头 / 回放","C / R","C / R","视图键 / RB"],["换人 / 球员标识","T / N","T / N","暂停后 RB / 设置"]];
+    ["镜头 / 回放","C / R","C / R","视图键 / RB"],["精彩回放","G","G","得分记录"],["性能显示","F3","F3","设置"],["首发资料 / 战术板球衣","V","V","设置"],["换人 / 场上姓名","T / N","T / N","暂停后 RB / 设置"]];
   return `<div class="modal-box guide">
     <div class="dialog-title"><h2>操作指南</h2>${ico("close","cross","关闭")}</div>
     <div class="help-grid">
@@ -191,7 +198,7 @@ export function showroom(a){
     ${nav("3D 展示间","LOCKER ROOM",ico("full","full","全屏"))}
     <div class="studio-copy">
       <span>${a.look.role<5?"STARTERS":"BENCH"}　/　#${pad(p.number)}</span>
-      <h2>${p.pos}</h2><h3>${p.starter?"首发":"替补"}　·　${Math.round(p.height*100)} cm</h3>
+      <h2 class="player-surname">${esc(p.shirt)}</h2><h3>${esc(p.name)}　·　${p.pos}　/　${p.starter?"首发":"替补"}　·　${Math.round(p.height*100)} cm</h3>
       <div class="kit-toggle">${ico("kit-prev","left","上一队")}<strong>${crest(t)} ${t.city}${t.name}</strong>${ico("kit-next","right","下一队")}</div>
     </div>
     <div class="studio-role">${["PG","SG","SF","PF","C"].map((name,i)=>click("role:"+(i+(a.look.role<5?0:5)),name,i===a.look.role%5?"current":"")).join("")}${click("role:"+((a.look.role+5)%10),a.look.role<5?"替补":"首发","role-swap")}</div>

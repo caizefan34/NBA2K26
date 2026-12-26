@@ -1,3 +1,7 @@
+import {label as playerLabel} from "./league.js";
+import {shortName,leagueName} from "./players.js";
+import {dockSide} from "./hud-layout.js";
+import {collectorShirt} from "./records.js";
 import {boxPlayers} from "./rotation.js";
 import {minutes} from "./bench-ui.js";
 import {clamp} from "./clubs.js";
@@ -35,17 +39,49 @@ function scorebar(a){
   return broadcastScore(a);
 }
 
+// Broadcast information is fixed to the frame, never to an avatar. It
+// summarizes the selected lineup from which club strengths were derived.
+function rosterBand(a,c){
+ const row=t=>{
+   const choice=a.starting(t.id);
+   const names=choice.map(p=>shortName(playerLabel(p)));
+   const team=choice.map((p,i)=>{
+     const player=playerLabel(p),tag=names.indexOf(names[i])===names.lastIndexOf(names[i])?names[i]:player;
+     const no=p.jersey===null||p.jersey===""||p.jersey===undefined?"—":String(p.jersey);
+     const info=player+" · "+leagueName(p)+"  #"+no+
+       (p.snapshotStats?"  /  "+p.snapshotStats.slice(0,3).join(" · ")+"  得分 / 篮板 / 助攻":"");
+     return `<div class="band-name" title="${esc(info)}"><b>${esc(no)}</b><span>${esc(tag)}</span></div>`;
+   }).join("");
+   return `<div class="band-club" style="${colorVars(t)}"><div class="band-logo">${crest(t)}<b>${t.id}</b></div>${team}</div>`;
+ };
+ return `<aside class="team-guide" aria-label="首发资料" style="--starters:${c.n}"><div class="band-caption"><strong>首发资料</strong>
+   <small>${a.gmGame?"DYNASTY":"LINEUPS"}</small></div><div class="band-sides">${c.clubs.map(row).join("")}</div></aside>`;
+}
+
 export class MatchHud {
   constructor(a){
     this.a=a;this.root=container();this.nodes=new Map();this.refresh();
   }
   node(id){let v=this.nodes.get(id);if(!v){v=el(id);this.nodes.set(id,v)}return v}
+  band(){
+    const present=!!this.ui.querySelector(".team-guide")&&this.a.cfg.rosterInfo;
+    const state=document.body.classList.contains("lineup-band");
+    this.withBand=present;
+    this.ui.classList.toggle("with-roster",present);
+    document.body.classList.toggle("lineup-band",present);
+    if(present){this.left=false;this.ui.classList.remove("score-left")}
+    if(state!==present){
+      this.scoreSize=null;this.a.view.resize();
+      if(this.a.paused)this.a.view.render(this.a.match,0);
+    }
+  }
   refresh(){
     const {a}=this,m=a.match,c=m.cfg;
     this.touch=a.cfg.touch==="on"||a.cfg.touch==="auto"&&a.input.touch;
     this.offense=attackHints(this.touch,a.input.padActive,c.practice);
     this.defense=defenseHints(this.touch,a.input.padActive);
-    this.nodes.clear();
+    this.nodes.clear();this.kitId=null;
+    const live=!c.practice&&!c.rosterSheets;
     const meter=t=>`<div class="control-id who-${t}" id="control-${t}" hidden>
       <span class="number" id="number-${t}"></span><b id="pos-${t}"></b><i class="control-energy" id="energy-${t}"></i><span class="dir" id="dir-${t}">${t?"◀":"▶"}</span></div>
       ${shootingMeter(a,t)}`;
@@ -53,19 +89,21 @@ export class MatchHud {
     this.root.innerHTML=`<div class="play-ui ${c.rosterSheets?"roster-live":""} ${this.touch?"touch-screen":""}">
       <div class="in-game">
         <div class="situation"><b id="situation"></b><span id="location"></span></div>
-        <div class="tools">${m.rotations?ico("rotation","swap","暂停换人 T"):""}${ico("camera","camera","镜头 C")}${ico("replay","replay","即时回放 R")}${ico("pause","pause","暂停 Esc")}</div>
+        <div class="tools">${c.rosterSheets?ico("toggle-shirts","shirt","背名球衣 / 号码圆牌 V"):live?ico("toggle-shirts","stats","首发资料 V"):""}${m.rotations?ico("rotation","swap","暂停换人 T"):""}${ico("camera","camera","镜头 C")}${ico("replay","replay","即时回放 R")}${ico("pause","pause","暂停 Esc")}</div>
       </div>
+      ${c.rosterSheets?`<aside id="live-print" hidden></aside>`:""}
       <div class="event-box" id="event-box" hidden><b id="event-lead"></b><span id="event-sub"></span></div>
       ${!c.practice&&a.cfg.opening?faceoff(a):""}
       <div class="hud-banner" id="hud-banner" hidden><span id="banner-small"></span><strong id="banner-title"></strong></div>
       <div class="name-layer">${m.all.map(p=>`<div class="live-tag side-${p.team}" style="${colorVars(c.clubs[p.team])}" id="tag-${p.id}" hidden><span></span><b></b></div>`).join("")}</div>
       ${[0,1].slice(0,c.players).map(meter).join("")}
       <div class="live-hints" id="live-hints" ${!a.cfg.hints||this.touch?"hidden":""}></div>
-      ${scorebar(a)}
+      ${scorebar(a)}${live?rosterBand(a,c):""}
       ${!this.touch?"":`<div class="stick"><i></i></div><div class="buttons-pad">${[["shoot","投"],["pass","传"],["move","变向"],["screen","挡拆"],["sprint","加速"]].map(([k,txt])=>
         `<button data-pad="${k}" id="pad-${k}">${txt}</button>`).join("")}</div>`}
     </div>`;
-    this.ui=this.root.querySelector(".play-ui");this.left=false;
+    this.ui=this.root.querySelector(".play-ui");this.left=false;this.scoreSize=null;
+    this.band();
     if(this.touch)a.input.touchZone(this.root);
     this.poss=-1;this.update(true);
   }
@@ -115,6 +153,18 @@ export class MatchHud {
     const {a}=this,m=a.match,c=m.cfg,v=a.view;
     const get=id=>this.node(id);
     const player=m.units[0];
+    if(c.rosterSheets){
+      const t=m.owner?.team??m.poss,subject=m.owner||m.units[t],art=get("live-print");
+      art.hidden=!a.cfg.shirts||a.cfg.labels==="off"||a.ready>0||m.phase==="period"||
+        (a.cfg.labels==="team"&&t>=c.players)||(a.cfg.labels==="active"&&!m.units.slice(0,c.players).includes(subject));
+      if(subject.uid!==this.kitId){
+        this.kitId=subject.uid;
+        art.innerHTML=collectorShirt(subject,c.clubs[t],v.diagram.colors[t])+
+            `<div><b>${esc(subject.backName)}</b><span>${esc(subject.name)}　#${esc(subject.number)}</span></div>`;
+        art.style.cssText=colorVars(c.clubs[t]);
+      }
+      art.classList.toggle("quiet",m.elapsed<=this.until);
+    }
     const free=m.phase==="free",mode=c.challenge?"rack"+m.currentShot:free?"ft"+m.trip.turn:m.poss;
     if(this.poss!==mode||this.cameraMode!==a.cfg.camera){
       this.poss=mode;this.cameraMode=a.cfg.camera;
@@ -135,7 +185,7 @@ export class MatchHud {
       if(this.touch)for(const [k,x,y] of [["shoot","投","盖"],["pass","传","切"],["move","变向","抢断"],["screen","挡拆","跟防"]])txt(get("pad-"+k),off?x:y);
       if(!c.practice)for(let t=0;t<2;t++)get("score-team-"+t).classList.toggle("has-ball",m.poss===t);
     }
-    txt(get("location"),m.poss===0?`${player.name}　·　距离 ${range(player).toFixed(1)} m`:m.owner?`防守　·　${player.name}`:"争夺球权");
+    txt(get("location"),m.poss===0?`${player.name}  #${player.number}　·　距离 ${range(player).toFixed(1)} m`:m.owner?`防守　·　${player.name}  #${player.number}`:"争夺球权");
     if(c.challenge){
       txt(get("location"),RACKS[m.rack][2]+(m.currentShot%RACK_SIZE===4?"　·　双倍球":""));
       txt(get("rack-time"),timeLabel(m.time));
@@ -182,46 +232,79 @@ export class MatchHud {
     }
     if(skipProject)return;
     const endline=a.cfg.camera==="baseline"?(m.poss===1?-1:1):0;
-    if(!this.touch){
-      const p=m.units[m.poss===1&&c.players===2?1:0];
-      const point=v.project(p.x-endline*.75,0,p.z+(endline?0:.75));
-      const overlaps=point.x>innerWidth*(this.left?.51:.59)&&point.y>innerHeight*(this.left?.74:.81);
-      const left=c.challenge?p.z>3:overlaps;
-      if(this.left!==left){this.left=left;this.ui.classList.toggle("score-left",left)}
-    }
     const busy=[],labels=a.cfg.labels,scale=clamp(innerWidth/1536,.86,1.45);
-    const width=innerWidth,height=innerHeight,compact=width<790;
-    // Reserve space for the scorebug and tactical counters before laying
-    // out labels. Project two perpendicular radii for a trailing camera.
-    const chips=new Map();
-    if(c.rosterSheets&&labels!=="off"){
-      if(this.scoreSize?.width!==width||this.scoreSize?.height!==height){
-        const rect=this.ui.querySelector(".scorebar").getBoundingClientRect();
-        if(rect.width>0)this.scoreSize={width,height,w:rect.width,h:rect.height};
+    const width=innerWidth,height=this.withBand?v.canvas.clientHeight:innerHeight,compact=width<790;
+    const strip=height!==innerHeight;
+    const chips=new Map(),anchors=[],bodies=[];
+    const scoreMovable=!strip&&!this.touch&&width>=740&&width>height*.97;
+    if(this.scoreSize?.width!==width||this.scoreSize?.height!==height){
+      const rect=this.ui.querySelector(".scorebar,.practice-score").getBoundingClientRect();
+      if(rect.width>0){
+        this.scoreSize={width,height,w:rect.width,h:rect.height};
+        this.ui.style.setProperty("--score-height",Math.ceil(rect.height)+"px");
       }
+    }
+    for(const p of m.all){
+      const at=anchors[p.id]=v.project(p.x-endline*.31,0,p.z+(endline?0:.31));
+      if(Math.abs(at.depth)>1)continue;
+      const active=m.units[0]===p||c.players===2&&m.units[1]===p;
+      const crown=v.project(p.x,c.rosterSheets?1.07:p.height+.12,p.z);
+      const h=clamp(at.y-crown.y,18,height*.69);
+      const r=clamp(h*(c.rosterSheets?.48:.18),9,87);
+      bodies.push({x:at.x,y:at.y+(labels==="off"?0:23*scale),h:h+24*scale,r:Math.max(r,32*scale),weight:active?6:p===m.owner?4:1});
+      if(!c.rosterSheets&&labels!=="off")busy.push([crown.x,crown.y,r,h*.74]);
+    }
+    if(scoreMovable&&this.scoreSize){
+      const b=m.ball,ball=v.project(b.x,b.y,b.z);
+      if(Math.abs(ball.depth)<=1)bodies.push({x:ball.x,y:ball.y+16,h:32,r:16,weight:9});
+      const left=c.challenge?m.units[0].z>3:dockSide(this.left,width,height,this.scoreSize,bodies);
+      if(this.left!==left){this.left=left;this.ui.classList.toggle("score-left",left)}
+    }else if(this.left){this.left=false;this.ui.classList.remove("score-left")}
+    if(c.rosterSheets&&labels!=="off"){
       for(const p of m.all){
-        const center=v.project(p.x,.141,p.z);
+        const shirt=v.diagram.shirts;
+        const center=v.project(p.x,shirt?.519:.141,p.z);
         const A=v.project(p.x+.415,.141,p.z),B=v.project(p.x,.141,p.z+.415);
-        const rx=Math.hypot(center.x-A.x,center.x-B.x),ry=Math.hypot(center.y-A.y,center.y-B.y);
+        const extent=shirt?height*.25*v.camera.projectionMatrix.elements[5]/Math.max(1,
+           (v.camera.position.x-p.x)*v.camera.matrixWorld.elements[8]+
+           (v.camera.position.y-.519)*v.camera.matrixWorld.elements[9]+
+           (v.camera.position.z-p.z)*v.camera.matrixWorld.elements[10]):0;
+        const rx=shirt?extent*.94:Math.hypot(center.x-A.x,center.x-B.x);
+        const ry=shirt?extent*1.05:Math.hypot(center.y-A.y,center.y-B.y);
         chips.set(p.id,{...center,rx,ry});
         busy.push([center.x,center.y-ry-3,rx+1,ry*2+7]);
       }
     }
-    if(this.scoreSize&&c.rosterSheets&&!this.touch){
+    if(strip&&a.cfg.hints){
+      const hintWidth=Math.min(width*.43,477*scale),base=height-54*scale;
+      const crowded=bodies.some(o=>o.x-o.r<hintWidth&&o.y>base&&o.y-o.h<height);
+      this.ui.classList.toggle("hint-crowded",crowded);
+      if(!crowded)busy.push([hintWidth/2,base,hintWidth/2,height-base]);
+    }
+    if(this.scoreSize&&!strip){
       const w=this.scoreSize.w+width*.029,h=this.scoreSize.h+height*.045;
-      busy.push([this.left?w/2:width-w/2,height-h,w/2,h]);
+      const cx=scoreMovable?(this.left?w/2:width-w/2):width/2;
+      busy.push([cx,height-h,w/2,h]);
+      if(scoreMovable&&a.cfg.hints){
+        const offset=this.left?h:height*.038,base=height-offset-48*scale;
+        const hintWidth=Math.min(width*.48,504*scale);
+        const crowded=bodies.some(o=>o.x-o.r<hintWidth&&o.y>base&&o.y-o.h<base+48*scale);
+        this.ui.classList.toggle("hint-crowded",crowded);
+        if(!crowded)busy.push([hintWidth/2,base,hintWidth/2,48*scale]);
+      }else this.ui.classList.remove("hint-crowded");
     }
     for(let t=0;t<c.players;t++){
       const p=m.units[t],pos=v.project(p.x-endline*.59,0,p.z+(endline?0:.59));
       const id=get("control-"+t);
       if(chips.has(p.id))pos.y=chips.get(p.id).y+chips.get(p.id).ry+7*scale;
-      id.hidden=labels==="off"||c.challenge||free&&t!==m.poss||Math.abs(pos.depth)>1||pos.y<0||pos.y>innerHeight-8||a.ready>0;
+      id.hidden=labels==="off"||c.challenge||free&&t!==m.poss||Math.abs(pos.depth)>1||pos.y<0||pos.y>height+6||a.ready>0;
       if(!id.hidden){
-        id.style.transform=`translate3d(${Math.round(clamp(pos.x,46,innerWidth-46))}px,${Math.round(Math.min(pos.y,innerHeight-32))}px,0) translateX(-50%)`;
-        txt(get("number-"+t),c.players===2?"P"+(t+1):p.number);txt(get("pos-"+t),p.tag);
+        id.style.transform=`translate3d(${Math.round(clamp(pos.x,46,innerWidth-46))}px,${Math.round(Math.min(pos.y,height-27*scale))}px,0) translateX(-50%)`;
+        txt(get("number-"+t),c.players===2?"P"+(t+1)+" · "+p.number:p.number);
+        txt(get("pos-"+t),p.tag);
         get("energy-"+t).style.width=Math.round(p.energy*100)+"%";
         get("energy-"+t).classList.toggle("tired",p.energy<.39);
-        busy.push([pos.x,pos.y,30+7*p.tag.length,33*scale]);
+        busy.push([pos.x,Math.min(pos.y,height-27*scale),30+7*p.tag.length+(c.players===2?16:0),33*scale]);
       }
       paintMeter(this,t,p,free);
     }
@@ -232,9 +315,9 @@ export class MatchHud {
       const tag=get("tag-"+p.id);
       if(labels==="off"||labels==="active"||c.practice||a.ready>0||m.phase==="period"||
         m.units.slice(0,c.players).includes(p)||labels==="team"&&p.team>=c.players){tag.hidden=true;continue}
-      const at=v.project(p.x-endline*.31,0,p.z+(endline?0:.31));
-      const r=clamp((19+6.3*p.tag.length)*scale,22,77),h=(compact?16:21)*scale;
-      if(Math.abs(at.depth)>1||at.y<38||at.y>height-h-8||at.x<2||at.x>width-2){tag.hidden=true;continue}
+      const at=anchors[p.id];
+      const r=clamp((18+6.5*p.tag.length)*scale,22,89),h=(compact?16:21)*scale;
+      if(Math.abs(at.depth)>1||at.y<38||at.y>height+10||at.x<2||at.x>width-2){tag.hidden=true;continue}
       const chip=chips.get(p.id);
       const offY=chip?chip.ry+4:2;
       const anchor=chip||at;
@@ -243,7 +326,7 @@ export class MatchHud {
       const candidates=chip?[[0,offY],[0,-h-offY],[chip.rx+r+4,-h*.5],[-chip.rx-r-4,-h*.5],
         [r*.62,offY],[-r*.62,offY],[0,offY+h+3],[0,-offY-h*2-3],
         [r*.66,-h-offY],[-r*.66,-h-offY],[chip.rx+r+3,offY],[-chip.rx-r-3,offY]]:
-        [[0,2],[0,h+4],[0,-h]];
+        [[0,2],[0,h+4],[r*.76,2],[-r*.76,2],[0,-h],[r+9,-h*.79],[-r-9,-h*.79],[r+13,-h-11],[-r-13,-h-11]];
       for(const [dx,dy] of candidates){
         const sx=clamp(anchor.x+dx,r+3,width-r-3),sy=anchor.y+dy;
         if(sy>height-h-7||sy<42||busy.some(([bx,by,bw,bh])=>Math.abs(sx-bx)<bw+r&&sy<by+bh&&sy+h>by))continue;
@@ -263,14 +346,27 @@ export function leavePrompt(a){
   return `<div class="modal-box prompt"><h2>结束本场比赛？</h2><p>${a.gmGame?"当前比分不会写入王朝战绩，赛程保持不变。":"本场比赛进度会丢失。"}</p>
     <div>${click("pause","继续暂停","outline")}${go("confirm-leave","确认退出")}</div></div>`;
 }
+const replayNames=["环绕","转播","底线","自由","特写"];
+function moments(a){
+  const r=a.replay,c=r.clip;
+  if(!c)return "";
+  const s=c.event,team=a.match.cfg.clubs[s.team];
+  return `<div class="clip-bug" style="${colorVars(team)}">
+      ${ico("playback:previous","left","上一个进球 · Z")}
+      <div>${crest(team)}<span><small>${r.index+1} / ${a.highlights.list.length}　·　${c.period}　${a.match.timed?timeLabel(s.time):""}　${s.score.join(" - ")}</small>
+      <b>${esc(s.player)}　${s.dunk?"扣篮":s.kind==="上篮"?"上篮":s.points===3?"三分":"投篮"}</b></span></div>
+      ${ico("playback:next","right","下一个进球 · X")}
+    </div>`;
+}
 export function replayHud(a){
   return `<div class="replay-hud">
-    <header><b>${icon("replay")} REPLAY　<span>${a.match.cfg.clubs[0].id}</span></b>
+    <header><b>${icon("replay")} ${a.replay.clip?"精彩回放":"REPLAY"}　<span>${a.match.cfg.clubs[a.replay.clip?.event.team||0].id}</span></b>
       <span>${a.input.padActive?"A 暂停　 /　 RB 镜头　 /　 LT RT 缩放　 /　 Y 清屏":"空格 暂停　 /　 ← → 逐帧　 /　 ↑ ↓ 调速　 /　 C 镜头　 /　 拖动旋转，滚轮缩放"}</span>
       <div class="replay-actions">
         ${click("playback:clean",icon("full",15)+" 清屏","outline",'title="H 清屏，点击画面或再按 H 恢复"')}
         ${click("stop-replay","结束回放 "+icon("cross",16),"outline")}
       </div></header>
+    ${moments(a)}
     <div class="replay-time">
       ${click("playback:accept","暂停","outline",'id="replay-toggle"')}
       ${click("playback:up","0.6×","outline",'id="replay-rate"')}
@@ -278,7 +374,7 @@ export function replayHud(a){
       <input type="range" id="replay-slider" min="0" max="${a.replay.end}" step="1" value="0" aria-label="回放进度">
       ${ico("playback:right","right","前进")}
       <output id="replay-time">0.00 s</output>
-      ${click("playback:camera","环绕","outline",'id="replay-camera"')}
+      ${click("playback:camera",replayNames[a.replay.camera],"outline",'id="replay-camera"')}
     </div></div>`;
 }
 function statsRows(m,t){
@@ -344,9 +440,15 @@ function resultBody(a){
     return `<div class="result-flex plots">${pair.map(t=>shotPlot(m,t,focus?.team===t?focus:null)).join("")}</div>`+
        (focus?`<div class="plot-reset">${click("result:chart","显示两队全部出手","outline")}</div>`:"");
   }
-  if(a.resultTab==="runs")return `<div class="timeline">${m.history.slice().reverse().map(s=>`<div style="${colorVars(m.cfg.clubs[s.team])}"><i>${m.timed?`${s.period<=4?"Q"+s.period:"OT"+(s.period-4)}　${timeLabel(s.time)}`:"+"+s.points}</i><b>${m.cfg.clubs[s.team].id}</b>
-      <span>${esc(s.player)}　${m.cfg.challenge?(s.points===2?"双倍球":"三分命中"):s.free?"罚球命中":s.dunk?"扣篮":s.kind==="上篮"?"上篮":s.points===3?"三分命中":"两分命中"}${s.assist?"　·　"+esc(s.assist)+"助攻":""}</span>
-      <strong>${s.score.join(" — ")}</strong></div>`).join("")||"<p>暂无得分记录</p>"}</div>`;
+  if(a.resultTab==="runs")return `<div class="timeline film-log">${m.history.slice().reverse().map((s,i)=>{
+    const id=m.history.length-i-1,clip=a.highlights?.byId(id);
+    const when=m.timed?`${s.period<=4?"Q"+s.period:"OT"+(s.period-4)}　${timeLabel(s.time)}`:"+"+s.points;
+    const action=s.dunk?"扣篮":s.kind==="上篮"?"上篮":s.points===3?"三分命中":"两分命中";
+    return `<div style="${colorVars(m.cfg.clubs[s.team])}"><i>${when}</i><b>${m.cfg.clubs[s.team].id}</b>
+      <span>${esc(s.player)}　${m.cfg.challenge?(s.points===2?"双倍球":"三分命中"):s.free?"罚球命中":action}${s.assist?"　·　"+esc(s.assist)+"助攻":""}</span>
+      ${clip?click("top-play:"+id,icon("play",15)+"回看","clip-link",`aria-label="回看 ${esc(s.player)} 的进球"`):"<span></span>"}
+      <strong>${s.score.join(" — ")}</strong></div>`;
+  }).join("")||"<p>暂无得分记录</p>"}</div>`;
   return `<div class="result-flex">${pair.map(t=>statsRows(m,t)).join("")}</div>`;
 }
 export function results(a){
@@ -365,6 +467,7 @@ export function results(a){
     <div class="result-scroll">${resultBody(a)}</div>
     <div class="after-actions">
       ${click("replay",icon("replay",18)+" 回放","outline",a.frames.length<4?"disabled":"")}
+      ${a.highlights?.list.length?click("top-play","精彩回放","outline best-go",'title="按 G 回看进球，Z 和 X 切换片段"'):""}
       ${done&&!a.gmGame?click("again","再来一场","outline"):""}
       ${go(done?"confirm-leave":"pause",done?a.gmGame?"返回王朝":practice?"返回训练馆":"返回选队":"返回暂停")}
     </div>

@@ -117,9 +117,9 @@
 
 
 /* The real roster and the pickup mode share the same controls. */
-.start-types{display:grid;grid-template-columns:1fr 1fr;gap:.5em;grid-column:1/-1;width:100%}
+.start-types{display:grid;grid-template-columns:1.52fr 1fr;gap:.5em;grid-column:1/-1;width:100%}
 .cl .setup .start-types .main-action{min-width:0;padding-inline:.65em;justify-content:center;font-size:clamp(15px,min(1.26vw,2.27vh),25px);gap:.37em;grid-column:auto;white-space:nowrap}
-.setup .start-types .sim-start{background:#283448;color:var(--chalk);box-shadow:inset 0 0 0 1px #fff4}
+.cl .setup .start-types .sim-start{font-size:clamp(13px,min(1.08vw,2.1vh),19px);font-weight:750;background:#283448;color:var(--chalk);box-shadow:inset 0 0 0 1px #fff4}
 .setup .start-types .sim-start:hover{background:#fff;color:#111}
 .start-types svg{width:1.22em;flex-shrink:0}
 .studio-role .role-swap{font-family:var(--sans);font-weight:800;padding:.18em}
@@ -130,19 +130,19 @@
 .rot-real .rot-label{min-width:0}
 .rot-real .rot-label small{font-size:.84em;white-space:nowrap}
 .rot-real .rot-overview{grid-template-columns:1fr 1.31fr;position:relative;padding-left:4.86em}
-.rot-real .rot-overview>.portrait{position:absolute;inset:auto auto 0 0;height:4.56em;width:4.13em;background:#070e1c61;align-self:center;border-radius:2px;border-bottom:2px solid var(--trim)}
-.rot-real .rot-overview>.portrait img{object-fit:cover}
+.rot-real .rot-overview>.rot-print{position:absolute;inset:auto auto 0 0;height:4.56em;width:4.13em;background:#070e1c61;align-self:center;border-radius:2px;border-bottom:2px solid var(--trim)}
+
 .rot-real .rot-overview>div>b{font-size:1.05em;line-height:1.25;overflow-wrap:anywhere}
 .rot-real .rot-overview>div{display:grid;gap:.22em}
 .rot-real .rot-overview>div>span{font-size:.9em}
 .roster-live .live-tag{font-size:clamp(11px,.855vw,20px);background:#060b14e0}
 .roster-live .live-tag.handler{background:#1a1e28;box-shadow:0 0 0 1px #ffc964}
 .roster-live .control-id{white-space:nowrap}
-@media(max-width:1150px){.rot-real .rot-overview>.portrait{display:none}.rot-real .rot-overview{padding-left:0}}
+@media(max-width:1150px){.rot-real .rot-overview>.rot-print{display:none}.rot-real .rot-overview{padding-left:0}}
 @media(max-width:820px){.cl .setup .start-types .main-action{font-size:13px;padding-inline:.45em}.start-types svg{display:none}
  .rot-real .rot-overview{display:grid;grid-template-columns:1fr}.rot-real .rot-overview ul{grid-column:1;grid-row:3}.rot-real .rot-label small{font-size:.77em}
  .roster-live .live-tag{font-size:9px}.rot-scroll{max-height:220px}}
-@media(max-height:575px){.rot-scroll{max-height:190px}.rot-real .rot-overview>.portrait{display:none}.rot-real .rot-overview{padding-left:0}}
+@media(max-height:575px){.rot-scroll{max-height:190px}.rot-real .rot-overview>.rot-print{display:none}.rot-real .rot-overview{padding-left:0}}
 @media(max-width:550px){.rot-real .rot-head,.rot-real .rot-player{grid-template-columns:1.7em minmax(0,1.47fr) .68fr .47fr .82fr;gap:.42em}}
 
 
@@ -161,3 +161,120 @@
  .postgame .result-tabs button{padding:.61em .69em;font-size:11px;white-space:nowrap}
  .shifts>div{grid-template-columns:15% 11% minmax(0,1fr) 15%;font-size:11px}
  .shifts>div>span small{display:block;width:fit-content;margin:0 0 .25em}}
+
+
+/* Scoring reel and review */
+.replay-hud .clip-bug{position:absolute;bottom:calc(clamp(43px,8.1vh,111px) + 1.3em);left:3.5vw;display:flex;align-items:stretch;background:linear-gradient(100deg,#0a1019f9,#101522ee 60%,#171c28ea);pointer-events:auto;font-size:clamp(12px,1vw,24px);box-shadow:0 .4em 1.5em #03051238}
+.clip-bug>div{display:flex;align-items:center;gap:.78em;padding:.52em 1.3em .52em .72em;min-width:13em;background:linear-gradient(115deg,color-mix(in srgb,var(--team) 68%,#12161c) 0%,#121923cf 55%);border-bottom:3px solid var(--trim)}
+.clip-bug .crest{height:2.63em;width:2.63em}
+.clip-bug span{display:grid;gap:.13em}
+.clip-bug span small{color:#dddfea;font:600 1.01em/1.13 var(--score);letter-spacing:.036em}
+.clip-bug span b{font-size:1.14em;font-weight:900}
+.clip-bug button.ico{background:#ffffff09;height:auto;min-width:2.3em;padding:.28em}
+.clip-bug button.ico:hover,.clip-bug button.ico:focus-visible{background:var(--chalk);color:#111}
+.film-log{max-width:918px}
+.film-log>div{grid-template-columns:15% 9% minmax(0,1fr) 12% 13%;gap:.66em}
+.clip-link{display:inline-flex;justify-content:center;gap:.41em;align-items:center;color:#ffa27d;background:#ff75321f;font-size:.88em;font-weight:800;padding:.53em .77em;white-space:nowrap}
+.clip-link svg{fill:currentColor}
+.clip-link:hover,.clip-link:focus-visible{background:#ff572d;color:#101826}
+.after-actions .best-go{background:#ffd29a;color:#1a1615}
+@media(max-width:640px){
+ .replay-hud .clip-bug{bottom:89px;left:2.6vw;font-size:11px}
+ .clip-bug>div{padding:.38em .78em;min-width:10em}
+ .film-log>div{grid-template-columns:15% 11% minmax(0,1fr) 14% 14%;gap:.29em}
+ .clip-link{font-size:1em;padding:.51em .23em}.clip-link svg{display:none}
+ .after-actions:has(.best-go){display:grid;grid-template-columns:1fr 1fr;gap:.42em}
+ .after-actions:has(.best-go) button{margin:0;min-width:0;padding-inline:.25em}
+ .after-actions:has(.best-go) button:last-child:nth-child(3){grid-column:1/-1}
+}
+
+/* Flat player identifiers in the statistical mode. */
+.rot-overview .rot-print>.collector{inset:0;width:100%;height:100%;transform:none;filter:drop-shadow(.12em .23em .16em #02060e88)}
+.rot-real .rot-overview>div>em{font:700 .85em/1.06 var(--score);overflow-wrap:anywhere;letter-spacing:.032em;color:#e1c081}
+.rot-real .rot-overview>.rot-print{background:none;border:0;inset:50% auto auto .26em;transform:translateY(-50%);height:5.55em;width:4.66em}
+#live-print{position:absolute;top:calc(var(--safe-y) + 3.51em);left:var(--safe-x);height:clamp(88px,13vh,174px);min-width:13em;display:flex;align-items:center;gap:.18em;pointer-events:none}
+#live-print[hidden],#live-print.quiet{display:none}
+#live-print>.collector{position:relative;inset:auto;width:auto;height:100%;filter:drop-shadow(1px 4px 4px #05091aa3);transform:rotate(-6deg);flex:none}
+#live-print>div{display:flex;flex-direction:column;gap:.3em;align-items:flex-start;box-shadow:0 5px 19px #02061130;background:linear-gradient(115deg,color-mix(in srgb,var(--team) 60%,#071321) 5%,#090d18eb 94%);border-bottom:.15em solid var(--trim);padding:.58em 1.22em .56em 1.64em;margin-left:-1.18em;max-width:17.7em}
+#live-print>div b{font:400 1.25em/1.08 var(--tall);color:#fffbf3;letter-spacing:.036em}
+#live-print>div span{font-size:.81em;font-weight:700}
+@media(max-width:1100px){#live-print{font-size:11px;top:calc(var(--safe-y) + 4.15em);height:79px}}
+@media(max-height:610px),(max-width:760px){#live-print{display:none}}
+@media(max-width:425px){.roster-live .tools{gap:0}.roster-live .tools .ico{width:27px;padding:0}.roster-live .situation b{padding-inline:.8em}}
+
+
+/* The lineup is a fixed broadcast graphic. Leave the camera the entire
+   unobscured rectangle above it. Replays restore the full viewport. */
+:root{--line-depth:clamp(58px,min(5.7vw,9.8vh),113px);--line-score:clamp(292px,29vw,600px)}
+body.lineup-band:not(.reviewing) #court{height:calc(100% - var(--line-depth))}
+.play-ui:not(.roster-live) .live-tag{font-size:clamp(11px,.88vw,20px);line-height:1.42;background:linear-gradient(106deg,#0a0f1ae6,#080e19cf);padding-right:.55em}
+.play-ui:not(.roster-live) .live-tag span{color:white;background:linear-gradient(120deg,var(--team),var(--plate));min-width:1.52em}
+.play-ui:not(.roster-live) .live-tag.handler{box-shadow:0 0 0 1px #ffcb70}
+.play-ui .control-id{white-space:nowrap;padding-right:.2em}
+.play-ui .control-id .number{padding:0 .2em}
+.showroom .studio-copy h2.player-surname{font-size:min(5.61vw,10.8vh);letter-spacing:-.02em;line-height:1.22}
+.showroom .studio-copy h2.player-surname:after{width:87%}
+@media(max-width:790px){.play-ui:not(.roster-live) .live-tag{font-size:9px}}
+.team-guide{display:none}
+.play-ui.with-roster .team-guide{display:flex;align-items:stretch;position:absolute;bottom:0;left:0;right:var(--line-score);
+ height:var(--line-depth);background:#0c121e;border-top:1px solid #ffffff38;border-right:1px solid #ffffff38;
+ font-size:clamp(11.5px,min(1.026vw,1.78vh),23px);pointer-events:auto}
+.band-caption{display:flex;align-items:center;flex-direction:column;justify-content:center;
+ padding:0 1.57em;background:linear-gradient(105deg,#141e2b,#202832);border-left:.34em solid #ff6338}
+.band-caption strong{font-weight:900;font-size:1.01em;white-space:nowrap}
+.band-caption small{color:#ff804b;font:800 1em/1.04 var(--score);letter-spacing:.12em;margin-top:.28em}
+.band-sides{display:grid;grid-template-rows:1fr 1fr;flex:1;min-width:0}
+.band-club{display:grid;grid-template-columns:5.45em repeat(var(--starters),minmax(0,1fr));align-items:stretch;font-weight:bold}
+.band-club:nth-child(even){background:#181e29;border-top:1px solid #ffffff21}
+.band-logo{display:flex;align-items:center;justify-content:center;gap:.45em;
+ color:#fff;background:linear-gradient(106deg,var(--team),color-mix(in srgb,var(--team) 65%,#000));
+ border-right:.26em solid var(--trim);font:800 1.12em/1 var(--score)}
+.band-logo .crest{height:1.54em;width:1.54em;filter:drop-shadow(0 1px 3px #0005)}
+.band-name{display:flex;align-items:center;gap:.55em;text-align:left;border-right:1px solid #ffffff14;padding-inline:.51em;min-width:0;white-space:nowrap}
+.band-name:last-child{border:0}
+.band-name b{min-width:1.45em;color:#aebed5;font:800 1.12em/1 var(--score);text-align:center;flex:none}
+.band-name span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;letter-spacing:.01em}
+.band-name:hover{background:#ffffff10}
+.play-ui.with-roster .live-hints{bottom:calc(var(--line-depth) + 1.4vh);padding:.59em .86em;background:#080c14b8;gap:1.09em}
+.play-ui.with-roster .stick,.play-ui.with-roster .buttons-pad{margin-bottom:var(--line-depth)}
+@media(min-width:740px){
+ .play-ui.with-roster .scorebar.tv-score{right:0;bottom:0;left:auto;transform:none;display:flex;flex-direction:column;justify-content:stretch;
+  width:var(--line-score);height:var(--line-depth);font-size:clamp(11px,min(1.05vw,1.84vh),22px);box-shadow:none;border-top:1px solid #ffffff38}
+ .with-roster .score-head{font-size:.866em;flex:1}
+ .with-roster .score-body{flex:2}
+ .with-roster :is(.score-team,.score-abbr,.clocks,.clocks>div,.clocks>strong){flex:auto;justify-content:center;align-items:center;align-self:stretch}
+ .with-roster .score-team>b{display:grid;place-items:center;height:100%}
+ .with-roster .clocks>strong{display:grid;place-items:center;height:100%}
+ .with-roster .tv-score .score-abbr .crest{display:block;height:1.68em;width:1.7em}
+}
+@media(max-width:1030px){
+ .band-caption{padding-inline:.61em}.band-caption small{font-size:.88em}
+ .band-club{grid-template-columns:4.45em repeat(var(--starters),minmax(0,1fr))}
+ .band-name{padding-inline:.22em;gap:.2em}.band-logo{gap:.24em}
+}
+@media(max-width:910px),(max-height:460px){
+ :root{--line-depth:clamp(43px,7vh,53px);--line-score:clamp(250px,29vw,279px)}
+ .play-ui.with-roster .team-guide{font-size:10.5px}
+ .play-ui.with-roster .scorebar.tv-score{font-size:9.5px}
+ .with-roster .tv-score .score-abbr .crest{width:1.27em;height:1.27em}
+ .band-caption,.band-logo .crest{display:none}.band-club{grid-template-columns:3.25em repeat(var(--starters),minmax(0,1fr))}
+ .play-ui.with-roster .live-hints{display:none}
+}
+@media(max-width:739px){
+ :root{--line-score:0px;--line-depth:48px}
+ .play-ui.with-roster .scorebar.tv-score{bottom:calc(var(--line-depth) + 1vh)}
+ .play-ui.with-roster .team-guide{font-size:10.5px}
+}
+@media(max-width:464px){
+ .band-name{padding:0 .16em;gap:.2em}.band-name b{min-width:1.19em;font-size:1em}
+ .band-club{grid-template-columns:2.8em repeat(var(--starters),minmax(0,1fr))}
+}
+
+
+#performance-live{position:fixed;z-index:6;right:max(2.1vw,13px);top:calc(max(3.4vh,14px) + clamp(43px,3.3vw,72px));
+ pointer-events:none;border-right:.25em solid #aeff67;padding:.5em .86em;background:#080c13e3;color:#fff;
+ font:600 clamp(11px,1.025vw,22px)/1.4 var(--score);text-align:right;font-variant-numeric:tabular-nums;
+ white-space:pre-line;max-width:min(82vw,570px);overflow-wrap:anywhere}
+#performance-live::first-line{font-weight:800;color:#ceff9e;letter-spacing:.02em;font-size:1.15em}
+.preferences .settings-scroll .device-value,.preferences .settings-scroll .adapter-note{font-weight:700;color:#d4f1fa}
+.preferences .settings-scroll .adapter-note{color:var(--fire)}

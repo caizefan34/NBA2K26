@@ -99,7 +99,7 @@ function weave(c,seed,hi){
   });
   c.save();c.scale(.45,.45);c.fillStyle=c.createPattern(patch,"repeat");c.fillRect(0,0,2276,1140);c.restore();
 }
-function jerseyMap(p,team,dress,hi){
+export function jerseyMap(p,team,dress,hi,display=false){
   const {kit:paint,trim,accent:fg,colored:home}=dress;
   const secondary=dress.gold?"#fff":home?fg:team.trim,ink="#12192c";
   const w=hi?2048:768,h=w/2;
@@ -128,6 +128,13 @@ function jerseyMap(p,team,dress,hi){
         c.lineTo(x+half+bend,164);c.quadraticCurveTo(x+72,108,x+107,38);
         c.lineTo(x-107,38);c.quadraticCurveTo(x-72,108,x-half-bend,164);c.closePath();c.fill();
       };
+      if(display){
+        c.fillStyle=trim;c.fillRect(x-27,178,54,334);
+        c.fillStyle=secondary;c.fillRect(x-20,182,40,330);
+        c.fillStyle=paint;c.fillRect(x-16,182,32,330);
+        if(style%2===1){c.fillStyle=trim;c.fillRect(x-6,182,12,330)}
+        continue;
+      }
       ribbon(23,19,trim);ribbon(18,17,secondary);ribbon(14,13,paint);
       if(style%2===1)ribbon(6,5,trim);
       // Binding along each arm opening.
@@ -143,13 +150,23 @@ function jerseyMap(p,team,dress,hi){
       // Seal the entire shoulder first, then lay a stitched neckband.
       c.fillStyle=paint;c.fillRect(-184,0,368,47);
       const rib=(depth,fill)=>{
+        if(display)return;
         c.fillStyle=fill;c.beginPath();c.moveTo(-108,0);
         c.quadraticCurveTo(-77,depth*.89,0,depth);c.quadraticCurveTo(77,depth*.89,108,0);
         c.closePath();c.fill();
       };
       rib(front?32:25,trim);rib(front?23:17,secondary);rib(front?16:12,paint);
       c.font=displayFont(front?161:210);
-      wordmark(c,p,team,dress,front,lettering);
+      // The flat-cut display pattern is narrower than the torso atlas.
+      // Compensate before printing so circular crests remain round.
+      c.save();
+      if(display){c.translate(0,front?4:6);c.scale(front?1.28:1.38,1)}
+      const arc=display&&!front?(ctx,name)=>{
+        ctx.save();ctx.scale(1.42,1);
+        lettering(ctx,name,176,36,fg,home&&!dress.gold?"#08132b":"#fff");
+        ctx.restore();
+      }:lettering;
+      wordmark(c,p,team,dress,front,arc);c.restore();
       if(front){
         mark2d(c,101,84,15,fg,paint);
         if(!drawMark(c,team.id,-98,84,39,34)){
@@ -160,7 +177,7 @@ function jerseyMap(p,team,dress,hi){
         c.fillStyle="#f3ecdd";c.fillRect(109,399,58,25);
         c.fillStyle=ink;c.font=displayFont(12);c.fillText("CL  /  27",138,413);
       }else{
-        drawMark(c,"NBA",0,56,19,37);
+        drawMark(c,"NBA",0,display?49:56,display?15:19,display?30:37);
       }
       c.restore();
     }

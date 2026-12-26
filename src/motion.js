@@ -240,9 +240,14 @@ export function carryBall(p,b,free=false){
    const gather=ease(time/(throwing ? .154 : .106));
    const origin=throwing&&p.pocket?p.pocket:{x,y,z};
    const top=collect?.dunk?3.265:p.height+(free?.265:collect?.56:.475);
-   const height=mix(1.123*k,top,ease(a))-.112*Math.sin(PI*a);
+   const finish=collect?(p.finishSide||1):1;
+   const height=mix(1.123*k,top,collect?ease((a-.106)/.894):ease(a))-.112*Math.sin(PI*a);
    const extension=(collect?.dunk ? .45 : .358)+.099*Math.sin(PI*a);
-   x=mix(origin.x,.052+.076*Math.sin(PI*a),gather);
+   // Bring the ball outside the leading knee, then lift into the release
+   // pocket. Two hands centre the ball above the shoulders.
+   const reachX=collect?(p.twoHand?.087*Math.sin(PI*a):finish*((collect.dunk?.083:.172)+.096*Math.sin(PI*a)))
+     :.052+.076*Math.sin(PI*a);
+   x=mix(origin.x,reachX,gather);
    y=mix(origin.y,height,gather);
    z=mix(origin.z,extension,gather);
  }

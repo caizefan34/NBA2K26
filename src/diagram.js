@@ -2,8 +2,8 @@ import * as T from "three";
 import {kitColors} from "./club-kit.js";
 import {PI,mesh,canvas,texture,flat,standard} from "./graphics.js";
 
-// A tactical diagram uses numbered counters only. No head, body, clothes,
-// skeleton or animation assets are linked to the statistical roster.
+// Only flat markers represent the statistical roster. Both marker designs
+// share an identity and move with the same tactical diagram.
 function numberPlate(dress,number){
  return texture(canvas(192,192,c=>{
    const circle=(r,fill)=>{
@@ -18,8 +18,31 @@ function numberPlate(dress,number){
    c.font='100px Anton, Impact, sans-serif';c.fillText(String(number),96,101,123);
  }));
 }
+function shirtPlate(kit,p){
+ const tex=texture(canvas(320,358,c=>{
+   const outline=new Path2D("M95 12 Q160 46 225 12 L272 28 Q260 128 306 148 L297 336 Q155 362 23 336 L14 148 Q60 128 48 28 Z");
+   c.lineJoin="round";c.strokeStyle="#080e18";c.lineWidth=17;c.stroke(outline);
+   c.strokeStyle="#fff";c.lineWidth=10;c.stroke(outline);c.fillStyle=kit.kit;c.fill(outline);
+   c.strokeStyle=kit.trim;c.lineWidth=6;c.stroke(outline);
+   c.save();c.clip(outline);
+   c.fillStyle=kit.trim;c.fillRect(9,147,29,204);c.fillRect(282,147,29,204);
+   const light=c.createLinearGradient(0,0,317,37);
+   for(const [x,t] of [[0,"#0009"],[.19,"#fff0"],[.62,"#ffffff13"],[1,"#060f294b"]])light.addColorStop(x,t);
+   c.fillStyle=light;c.fillRect(0,0,320,358);c.restore();
+   const ink=kit.colored?kit.gold?"#241040":"#fffefb":"#0f172b";
+   c.fillStyle=ink;c.textAlign="center";c.textBaseline="middle";
+   c.font='57px "Anton", Impact, sans-serif';
+   c.fillText(p.backName,160,98,212);
+   c.font='189px "Anton", Impact, sans-serif';
+   c.strokeStyle=kit.trim;c.lineWidth=9;
+   c.strokeText(p.number,160,225,213);c.fillText(p.number,160,225,213);
+ }));
+ tex.name=p.backName+" #"+p.number;
+ return tex;
+}
 export class Diagram{
- constructor(scene,m){
+ constructor(scene,m,shirts=true){
+   this.shirts=shirts;this.token=new T.PlaneGeometry(.94,1.05);
    this.discs=new Map();
    this.scene=scene;this.appearance=[];
    const home=m.cfg.homeSide||0;
@@ -36,10 +59,12 @@ export class Diagram{
    group.visible=false;
    this.scene.add(group);
    const uniform=this.colors[p.team];
-   mesh(group,this.base,standard("#181c2a",{roughness:.3,metalness:.33}),0,.079,0,true);
-   const face=mesh(group,this.top,flat("#fff",{map:numberPlate(uniform,p.number)}),0,.144,0);
-   const edge=mesh(group,this.rim,flat(uniform.trim),0,.024,0);edge.rotation.x=-PI/2;
-   const item={face,group,key:p.uid};
+   const disc=new T.Group();group.add(disc);
+   mesh(disc,this.base,standard("#181c2a",{roughness:.3,metalness:.33}),0,.079,0,true);
+   const face=mesh(disc,this.top,flat("#fff",{map:numberPlate(uniform,p.number)}),0,.144,0);
+   const edge=mesh(disc,this.rim,flat(uniform.trim),0,.024,0);edge.rotation.x=-PI/2;
+   const back=mesh(group,this.token,flat("#fff",{map:shirtPlate(uniform,p),alphaTest:.44,side:T.DoubleSide}),0,.519,0);
+   const item={face,group,disc,back,key:p.uid};
    this.discs.set(p.uid,item);return item;
  }
  draw(m,camera){
@@ -54,7 +79,9 @@ export class Diagram{
      }
    }
    for(const p of m.all){
-     const {face,group}=this.appearance[p.id];
+     const {face,group,disc,back}=this.appearance[p.id];
+     disc.visible=!this.shirts;back.visible=this.shirts;
+     if(this.shirts)back.quaternion.copy(camera.quaternion);
      group.visible=true;
      const height=p.jump>0?.198*Math.sin(PI*p.jump/.6):0;
      group.position.set(p.x,height,p.z);

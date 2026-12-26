@@ -10,6 +10,7 @@ for(const [family,name,weight] of [["anton","anton",400],["barlow-condensed","ba
  await copyFile(join(home,"files",`${family}-latin-${weight}-normal.woff2`),"assets/"+name+".woff2");
  await copyFile(join(home,"LICENSE"),"licenses/"+family+".txt");
 }
+await copyFile("node_modules/@fontsource/anton/files/anton-latin-ext-400-normal.woff2","assets/anton-ext.woff2");
 await copyFile("node_modules/three/LICENSE","licenses/three.txt");
 // Data URLs keep the SVGs usable as WebGL textures even under file://.
 const filesByClub=JSON.parse(await readFile("src/emblems/sources.json","utf8"));

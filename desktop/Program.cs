@@ -15,13 +15,14 @@ using System.Windows.Forms;
 
 namespace Courtline {
   internal static class Program {
-    internal static bool Verify;
+    internal static bool Verify, SystemGpu;
     internal static string Root, Payload;
     internal const string Title="Courtline 27 · 巅峰球场";
 
     [STAThread]
     static int Main(string[] args) {
       Verify=args.Length==2 && args[0]=="--verify";
+      SystemGpu=Array.IndexOf(args,"--system-gpu")>=0;
       Root=Verify ? Path.GetFullPath(args[1]) :
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Courtline27");
       try {

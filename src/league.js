@@ -48,7 +48,7 @@ export function clubStrength(team,players,extras={}){
 export function profileName(id){return CLUB[id]?.city+CLUB[id]?.name}
 export function photo(p,enabled=true,large=false){
   const available=enabled&&/^\d+$/.test(p.espn||"")&&!["4684443","4997530","5106708"].includes(p.espn);
-  const initial=p.name.split(" ").slice(0,2).map(x=>x[0]).join("").toUpperCase().replace(/[<>&"]/g,"");
+  const initial=(p.fullName&&p.number!=null?String(p.number):p.name.split(" ").slice(0,2).map(x=>x[0]).join("").toUpperCase()).replace(/[<>&"]/g,"");
   const fallback=`<span aria-hidden="true">${initial}</span>`;
   return `<div class="portrait${available?"":" no-photo"}">${fallback}${available?`<img decoding="async" referrerpolicy="no-referrer" loading="${large?"eager":"lazy"}" alt="" draggable="false" src="https://a.espncdn.com/i/headshots/nba/players/full/${p.espn}.png">`:""}</div>`;
 }

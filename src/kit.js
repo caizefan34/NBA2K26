@@ -20,6 +20,7 @@ const paths={
   rotate:"M5 9l-3 3 3 3M2 12c0-4 20-4 20 0 0 2-3 3-8 3M12 2v5M12 17v5",
   basket:"M2 4h20M4 4l3 16h10l3-16M5 5l12 15M19 5 7 20M11 4l8 10M13 4 5 14",
   stats:"M4 20V9h4v11M10 20V4h4v16M16 20V13h4v7",
+  shirt:"M4 3l5-2c0 4 6 4 6 0l5 2c-1 3 0 6 2 7l-1 12H3L2 10c2-1 3-4 2-7zM8 9h8M9 12h6l-4 7",
   camera:"M3 7h4l2-3h6l2 3h4v13H3zM16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0Z"
 };
 export const icon=(name,size=22)=>`<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[name]||paths.right}"/></svg>`;
