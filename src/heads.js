@@ -1,0 +1,256 @@
+import * as T from 'three';
+import {vec,quat,standard,loft,PI,TAU} from './graphics.js';
+import {randomStream,clamp} from './clubs.js';
+import bytes from './sculpts.bin';
+
+const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+const nV=view.getUint32(8,true),nQ=view.getUint32(12,true),count=view.getUint32(4,true);
+const index=Array.from({length:nQ*4},(_,i)=>view.getUint16(16+i*2,true));
+const origin=16+nQ*8;
+const stride=6+nV*7;
+const landmark=(offset)=>view.getInt16(offset,true)/1e5;
+export const complexion=["#dfa176","#955334","#bc724b","#6e3c29","#efbc8f"];
+export const haircuts=["渐层卷发","短寸","蓬松卷发","剃光","短发","束发"];
+export const beards=["净面","短胡茬","络腮胡","山羊胡"];
+const noir="#171316";
+
+// The same face normals and landmark field are used in live play and the locker room.
+// A single subdivision pass is reserved for the close-up view.
+function geometry(p,hi){
+  const id=p.face;
+  if(!Number.isInteger(id)||id<0||id>=count)throw new RangeError("Invalid face profile");
+  const at=origin+id*stride;
+  const other=origin+((id+1+(p.sculpt%11))%count)*stride;
+  const blend=.14+(p.sculpt/150)*.30;
+  let v=[],quads=[];
+  for(let i=0;i<nV;i++){
+    const a=at+6+i*6,b=origin+6+i*6;
+    const alt=other+6+i*6;
+    const morph=k=>landmark(a+k)*(1-blend)+landmark(alt+k)*blend;
+    const x=morph(0),y=morph(2),z=morph(4);
+    const jaw=clamp((-y-.025)/.071)*clamp((y+.155)/.03);
+    const brow=clamp((y-.01)/.026)*clamp((.074-y)/.025);
+    v.push([x*(1+jaw*(p.jaw-1)),y,z*(1+brow*(p.brow-1)*.33),landmark(b)/.111,landmark(b+2)/.111,landmark(b+4)/.108,
+      view.getUint8(at+6+6*nV+i)/255]);
+  }
+  for(let i=0;i<nQ;i++)quads.push(index.slice(i*4,i*4+4));
+  if(hi){
+    const edges=new Map(),newFaces=[],verts=v.slice();
+    const avg=ids=>v[ids[0]].map((_,j)=>ids.reduce((s,i)=>s+v[i][j],0)/ids.length);
+    const mid=(a,b)=>{
+      const k=Math.min(a,b)*nV+Math.max(a,b);
+      if(!edges.has(k))edges.set(k,verts.push(avg([a,b]))-1);
+      return edges.get(k);
+    };
+    const around=Array.from({length:nV},()=>[]);
+    for(const face of quads){
+      const c=verts.push(avg(face))-1;
+      for(let k=0;k<4;k++){
+        const a=face[k],b=face[(k+1)%4],d=face[(k+3)%4];
+        around[a].push(b);
+        newFaces.push([a,mid(a,b),c,mid(a,d)]);
+      }
+    }
+    for(let i=0;i<nV;i++)if(around[i].length>2){
+      const smooth=avg(around[i]);
+      verts[i]=v[i].map((value,j)=>value*0.61+0.39*smooth[j]);
+    }
+    v=verts;quads=newFaces;
+  }
+  const geo=new T.BufferGeometry(),indices=[];
+  const pos=new Float32Array(v.length*3), mask=new Float32Array(v.length*4);
+  for(let i=0;i<v.length;i++){
+    pos.set(v[i].slice(0,3),i*3);mask.set(v[i].slice(3,7),i*4);
+  }
+  for(const [a,b,c,d] of quads)indices.push(a,b,c,c,d,a);
+  geo.setAttribute("position",new T.BufferAttribute(pos,3));
+  geo.setAttribute("profileData",new T.BufferAttribute(mask,4));
+  geo.setIndex(indices);geo.computeVertexNormals();
+  return {geo,eye:vec(landmark(at),landmark(at+2),landmark(at+4))};
+}
+
+const cosmetics=`
+  varying vec4 vProfile;
+  uniform float chinType;
+  uniform float haircut;
+  uniform float headband;
+  float grain(vec2 uv){
+    vec3 p=fract(vec3(uv.xyx)*vec3(.1031,.1030,.0973));
+    p+=dot(p,p.yzx+33.33);
+    return fract((p.x+p.y)*p.z);
+  }
+  float band(float value, float middle, float width, float soft){
+    return 1.-smoothstep(width-soft,width+soft,abs(value-middle));
+  }
+  float island(vec2 p, vec2 center, vec2 radius){
+    vec2 r=(p-center)/radius;return exp(-dot(r,r));
+  }
+  vec3 surface(vec3 color){
+    vec3 f=vProfile.xyz;
+    float x=abs(f.x), y=f.y, z=f.z;
+    vec2 xy=vec2(x,y);
+    float front=smoothstep(.37,.87,z);
+    float skinNoise=grain(floor((f.xy+vec2(f.z*.5,0.))*255.));
+    float stubble=grain(floor((f.xy+vec2(f.z*.71,0.))*161.));
+    float light = .39+.64*pow(max(vProfile.a,0.),.76);
+    vec3 base=color*light*(.94+.117*skinNoise);
+    vec3 dark=vec3(.008,.005,.006);
+    float periorbital=island(xy,vec2(.30,.008),vec2(.235,.115));
+    base*=1.-.25*periorbital*front;
+    base*=1.-.26*island(xy,vec2(.105,-.482),vec2(.097,.032))*front;
+    base*=1.-.17*island(xy,vec2(.04,-.86),vec2(.152,.05))*front;
+    float cheek=island(xy,vec2(.413,-.347),vec2(.215,.25));
+    base*=mix(vec3(1.),vec3(1.09,.915,.927),front*cheek);
+    float lipY=-.714-.016*smoothstep(.18,.31,x);
+    float lipAmt=band(y,lipY,.105*(1.-smoothstep(.06,.30,x)),.023)*(1.-smoothstep(.24,.33,x))*front;
+    base=mix(base,base*vec3(.88,.53,.69)+vec3(.012,.003,.004),lipAmt);
+    base*=1.-.52*front*band(y,lipY,.009,.012)*(1.-smoothstep(.185,.31,x));
+    float u=clamp((x-.112)/.44,0.,1.);
+    float browHeight=.115+.103*u-.087*u*u+.024*sin(4.3*u)-.06*smoothstep(.60,1.,u);
+    float brow=band(y,browHeight,.043-.022*u,.014)*smoothstep(.07,.15,x)*(1.-smoothstep(.47,.58,x));
+    base=mix(base,dark,front*brow*(.69+.31*stubble));
+    float crease=band(y,.073-.019*pow(abs(x-.33)*5.,2.),.006,.008)*island(xy,vec2(.31,.05),vec2(.172,.079));
+    base*=1.-front*crease*.42;
+    float hairline=.584-.048*x+.071*smoothstep(.28,.48,x)-.37*smoothstep(.43,.66,x)
+        -.28*(1.-smoothstep(.08,.61,z))-.38*(1.-smoothstep(-.29,.16,z))-.39*(1.-smoothstep(-.77,-.37,z));
+    float fade=haircut==3.?0.:smoothstep(hairline-.052,hairline+.015,y+.021*stubble)*smoothstep(-.71,-.49,y);
+    if(haircut==1.)fade*=.88;
+    float jawLine=-.961+.13*x+.42*smoothstep(.24,.719,x)+.32*(1.-smoothstep(.1,.58,z));
+    float beard=(1.-smoothstep(jawLine-.04,jawLine+.025,y))*smoothstep(-.27,.162,z)*smoothstep(-1.35,-1.09,y);
+    float mustache=band(y,-.565-.18*x,.047,.018)*smoothstep(.004,.078,x)*(1.-smoothstep(.25,.353,x))*front;
+    float soulPatch=island(xy,vec2(0.,-.89),vec2(.075,.086))*front;
+    if(chinType==0.)beard=0.;
+    else if(chinType==1.)beard=(max(max(beard,mustache),soulPatch))*.36;
+    else if(chinType==2.)beard=max(max(beard,mustache),soulPatch);
+    else beard=max(max(beard*(1.-smoothstep(.21,.344,x)),mustache),soulPatch);
+    base=mix(base,dark,clamp(max(beard*(.78+.215*stubble),fade*(.93+.07*stubble)),0.,1.));
+    if(haircut==5.){
+      float strand=.5+.5*cos(32.*f.x-.4*z);
+      float locks=.7+.32*sin((z+y)*60.+4.7*sin(32.*f.x));
+      base=mix(base,vec3(.032,.021,.019)*locks*(.18+strand),fade);
+    }
+    if(haircut==4.){
+      float strand=.38+.1*abs(sin(92.*f.x+z*9.+y*13.))+.43*skinNoise;
+      base=mix(base,vec3(.052,.022,.011)*strand,fade*.89);
+    }
+    if(headband>0.){
+      float h=y-.432-.058*z+.019*f.x;
+      float fabric=1.-smoothstep(.107,.114,abs(h));
+      float edge=band(abs(h),.081,.005,.004);
+      vec3 white=vec3(.91,.87,.77),ink=vec3(.014,.019,.032);
+      vec3 cloth=headband==1.?white:ink;
+      vec3 contrast=headband==1.?ink:white;
+      float mark=(1.-smoothstep(.043,.051,abs(f.x-h*.24)))*band(h,0.,.036,.004)*front;
+      cloth=mix(cloth,contrast,max(mark,.14*edge));
+      base=mix(base,cloth*(.82+.17*skinNoise+.045*sin(341.*h)),fabric);
+    }
+    return base;
+  }
+`;
+function skinMaterial(p,hi){
+  const mat=standard(complexion[p.skin],{roughness:hi?0.49:0.67});
+  mat.onBeforeCompile=shader=>{
+    shader.uniforms.chinType={value:p.beard??0};
+    shader.uniforms.haircut={value:p.hair};
+    shader.uniforms.headband={value:p.band?1+p.team:0};
+    shader.vertexShader="attribute vec4 profileData;\nvarying vec4 vProfile;\n"+shader.vertexShader
+      .replace("#include <begin_vertex>","#include <begin_vertex>\n vProfile=profileData;");
+    shader.fragmentShader=cosmetics+"\n"+shader.fragmentShader
+      .replace("#include <color_fragment>","#include <color_fragment>\n diffuseColor.rgb=surface(diffuseColor.rgb);");
+  };
+  mat.customProgramCacheKey=()=>"courtline-skin-1";
+  return mat;
+}
+const smooth=(lo,hi,x)=>{const t=clamp((x-lo)/(hi-lo));return t*t*(3-2*t)};
+function scalp(x,y,z){
+  x=Math.abs(x);
+  const temple=smooth(.43,.66,x)*.37;
+  const edge=.584-.048*x+.071*smooth(.28,.48,x)-temple
+    -.28*(1-smooth(.08,.61,z))-.38*(1-smooth(-.29,.16,z))-.39*(1-smooth(-.77,-.37,z));
+  return y-edge;
+}
+// Raise the scalp surface along its own normals. Keep the hairline on the
+// underlying sculpt and sample curl centers on the resulting surface.
+function haircut(g,p,hi){
+  const style=p.hair;
+  if(style===3)return [];
+  const {position:v,normal:n,profileData:f}=g.attributes;
+  const rng=randomStream(47+p.sculpt*711+p.face*51);
+  const volume=[.012,.0017,.030,0,.009,.005][style];
+  const pos=vec(),normal=vec(),w=new Float32Array(v.count);
+  const isCurly=style===0||style===2;
+  for(let i=0;i<v.count;i++){
+    const x=f.getX(i),y=f.getY(i),z=f.getZ(i);
+    if(y<-.68)continue;
+    const roots=scalp(x,y,z);
+    const mask=smooth(.015,.165,roots)*smooth(-.44,.15,y);
+    w[i]=mask;
+    if(mask<.01)continue;
+    pos.fromBufferAttribute(v,i);normal.fromBufferAttribute(n,i);
+    const rise=style===4?smooth(.12,.96,y)*(.58+.4*(x+.8)):isCurly?.5+.5*smooth(.12,.84,y):1;
+    const ridge=style===4?.0014*Math.sin(39*x+4*y+4*z):style===5?.006*Math.cos(32*x-.4*z):0;
+    const d=mask*(volume*rise+ridge+(rng()-.36)*(isCurly?.004:.0013));
+    pos.addScaledVector(normal,d);
+    v.setXYZ(i,pos.x,pos.y,pos.z);
+  }
+  g.computeVertexNormals();
+  const tufts=[];
+  if(!isCurly)return tufts;
+  const total=hi?1600:46,tri=[];
+  let sum=0;
+  for(let i=0;i<g.index.count;i+=3){
+    const a=g.index.getX(i),b=g.index.getX(i+1),c=g.index.getX(i+2);
+    if(Math.min(w[a],w[b],w[c])<.38)continue;
+    const x=vec().fromBufferAttribute(v,a),y=vec().fromBufferAttribute(v,b),z=vec().fromBufferAttribute(v,c);
+    const normal=vec().crossVectors(y.clone().sub(x),z.clone().sub(x));
+    if(normal.y<0||x.y<.032)continue;
+    sum+=normal.length()*(.3+smooth(.015,.102,x.y));
+    tri.push({x,y,z,normal:normal.normalize(),sum});
+  }
+  if(!sum)return tufts;
+  let j=0;
+  for(let i=0;i<total;i++){
+    const pick=sum*(i+rng())/total;
+    while(j<tri.length-1&&tri[j].sum<pick)j++;
+    const {x,y,z,normal}=tri[j];
+    const u=rng(),v=rng(),s=Math.sqrt(u);
+    const at=vec().addScaledVector(x,1-s).addScaledVector(y,s*(1-v)).addScaledVector(z,s*v);
+    const scale=smooth(.025,.092,at.y);
+    if(p.band && at.y < .069)continue;
+    const size=(hi?.0062:.013)*(style===0?.97:1.6)*(.84+rng()*.65)*(.15+.85*scale);
+    at.addScaledVector(normal,size*(rng()*.57-.48));
+    tufts.push({at,size:vec(size,size*1.04,size*.94),color:new T.Color(noir).multiplyScalar(.7+rng()*.5),
+      rotation:quat(u*6,v*6,i*.47)});
+  }
+  return tufts;
+}
+
+export function createHead(p,hi){
+  const {geo,eye}=geometry(p,hi);
+  const tufts=haircut(geo,p,hi);
+  return {geo,mat:skinMaterial(p,hi),eye,tufts};
+}
+
+export function drawHead(parts,head,p,at,rotation,hi){
+  const here=(a)=>a.clone().applyQuaternion(rotation).add(at);
+  const q=(alt)=>rotation.clone().multiply(alt);
+  const ell=(x,y,z,rx,ry,rz,col,extra=rotation)=>parts.ell(here(vec(x,y,z)),rx,ry,rz,col,extra);
+  parts.add(head.geo,at,1,"#fff",rotation,head.mat);
+  ell(0,-.077,.057,.031,.011,.013,"#251312");
+  for(const side of [-1,1]){
+    const x=head.eye.x*side,y=head.eye.y,z=head.eye.z;
+    ell(x,y,z,.0155,.0151,.0163,"#c6b3a2");
+    ell(x,y,z+.01545,.0064,.0065,.00148,"#180f0c");
+    ell(x,y+.00008,z+.01588,.00555,.00555,.00129,p.face===2||p.face===7?"#5c624F":"#553828");
+    ell(x,y+.00017,z+.0167,.0031,.0031,.00081,"#0b0b0b");
+    if(hi)ell(x-.00196,y+.00142,z+.01786,.00091,.00085,.00072,"#fffbea");
+  }
+  for(const f of head.tufts)parts.add(parts.oval,here(f.at),f.size,f.color,q(f.rotation));
+  if(p.hair===5){
+    ell(0,.085,-.091,.049,.035,.044,noir);
+    for(let j=-4;j<=4;j++){
+      const offset=j*.0097;
+      ell(offset,.093-Math.abs(offset)*.36,-.103,.014,.033,.036-Math.abs(offset)*.22,"#201917",q(quat(-.5,0,offset*-9)));
+    }
+  }
+}

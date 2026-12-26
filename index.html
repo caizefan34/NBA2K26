@@ -1,43 +1,35 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>NBA 王朝经营 · Dynasty GM 2026 | 总经理模拟器</title>
-  <meta name="description" content="基于2026年5月真实NBA季后赛赛况的总经理模拟器。管理30支球队，模拟82场常规赛+完整季后赛，中文解说直播，书写你的王朝传奇！" />
-  <meta name="keywords" content="NBA,模拟经营,篮球游戏,总经理,王朝模式,Dynasty GM,季后赛,尼克斯,雷霆,马刺" />
-  <meta name="author" content="caizefan34" />
-  <meta name="theme-color" content="#0a0e17" />
-  <meta name="color-scheme" content="dark" />
-
-  <!-- Open Graph / Social -->
-  <meta property="og:type" content="website" />
-  <meta property="og:title" content="NBA 王朝经营 · Dynasty GM 2026" />
-  <meta property="og:description" content="基于2026年5月真实NBA季后赛赛况的总经理模拟器。管理30支球队，模拟82场常规赛+完整季后赛！" />
-  <meta property="og:url" content="https://caizefan34.github.io/NBA2K26/" />
-  <meta property="og:site_name" content="NBA Dynasty GM" />
-  <meta property="og:locale" content="zh_CN" />
-
-  <!-- Twitter -->
-  <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="NBA 王朝经营 · Dynasty GM 2026" />
-  <meta name="twitter:description" content="基于2026年5月真实NBA季后赛赛况的总经理模拟器" />
-
-  <!-- PWA -->
-  <link rel="canonical" href="https://caizefan34.github.io/NBA2K26/" />
-
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Noto+Sans+SC:wght@400;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#0e1016">
+  <meta name="description" content="巅峰球场 27 · 中文篮球游戏。30 队名单、全场五对五、本地双人、球员档案和王朝经营。">
+  <title>COURTLINE 27 · 巅峰球场</title>
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="game.css">
+  <link rel="stylesheet" href="styles.css">
 </head>
 <body>
+  <div id="stage" hidden><canvas id="court"></canvas></div>
+  <div id="front" class="cl"></div>
+  <div id="hud" class="cl" hidden></div>
+  <div id="overlay" class="cl" hidden></div>
+  <div id="snack" role="status" hidden></div>
+  <section id="manager" hidden>
+    <div class="gm-strip">
+      <button id="gm-back" class="gm-link">‹　返回主菜单</button>
+      <b><img src="assets/mark.svg" alt=""> COURTLINE <em>27</em>　<span> /　王朝经理</span></b>
+      <button id="gm-select" class="gm-link">球队与存档</button>
+    </div>
   <div id="app">
     <!-- 启动 / 选队 -->
     <section id="screen-start" class="screen active">
       <header class="hero">
-        <p class="tag">2025-26 赛季 · 基于 2026 年 5 月真实赛况</p>
-        <h1>NBA 王朝经营</h1>
-        <p class="subtitle">Dynasty GM — 总经理模拟器</p>
+        <p class="tag">DYNASTY　/　2026–27</p>
+        <h1>王朝经理</h1>
+        <p class="subtitle">从 30 支球队中选择一支，亲自上阵或模拟赛季。</p>
       </header>
       <div class="news-ticker" id="start-ticker"></div>
       <div class="start-grid">
@@ -51,17 +43,17 @@
           <div id="team-picker" class="team-picker"></div>
         </div>
         <div class="panel panel-info">
-          <h2>联赛快照 · 2026年5月27日</h2>
+          <h2>赛季与名单</h2>
           <ul class="snapshot-list" id="league-snapshot"></ul>
-          <h3>游戏规则</h3>
+          <details><summary>游戏规则</summary>
           <ul class="rules-list">
-            <li>薪资帽 <strong>$154.647M</strong> · 奢侈税线 $187.895M</li>
-            <li>第一围裙 $195.945M · 第二围裙 $207.824M（硬帽限制）</li>
-            <li>管理阵容、合同、交易、选秀、球馆收入与媒体关系</li>
-            <li>模拟常规赛82场 + 季后赛，追逐拉里·奥布莱恩杯</li>
-          </ul>
-          <button id="btn-start-game" class="btn-primary" disabled>开始执教</button>
-          <h3 style="margin-top:1.25rem">王朝存档</h3>
+            <li>管理轮换、合同、交易、选秀、球馆与教练组。</li>
+            <li>常规赛每队 82 场，季后赛七场四胜。</li>
+            <li>开新档会更新自动存档，手动槽位独立保留。</li>
+          </ul></details>
+          <button id="btn-start-game" class="btn-primary" disabled>开启新王朝</button>
+          <h3 class="slots-title">王朝存档</h3>
+          <label class="btn-secondary import-label">导入王朝 JSON<input type="file" id="start-import" accept=".json" hidden></label>
           <div id="save-slots-start" class="save-slots"></div>
         </div>
       </div>
@@ -107,13 +99,18 @@
                 <h3>战绩</h3>
                 <div class="record-big" id="dash-record">0-0</div>
                 <p id="dash-standing">—</p>
-                <button class="btn-action" id="btn-sim-week">模拟下一周 (7场)</button>
-                <button class="btn-secondary" id="btn-broadcast-game">📺 下场 · 中文解说直播</button>
-                <button class="btn-secondary" id="btn-sim-playoffs" style="display:none">模拟季后赛一周</button>
+                <p id="gm-next" class="gm-next"></p>
+                <button class="btn-action" id="btn-play-match">亲自上场　5 对 5　›</button>
+                <button class="btn-secondary" id="btn-coach-match">战术执教　·　实名阵容</button>
+                <button class="btn-secondary" id="btn-sim-week">模拟下一周</button>
+                <button class="btn-secondary" id="btn-broadcast-game">文字解说 · 下一场</button>
+                <button class="btn-secondary" id="btn-sim-playoffs" style="display:none">模拟下个比赛日</button>
               </div>
               <div class="card">
                 <h3>球队战力</h3>
                 <div class="stat-bars" id="dash-ratings"></div>
+                <button class="btn-secondary" id="gm-report" data-do="book:season">赛季数据与战报　›</button>
+                <p id="gm-recent"></p>
               </div>
               <div class="card">
                 <h3>薪资状况</h3>
@@ -150,6 +147,7 @@
             <div class="roster-header">
               <h2>阵容管理</h2>
               <div class="roster-actions">
+                <button class="btn-secondary" id="btn-gm-lineup">调整首发</button>
                 <button class="btn-secondary" id="btn-train">全队训练 (+成长)</button>
                 <button class="btn-secondary" id="btn-rest">轮休主力 (降低伤病)</button>
               </div>
@@ -196,7 +194,7 @@
           <!-- 自由市场 -->
           <div class="tab-panel" id="tab-freeagency">
             <h2>自由球员市场</h2>
-            <p class="hint">2026年休赛期：尼克斯争冠窗口、雷霆卫冕、文班亚马马刺核心...</p>
+            <p class="hint">模拟自由市场 · 开档候选来自上一赛季出场、未在本季名单与统计中出现的球员。可签约状态与报价属于游戏设定。</p>
             <div id="fa-list" class="fa-grid"></div>
           </div>
 
@@ -247,12 +245,12 @@
 
           <!-- 联盟 -->
           <div class="tab-panel" id="tab-league">
-            <h2>联盟 standings</h2>
+            <h2>分区排名</h2>
             <div class="standings-split" id="league-standings"></div>
-            <h3>季后赛 Bracket</h3>
+            <h3>季后赛对阵</h3>
             <p class="hint" id="playoff-round-label"></p>
             <div id="playoff-bracket" class="bracket-full"></div>
-            <h3 style="margin-top:1rem">2026 真实背景</h3>
+            <h3 style="margin-top:1rem">王朝履历</h3>
             <div id="playoff-real-note" class="bracket"></div>
           </div>
         </main>
@@ -286,12 +284,14 @@
     </dialog>
   </div>
 
+  </section>
+  <script src="rosters.js"></script>
   <script src="data.js"></script>
   <script src="save.js"></script>
   <script src="broadcast.js"></script>
   <script src="playoff-schedule.js"></script>
   <script src="engine.js"></script>
   <script src="ui.js"></script>
-  <script src="main.js"></script>
+  <script src="game.bundle.js"></script>
 </body>
 </html>

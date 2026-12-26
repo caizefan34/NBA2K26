@@ -1,0 +1,183 @@
+using System;
+using System.Drawing;
+using System.IO;
+using System.Text;
+using System.Threading.Tasks;
+using System.Windows.Forms;
+using Microsoft.Web.WebView2.Core;
+using Microsoft.Web.WebView2.WinForms;
+
+namespace Courtline {
+  internal sealed class CourtWindow : Form {
+    private const string Origin="https://courtline.local/";
+    private readonly WebView2 view;
+    private bool fullscreen,booted;
+    private string verifyDownload;
+    private Rectangle oldBounds;
+    private FormWindowState oldState;
+    internal int ExitCode;
+
+    internal CourtWindow() {
+      Text=Program.Title;
+      Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+      BackColor=Color.FromArgb(13,15,19);
+      AutoScaleMode=AutoScaleMode.Dpi;
+      StartPosition=FormStartPosition.CenterScreen;
+      ClientSize=new Size(1360,810);
+      MinimumSize=new Size(960,640);
+      if(Program.Verify) {
+        StartPosition=FormStartPosition.Manual;
+        Location=new Point(-24000,-22000);
+        ShowInTaskbar=false;
+        Opacity=0;
+        ExitCode=3;
+      } else { WindowState=FormWindowState.Maximized; }
+      view=new WebView2 { Dock=DockStyle.Fill,DefaultBackgroundColor=BackColor,AllowExternalDrop=false };
+      Controls.Add(view);
+      Shown+=Start;
+      Deactivate+=delegate {
+        if(booted&&!Program.Verify && view.CoreWebView2!=null)
+          view.CoreWebView2.ExecuteScriptAsync("if(window.Courtline?.input?.mode==='game') Courtline.pause()");
+      };
+    }
+
+    private async void Start(object sender,EventArgs e) {
+      try {
+        var env=await CoreWebView2Environment.CreateAsync(null,Path.Combine(Program.Root,"profile"),null);
+        await view.EnsureCoreWebView2Async(env);
+        var core=view.CoreWebView2;
+        core.SetVirtualHostNameToFolderMapping("courtline.local",Path.Combine(Program.Payload,"site"),
+          CoreWebView2HostResourceAccessKind.DenyCors);
+        var settings=core.Settings;
+        settings.AreDefaultContextMenusEnabled=false;
+        settings.AreBrowserAcceleratorKeysEnabled=false;
+        settings.IsStatusBarEnabled=false;
+        settings.IsZoomControlEnabled=false;
+        settings.IsPinchZoomEnabled=false;
+        settings.IsSwipeNavigationEnabled=false;
+        settings.AreHostObjectsAllowed=false;
+        settings.IsGeneralAutofillEnabled=false;
+        settings.IsPasswordAutosaveEnabled=false;
+        core.NavigationStarting+=(s,evt)=>{
+          if(!evt.Uri.StartsWith(Origin,StringComparison.OrdinalIgnoreCase))evt.Cancel=true;
+        };
+        core.NewWindowRequested+=(s,evt)=>evt.Handled=true;
+        core.PermissionRequested+=(s,evt)=>evt.State=CoreWebView2PermissionState.Deny;
+        core.WebMessageReceived+=(s,evt)=>{
+          if(!evt.Source.StartsWith(Origin,StringComparison.OrdinalIgnoreCase))return;
+          var value=evt.TryGetWebMessageAsString();
+          if(value=="full")BeginInvoke((MethodInvoker)ToggleFullscreen);
+          if(value=="quit"&&!Program.Verify)BeginInvoke((MethodInvoker)Close);
+        };
+        core.DownloadStarting+=SaveExport;
+        if(Program.Verify)await core.AddScriptToExecuteOnDocumentCreatedAsync(
+          "localStorage.setItem('cl27-settings',JSON.stringify({photos:false,volume:0,quality:1}));");
+        var loaded=new TaskCompletionSource<bool>();
+        core.NavigationCompleted+=(s,evt)=>loaded.TrySetResult(evt.IsSuccess);
+        core.Navigate(Origin+"index.html");
+        if(!await loaded.Task)throw new IOException("未能加载本地页面。");
+        if(IsDisposed)return;
+        booted=true;view.Focus();
+        if(Program.Verify){
+          await VerifyApp(core);
+          ExitCode=0;
+          Close();
+        }
+      }catch(Exception ex) {
+        if(!IsDisposed){ExitCode=1;Program.Fail(ex);Close();}
+      }
+    }
+
+    private void ToggleFullscreen() {
+      if(!fullscreen) {
+        oldState=WindowState;
+        oldBounds=oldState==FormWindowState.Normal?Bounds:RestoreBounds;
+        Rectangle bounds=Screen.FromControl(this).Bounds;
+        WindowState=FormWindowState.Normal;
+        FormBorderStyle=FormBorderStyle.None;
+        Bounds=bounds;
+      } else {
+        FormBorderStyle=FormBorderStyle.Sizable;
+        Bounds=oldBounds;
+        WindowState=oldState;
+      }
+      fullscreen=!fullscreen;
+      view.Focus();
+    }
+
+    private void SaveExport(object sender,CoreWebView2DownloadStartingEventArgs e) {
+      if(!e.DownloadOperation.Uri.StartsWith("blob:"+Origin,StringComparison.OrdinalIgnoreCase)
+          || !e.ResultFilePath.EndsWith(".json",StringComparison.OrdinalIgnoreCase)) {
+        e.Cancel=true;return;
+      }
+      if(Program.Verify){
+        verifyDownload=Path.Combine(Program.Root,"test-"+Guid.NewGuid().ToString("N")+".json");
+        e.ResultFilePath=verifyDownload;e.Handled=true;return;
+      }
+      var defer=e.GetDeferral();
+      BeginInvoke((MethodInvoker)delegate {
+        try {
+          using(var picker=new SaveFileDialog {
+            FileName=Path.GetFileName(e.ResultFilePath),Title="导出王朝存档",DefaultExt="json",
+            Filter="王朝存档 (*.json)|*.json",OverwritePrompt=true
+          }) {
+            if(picker.ShowDialog(this)==DialogResult.OK) {e.ResultFilePath=picker.FileName;e.Handled=true;}
+            else e.Cancel=true;
+          }
+        }finally{defer.Complete();}
+      });
+    }
+
+    private async Task WaitFor(CoreWebView2 core,string expr) {
+      for(int i=0;i<200;i++) {
+        if(await core.ExecuteScriptAsync("Boolean("+expr+")")=="true")return;
+        await Task.Delay(100);
+      }
+      throw new TimeoutException("Desktop smoke test failed: "+expr);
+    }
+
+    // Developer smoke test uses an isolated profile, no online photos and a non-visible window.
+    private async Task VerifyApp(CoreWebView2 core) {
+      var log=new StringBuilder();
+      log.AppendLine("WebView2 "+core.Environment.BrowserVersionString);
+      await WaitFor(core,"window.Courtline && Courtline.page==='home'");
+      await core.ExecuteScriptAsync("document.querySelector('[data-do=quick]').click()");
+      await WaitFor(core,"Courtline.page==='setup'");
+      await core.ExecuteScriptAsync("document.querySelector('[data-do=tip]').click()");
+      await WaitFor(core,"!Courtline.busy && Courtline.match?.elapsed>.25");
+      log.AppendLine(await core.ExecuteScriptAsync(
+        "({app:document.title,page:Courtline.page,webgl2:Courtline.view.renderer.capabilities.isWebGL2,"+
+        "players:Courtline.match.all.length,clock:Courtline.match.time,shots:Courtline.match.shots.length,"+
+        "draw:Courtline.view.renderer.info.render.calls,canQuit:!!window.chrome.webview})"));
+      await WaitFor(core,"Courtline.match.all.length===10 && Courtline.view.renderer.info.render.calls>30");
+      using(Stream outFile=File.Create(Path.Combine(Program.Root,"court.png")))
+        await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,outFile);
+      await core.ExecuteScriptAsync("document.querySelector('[data-do=pause]').click()");
+      await WaitFor(core,"Courtline.paused && Courtline.modal==='pause'");
+      await core.ExecuteScriptAsync("Courtline.exitMatch();Courtline.home();document.querySelector('[data-do=gm]').click()");
+      await WaitFor(core,"Courtline.page==='gm' && document.querySelectorAll('.team-card').length===30");
+      await core.ExecuteScriptAsync("document.querySelector('[data-id=NYK]').click();document.getElementById('btn-start-game').click(); document.getElementById('btn-sim-week').click()");
+      await WaitFor(core,"UI.engine.state.gamesPlayed===3 && JSON.parse(localStorage.getItem('nba_dynasty_saves_v1')).slot_0");
+      log.AppendLine(await core.ExecuteScriptAsync("({team:UI.engine.state.userTeamId,week:UI.engine.state.week,played:UI.engine.state.gamesPlayed,paused:true})"));
+      await core.ExecuteScriptAsync("document.getElementById('gm-report').click()");
+      await WaitFor(core,"Courtline.modal==='book' && document.querySelectorAll('.book-table tbody tr').length>=5");
+      await core.ExecuteScriptAsync("Courtline.close();document.getElementById('btn-save-game').click();document.getElementById('btn-export-save').click()");
+      bool verified=false;
+      for(int i=0;i<100&&!verified;i++){
+        await Task.Delay(100);
+        if(verifyDownload==null||!File.Exists(verifyDownload))continue;
+        try{
+          var body=File.ReadAllText(verifyDownload);
+          verified=body.Contains("\"gamesPlayed\": 3")&&body.Contains("\"book\": [")&&body.TrimEnd().EndsWith("}");
+        }catch(IOException){ }
+      }
+      if(!verified)throw new IOException("Desktop JSON export did not complete");
+      log.AppendLine("seasonBook + exported JSON: "+new FileInfo(verifyDownload).Length+" bytes");
+      await core.ExecuteScriptAsync("document.getElementById('save-dialog-close').click();document.getElementById('btn-coach-match').click();Courtline.act('tip');Courtline.act('advance:all');");
+      await WaitFor(core,"Courtline.desk?.done && UI.engine.state.gamesPlayed===4 && UI.engine.state.book.length===4");
+      log.AppendLine(await core.ExecuteScriptAsync("({coach:Courtline.desk.score,ledger:UI.engine.state.book.length})"));
+      log.AppendLine("PASS");
+      File.WriteAllText(Path.Combine(Program.Root,"desktop-check.txt"),log.ToString());
+    }
+  }
+}

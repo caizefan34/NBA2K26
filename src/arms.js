@@ -1,0 +1,114 @@
+import * as T from "three";
+import bytes from "./arms.bin";
+import {vec,standard} from "./graphics.js";
+import {clamp} from "./clubs.js";
+
+const data=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+const nv=data.getUint32(0,true),nq=data.getUint32(4,true);
+const read=(offset,count)=>Float32Array.from({length:count},(_,i)=>data.getFloat32(offset+i*4,true));
+const rest=read(8,12),coords=read(56,3*nv),influence=read(56+12*nv,4*nv);
+const triangles=[],indices=new Uint16Array(4*nv);
+for(let i=0;i<nq;i++){
+  const base=56+28*nv+8*i;
+  const [a,b,c,d]=[0,2,4,6].map(j=>data.getUint16(base+j,true));
+  triangles.push(a,b,c,c,d,a);
+}
+for(let i=0;i<nv;i++){
+  const side=coords[3*i]<0?0:3;
+  indices.set([0,1+side,2+side,3+side],i*4);
+}
+const reference=side=>[0,1,2,3].map(i=>vec(side*rest[i*3],rest[i*3+1],rest[i*3+2]));
+const bases=[reference(-1),reference(1)];
+const axis=vec(0,1,0);
+const palmFrame=(toward,normal)=>{
+  const y=toward.clone().normalize(),x=vec().crossVectors(y,normal).normalize();
+  return new T.Matrix4().makeBasis(x,y,vec().crossVectors(x,y));
+};
+const palmRest=bases.map(([, ,wrist,end],i)=>{
+  const axis=end.clone().sub(wrist),sign=i===0?-1:1;
+  // Across the knuckles from little finger toward index in the rest pose.
+  const normal=vec().crossVectors(axis,vec(-sign*.033,.037,.068)).multiplyScalar(sign);
+  return palmFrame(axis,normal).transpose();
+});
+export const orient=(a,b,c,d,width)=>{
+  const from=vec().subVectors(b,a);
+  const to=vec().subVectors(d,c);
+  const y=to.length()/from.length();
+  const inv=new T.Quaternion().setFromUnitVectors(from.normalize(),axis);
+  const q=new T.Quaternion().setFromUnitVectors(from,to.normalize());
+  const r=inv.clone().invert();
+  const out=new T.Matrix4().compose(c,q.multiply(r),vec(width,y,width));
+  out.multiply(new T.Matrix4().makeRotationFromQuaternion(inv));
+  return out.multiply(new T.Matrix4().makeTranslation(-a.x,-a.y,-a.z));
+};
+export class UpperBody {
+  constructor(root,p,skin,kit,hi){
+    const g=new T.BufferGeometry();
+    const vertices=coords.slice();
+    // Keep the open seam inside the neck while the shoulders rotate.
+    for(let i=0;i<nv;i++){
+      const k=i*3,h=clamp((coords[k+1]-.586)/.046)*clamp((.145-Math.abs(coords[k]))/.049);
+      vertices[k]*=1-.34*h;
+      vertices[k+2]+=(.019-vertices[k+2])*h*.4;
+    }
+    g.setAttribute("position",new T.BufferAttribute(vertices,3));
+    g.setAttribute("skinIndex",new T.BufferAttribute(indices,4));
+    g.setAttribute("skinWeight",new T.BufferAttribute(influence,4));
+    g.setIndex(triangles);g.computeVertexNormals();
+    const color=new T.Color(skin);
+    const sleeve=new T.Color(p.team===0?"#151c2b":kit);
+    const rgb=new Float32Array(nv*3),hasSleeve=p.sleeve===0||p.sleeve===1;
+    for(let i=0;i<nv;i++){
+      const k=i*3,x=coords[k],y=coords[k+1];
+      const under=clamp((0.665-y)*4)*clamp((.23-Math.abs(x))*7);
+      const ink=color.clone().multiplyScalar(1-.23*under);
+
+      rgb.set(ink.toArray(),k);
+    }
+    g.setAttribute("color",new T.BufferAttribute(rgb,3));
+    const m=standard("#ffffff",{vertexColors:true,roughness:.64,side:T.DoubleSide});
+    if(hasSleeve){
+      // Use coordinates in the reference pose to make the cuff stay put as the elbow bends.
+      m.onBeforeCompile=shader=>{
+        shader.uniforms.sleeveColor={value:sleeve};
+        shader.vertexShader="varying vec3 restArm;\n"+shader.vertexShader
+          .replace("#include <begin_vertex>","#include <begin_vertex>\n restArm=position;");
+        shader.fragmentShader="varying vec3 restArm;\nuniform vec3 sleeveColor;\n"+shader.fragmentShader
+          .replace("#include <color_fragment>",`#include <color_fragment>
+            float top=restArm.y+.85*(restArm.x+.298);
+            float bottom=restArm.y+.38*(restArm.x+.542)-.45*(restArm.z-.17);
+            float mask=(1.-smoothstep(.401,.404,top))*smoothstep(.188,.191,bottom)*(1.-smoothstep(-.247,-.218,restArm.x));
+            float weave=.91+.055*sin(865.*restArm.y);
+            float seam=1.-smoothstep(.001,.002,abs(top-.394));
+            diffuseColor.rgb=mix(diffuseColor.rgb,sleeveColor*weave+vec3(.024*seam),mask);`);
+      };
+      m.customProgramCacheKey=()=>"courtline-sleeve";
+    }
+    this.bones=Array.from({length:7},()=>new T.Bone());
+    const rig=new T.Skeleton(this.bones);
+    this.mesh=new T.SkinnedMesh(g,m);
+    this.mesh.bind(rig,new T.Matrix4());this.mesh.bindMode=T.DetachedBindMode;
+    this.mesh.castShadow=true;this.mesh.receiveShadow=true;this.mesh.frustumCulled=false;
+    this.mesh.matrixAutoUpdate=false;
+    root.add(this.mesh);
+    this.width=(1+(p.build??0)*.72)*p.frame;
+  }
+  body(base,hip,q){
+    this.mesh.matrix.copy(base);this.mesh.matrixWorldNeedsUpdate=true;
+    this.bones[0].matrixWorld.compose(hip,q,vec(this.width,1,this.width));
+  }
+  arm(side,shoulder,elbow,hand,contact){
+    const off=side<0?1:4;
+    const [a,b,c,d]=bases[side<0?0:1];
+    const wrist=contact?.wrist||vec().lerpVectors(elbow,hand,.755);
+    const tip=vec().lerpVectors(elbow,hand,1.263);
+    const palm=contact?palmFrame(contact.dir,contact.normal)
+      .multiply(palmRest[side<0?0:1]).scale(vec(.96,.88,.93)).setPosition(wrist)
+      .multiply(new T.Matrix4().makeTranslation(-c.x,-c.y,-c.z)):orient(c,d,wrist,tip,1);
+    for(const [i,m] of [
+      [0,orient(a,b,shoulder,elbow,this.width)],
+      [1,orient(b,c,elbow,wrist,this.width)],
+      [2,palm]
+    ])this.bones[off+i].matrixWorld.copy(m);
+  }
+}

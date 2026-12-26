@@ -1,0 +1,26 @@
+{
+  "name": "courtline-27",
+  "version": "1.0.0",
+  "description": "Courtline 27 | 巅峰球场 • 3D 篮球与王朝经营",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "play": "node scripts/serve.mjs",
+    "desktop": "npm run build && powershell.exe -NoProfile -ExecutionPolicy Bypass -File desktop/build.ps1",
+    "smoke": "node tests/smoke.mjs",
+    "full-match": "node tests/full-match.mjs",
+    "models": "node tests/models.mjs",
+    "balance": "node scripts/balance.mjs"
+  },
+  "dependencies": {
+    "@fontsource/anton": "6.0.0",
+    "@fontsource/barlow-condensed": "6.0.0",
+    "three": "0.180.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.10",
+    "playwright-core": "1.56.1"
+  }
+}

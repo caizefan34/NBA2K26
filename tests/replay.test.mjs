@@ -1,0 +1,44 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {Match,DT} from "../src/simulation.js";
+import {snap,sample,Replay,REPLAY_FRAMES} from "../src/replay.js";
+
+test("frame interpolation, bidirectional seeking and camera changes leave live state untouched",()=>{
+  const options={n:1,players:1,practice:true,seed:7424};
+  const game=new Match(options),control=new Match(options),frames=[];
+  const run=(input)=>{game.step([input,{}]);control.step([input,{}]);frames.push(snap(game))};
+  for(let i=0;i<25;i++)run({x:1,z:-.65});
+  for(let i=0;i<41;i++)run({shoot:true});
+  for(let i=0;i<108;i++)run({});
+  const saved=JSON.stringify(frames);
+  const r=new Replay(frames,true,false);
+  r.step(DT*2.5);assert.equal(r.at,1.5);
+  const a=r.frame;
+  assert.ok(Math.abs(a.ball.y-(frames[1].ball.y+frames[2].ball.y)*.5)<1e-9);
+  assert.equal(a.units[0],a.all[0]);
+  assert.notEqual(a.units[0],game.units[0]);
+  r.seek(100);assert.equal(r.playing,false);
+  r.changeSpeed();assert.equal(r.speed,1);
+  r.step(4);assert.equal(r.at,100);
+  r.camera=2;r.seek(10000);assert.equal(r.at,r.end);
+  r.toggle();assert.equal(r.at,0);assert.equal(r.playing,true);
+  assert.equal(r.step(6),true);
+  r.seek(-40);assert.equal(r.progress,0);
+  assert.equal(JSON.stringify(frames),saved);
+  assert.deepEqual(snap(game),snap(control));
+  for(let i=0;i<35;i++)run({shoot:true});
+  for(let i=0;i<140;i++)run({});
+  assert.deepEqual(game.shots,control.shots);
+  assert.deepEqual(game.score,control.score);
+  assert.deepEqual(game.history,control.history);
+  assert.equal((REPLAY_FRAMES-1)*DT,6);
+});
+test("teleports are not interpolated through the court and angles wrap on the short arc",()=>{
+  const m=new Match({seed:64,n:3});
+  const first=snap(m);
+  first.all[1].angle=3.13;m.all[1].angle=-3.13;
+  const second=snap(m);
+  assert.ok(Math.abs(sample([first,second],.5).all[1].angle-Math.PI)<1e-6);
+  m.reset(1);const third=snap(m);
+  assert.equal(sample([first,third],.96),first);
+});

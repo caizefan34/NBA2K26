@@ -1,55 +1,36 @@
-/** 王朝模式存档 — localStorage 多槽位 */
-
+/** Five manual slots share the original key. Autosaves have a separate slot. */
 const SAVE_KEY = "nba_dynasty_saves_v1";
 const MAX_SLOTS = 5;
 
 const DynastySave = {
   listSlots() {
-    try {
-      const raw = localStorage.getItem(SAVE_KEY);
-      return raw ? JSON.parse(raw) : {};
-    } catch {
-      return {};
-    }
+    try { return JSON.parse(localStorage.getItem(SAVE_KEY) || "{}") || {}; }
+    catch { return {}; }
   },
 
-  getSlot(n) {
-    const all = this.listSlots();
-    return all[`slot_${n}`] || null;
+  getSlot(n) { return this.listSlots()[`slot_${n}`] || null; },
+
+  buildMeta(s) {
+    const t = s.league[s.userTeamId];
+    return { teamId:t.id, teamName:`${t.city} ${t.name}`, season:s.season, week:s.week,
+      phase:s.phase, record:`${t.wins}-${t.losses}`, championships:s.championships || 0,
+      savedAt:new Date().toISOString() };
   },
 
-  buildMeta(state) {
-    const t = state.league[state.userTeamId];
-    const meta = TEAMS.find(x => x.id === state.userTeamId);
-    return {
-      teamId: state.userTeamId,
-      teamName: `${meta.city}${meta.name}`,
-      season: state.season,
-      week: state.week,
-      phase: state.phase,
-      record: `${t.wins}-${t.losses}`,
-      championships: state.championships || 0,
-      savedAt: new Date().toISOString(),
-    };
+  payload(state) {
+    const copy = {...state, decisions:state.decisions.map(({kind,playerId,eventId}) => ({kind,playerId,eventId}))};
+    return { meta:this.buildMeta(state), state:copy };
   },
 
   save(slot, state) {
-    const all = this.listSlots();
-    const payload = {
-      meta: this.buildMeta(state),
-      state: JSON.parse(JSON.stringify(state)),
-    };
-    payload.state.decisions = [];
+    if (!Number.isInteger(slot) || slot<0 || slot>MAX_SLOTS) throw new Error("存档槽位无效");
+    const all = this.listSlots(), payload = this.payload(state);
     all[`slot_${slot}`] = payload;
     localStorage.setItem(SAVE_KEY, JSON.stringify(all));
     return payload.meta;
   },
 
-  load(slot) {
-    const data = this.getSlot(slot);
-    if (!data?.state) return null;
-    return data.state;
-  },
+  load(slot) { return this.getSlot(slot)?.state || null; },
 
   delete(slot) {
     const all = this.listSlots();
@@ -57,18 +38,24 @@ const DynastySave = {
     localStorage.setItem(SAVE_KEY, JSON.stringify(all));
   },
 
-  exportJson(state) {
-    const payload = { meta: this.buildMeta(state), state: JSON.parse(JSON.stringify(state)) };
-    payload.state.decisions = [];
-    return JSON.stringify(payload, null, 2);
-  },
+  exportJson(state) { return JSON.stringify(this.payload(state), null, 2); },
 
   importJson(str) {
-    const data = JSON.parse(str);
-    if (!data.state?.league || !data.state?.userTeamId) throw new Error("无效存档格式");
-    return data.state;
+    const s = JSON.parse(str, (key,value) => {
+      if (typeof value === "string" && /[<>"]/.test(value)) throw new Error("存档中包含无法显示的字符");
+      return value;
+    })?.state;
+    if (!s || !TEAMS.some(t=>t.id===s.userTeamId) || !Number.isInteger(s.season) ||
+      !["regular","playoffs"].includes(s.phase) || !Array.isArray(s.freeAgents) ||
+      !Array.isArray(s.draftProspects) || !Array.isArray(s.log) ||
+      !TEAMS.every(t => {
+        const team = s.league?.[t.id];
+        return team?.id===t.id && team.coach?.bonus && team.arena && Number.isFinite(team.cash)
+          && Array.isArray(team.roster) && team.roster.length && team.roster.every(p =>
+            typeof p.id==="string" && typeof p.name==="string" && [p.off,p.ovr,p.def,p.salary].every(Number.isFinite));
+      }) || (s.phase==="playoffs" && !s.playoffs?.east?.R1)) throw new Error("请选择有效的王朝 JSON 存档");
+    return s;
   },
 };
-
 window.DynastySave = DynastySave;
 window.MAX_SLOTS = MAX_SLOTS;

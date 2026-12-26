@@ -7,6 +7,11 @@ const UI = {
 
   init() {
     this.renderTicker();
+    document.getElementById("gm-back").onclick = () => window.Courtline.home();
+    document.getElementById("gm-select").onclick = () => this.teamMenu();
+    document.getElementById("btn-coach-match").onclick = () => window.Courtline.dynasty(this.engine,true);
+    document.getElementById("btn-play-match").onclick = () => window.Courtline.dynasty(this.engine);
+    document.getElementById("btn-gm-lineup").onclick = () => window.Courtline.rotation(this.engine);
     this.renderSnapshot();
     this.renderTeamPicker();
     this.renderSaveSlots("save-slots-start", true);
@@ -15,6 +20,13 @@ const UI = {
     this.bindGameActions();
     this.bindSave();
     this.bindScheduleFilters();
+  },
+
+  teamMenu() {
+    document.getElementById("screen-game").classList.remove("active");
+    document.getElementById("screen-start").classList.add("active");
+    this.renderSaveSlots("save-slots-start", true);
+    document.getElementById("manager").scrollTop = 0;
   },
 
   bindScheduleFilters() {
@@ -36,36 +48,39 @@ const UI = {
   renderSnapshot() {
     const el = document.getElementById("league-snapshot");
     el.innerHTML = `
-      <li>东部冠军：<strong>纽约尼克斯</strong>（横扫骑士，11连胜）</li>
-      <li>西部决赛：<strong>雷霆 3-2 马刺</strong>（G6 5/28 马刺主场）</li>
-      <li>总决赛：<strong>6月3日</strong>开打，西区冠军主场优先后</li>
-      <li>雷霆 ${PLAYOFF_REAL.west.series.split(" ")[0]}${PLAYOFF_REAL.west.series.split(" ")[1]} · SGA 32分 G5</li>
-      <li>文班亚马 G4 33分 · 马刺 103-82 扳平</li>
-    `;
+      <li>NBA 名单 <strong>${NBA_SNAPSHOT.date}</strong> · 30 队，共 529 名球员。</li>
+      <li>年薪按百万美元显示。<strong>*</strong> 为估算，合同年限、能力和事件均属游戏模拟。</li>
+      <li>薪资帽 $${CBA.salaryCap}M，奢侈税线 $${CBA.luxuryTax}M。</li>
+      <li>模拟名单最多 20 人，包含候补与短约。训练和团建每周各限一次。</li>
+      <li>赛程重排，赛季从 0 胜 0 负开始。实战造型由球队与位置决定。</li>`;
   },
 
   renderTeamPicker(conf = "all") {
     const box = document.getElementById("team-picker");
     box.innerHTML = "";
     TEAMS.filter(t => conf === "all" || t.conf === conf).forEach(t => {
-      const div = document.createElement("div");
+      const div = document.createElement("button");
       div.className = "team-card" + (this.selectedTeam === t.id ? " selected" : "");
       div.dataset.id = t.id;
-      div.innerHTML = `<div class="abbr">${t.id}</div><div class="name">${t.city} ${t.name}</div>`;
+      const club=window.Courtline.club(t.id);
+      div.style.setProperty("--team",club.color);
+      div.style.setProperty("--trim",club.trim);
+      div.innerHTML = `<div class="abbr">${t.id}</div><div class="name">${club.city}${club.name}</div>`;
       div.onclick = () => {
         this.selectedTeam = t.id;
         document.querySelectorAll(".team-card").forEach(c => c.classList.remove("selected"));
         div.classList.add("selected");
         document.getElementById("btn-start-game").disabled = false;
+        document.getElementById("btn-start-game").textContent = club.name+"　·　开启新王朝　›";
       };
       box.appendChild(div);
     });
   },
 
   bindStart() {
-    document.querySelectorAll(".filter-btn").forEach(btn => {
+    document.querySelectorAll("[data-conf]").forEach(btn => {
       btn.onclick = () => {
-        document.querySelectorAll(".filter-btn").forEach(b => b.classList.remove("active"));
+        document.querySelectorAll("[data-conf]").forEach(b => b.classList.remove("active"));
         btn.classList.add("active");
         this.renderTeamPicker(btn.dataset.conf);
       };
@@ -74,6 +89,9 @@ const UI = {
       if (!this.selectedTeam) return;
       this.engine = new GameEngine();
       this.engine.newGame(this.selectedTeam);
+      this.tradeSelection.mine.clear();this.tradeSelection.theirs.clear();
+      document.querySelector('[data-tab="dashboard"]').click();
+      document.getElementById("manager").scrollTop=0;
       document.getElementById("screen-start").classList.remove("active");
       document.getElementById("screen-game").classList.add("active");
       this.renderAll();
@@ -98,7 +116,7 @@ const UI = {
     };
     document.getElementById("btn-broadcast-game").onclick = () => {
       const r = this.engine.simNextUserGame();
-      this.showBroadcast(r.broadcast, r.scheduleGame);
+      if(r)this.showBroadcast(r.broadcast, r.scheduleGame);
       this.renderAll();
     };
     document.getElementById("btn-sim-playoffs").onclick = () => {
@@ -124,11 +142,8 @@ const UI = {
 
   bindSave() {
     document.getElementById("btn-save-game").onclick = () => {
-      const slot = prompt("存到槽位 (1-5)", "1");
-      if (!slot || !this.engine?.state) return;
-      const meta = DynastySave.save(+slot, this.engine.state);
-      this.showDialog(`已存档：${meta.teamName} ${meta.record} · 第${meta.season}季`);
-      this.renderSaveSlots("save-slots-start", true);
+      this.renderSaveSlots("save-slots-ingame", false);
+      document.getElementById("save-dialog").showModal();
     };
     document.getElementById("btn-load-menu").onclick = () => {
       this.renderSaveSlots("save-slots-ingame", false);
@@ -142,9 +157,9 @@ const UI = {
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
       a.download = `nba-dynasty-${Date.now()}.json`;
-      a.click();
+      a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
     };
-    document.getElementById("import-save-file").onchange = (e) => {
+    document.getElementById("start-import").onchange = document.getElementById("import-save-file").onchange = (e) => {
       const file = e.target.files[0];
       if (!file) return;
       const reader = new FileReader();
@@ -157,13 +172,16 @@ const UI = {
           this.showDialog("导入失败：" + err.message);
         }
       };
-      reader.readAsText(file);
+      reader.readAsText(file); e.target.value="";
     };
   },
 
   loadGameState(state) {
     this.engine = new GameEngine();
     this.engine.loadState(state);
+    this.tradeSelection.mine.clear();this.tradeSelection.theirs.clear();
+    document.querySelector('[data-tab="dashboard"]').click();
+    document.getElementById("manager").scrollTop=0;
     this.selectedTeam = state.userTeamId;
     document.getElementById("screen-start").classList.remove("active");
     document.getElementById("screen-game").classList.add("active");
@@ -175,26 +193,28 @@ const UI = {
     if (!box) return;
     const slots = DynastySave.listSlots();
     box.innerHTML = "";
-    for (let i = 1; i <= MAX_SLOTS; i++) {
+    for (let i = 0; i <= MAX_SLOTS; i++) {
       const data = slots[`slot_${i}`];
       const div = document.createElement("div");
       div.className = "save-slot" + (data ? " filled" : "");
       if (data) {
         const m = data.meta;
         div.innerHTML = `
-          <strong>槽位 ${i}</strong>
+          <strong>${i===0?"自动存档":"槽位 "+i}</strong>
           <span>${m.teamName} · ${m.record}</span>
-          <span class="save-meta">第${m.season}季 第${m.week}周 · 🏆${m.championships} · ${new Date(m.savedAt).toLocaleString("zh-CN")}</span>
+          <span class="save-meta">${m.season} 赛季 第${m.week}周 · 🏆${m.championships} · ${new Date(m.savedAt).toLocaleString("zh-CN")}</span>
           <div class="save-btns">
             <button class="btn-secondary btn-sm" data-action="load" data-slot="${i}">读档</button>
-            ${onStartScreen ? "" : `<button class="btn-secondary btn-sm" data-action="save" data-slot="${i}">覆盖</button>`}
-            <button class="btn-secondary btn-sm" data-action="del" data-slot="${i}">删除</button>
+            ${onStartScreen || !i ? "" : `<button class="btn-secondary btn-sm" data-action="save" data-slot="${i}">覆盖</button>`}
+            ${i?`<button class="btn-secondary btn-sm" data-action="del" data-slot="${i}">删除</button>`:""}
           </div>`;
       } else {
-        div.innerHTML = `<strong>槽位 ${i}</strong><span class="save-meta">空</span>`;
+        if(i===0 || onStartScreen)continue;
+        div.innerHTML = `<strong>槽位 ${i}</strong><span class="save-meta">空</span><button class="btn-secondary btn-sm" data-action="save" data-slot="${i}">保存</button>`;
       }
       box.appendChild(div);
     }
+    if(!box.childElementCount&&onStartScreen)box.innerHTML=`<p class="slot-empty">暂无本地存档，开局后自动保存。</p>`;
     box.querySelectorAll("button").forEach(btn => {
       btn.onclick = () => {
         const slot = +btn.dataset.slot;
@@ -204,7 +224,9 @@ const UI = {
           this.loadGameState(state);
           document.getElementById("save-dialog")?.close();
         } else if (btn.dataset.action === "save" && this.engine?.state) {
-          DynastySave.save(slot, this.engine.state);
+          if (DynastySave.getSlot(slot) && !confirm("覆盖槽位 "+slot+" 的旧存档？"))return;
+          try{ DynastySave.save(slot, this.engine.state); }
+          catch {return this.showDialog("存储空间不足，请导出 JSON 保留进度。");}
           this.showDialog(`已保存到槽位 ${slot}`);
           this.renderSaveSlots(containerId, onStartScreen);
         } else if (btn.dataset.action === "del") {
@@ -222,14 +244,22 @@ const UI = {
     const t = this.engine.userTeam();
     const meta = TEAMS.find(x => x.id === s.userTeamId);
 
-    document.getElementById("nav-team").textContent = `${meta.id} · ${meta.city}${meta.name}`;
-    document.getElementById("nav-season").textContent = `${s.season}-${String(s.season + 1).slice(2)} | 第${s.week}周 | ${s.phase === "playoffs" ? "季后赛" : "常规赛/休赛期"} | ${s.day}`;
+    const club=window.Courtline.club(meta.id);
+    document.getElementById("manager").style.setProperty("--gm-team",club.color);
+    document.getElementById("manager").style.setProperty("--gm-trim",club.trim);
+    document.getElementById("nav-team").textContent = `${meta.id} · ${club.city}${club.name}`;
+    document.getElementById("nav-season").textContent = `${s.season}-${String(s.season + 1).slice(2)} | ${s.phase === "playoffs" ? "季后赛" : "常规赛 "+s.gamesPlayed+"/82"} | ${s.day}`;
     document.getElementById("res-rings").textContent = s.championships || 0;
     document.getElementById("res-cash").textContent = t.cash.toFixed(1);
     document.getElementById("res-fans").textContent = Math.round(t.fans);
     document.getElementById("res-media").textContent = Math.round(t.media);
 
-    document.getElementById("game-news").textContent = pick(LEAGUE_NEWS);
+    document.getElementById("game-news").textContent = window.Courtline.localText(s.log[0]?.msg || (typeof s.log[0]==="string" ? s.log[0] : LEAGUE_NEWS[0]));
+    try{ DynastySave.save(0,s); }
+    catch{ document.getElementById("game-news").textContent="自动保存失败，请导出 JSON 保留进度。"; }
+    document.getElementById("btn-train").disabled=t.cash<0.5||t.trained===s.week;
+    document.getElementById("btn-team-building").disabled=t.cash<1||t.bonded===s.week;
+    document.getElementById("btn-rest").disabled=!!t.rest;
 
     this.renderDashboard();
     this.renderRoster();
@@ -278,13 +308,13 @@ const UI = {
     `;
 
     document.getElementById("dash-log").innerHTML = s.log.slice(0, 12).map(l =>
-      `<p class="${typeof l === "object" ? l.cls : ""}">${typeof l === "object" ? l.msg : l}</p>`
+      `<p class="${typeof l === "object" ? l.cls : ""}">${window.Courtline.localText(typeof l === "object" ? l.msg : l)}</p>`
     ).join("");
 
     document.getElementById("dash-decisions").innerHTML = s.decisions.length
       ? s.decisions.map((d, di) => `
         <div class="decision-card">
-          <strong>${d.title}</strong>
+          <strong>${window.Courtline.localText(d.title)}</strong>
           <div>${d.options.map((o, oi) => `<button class="btn-secondary" data-di="${di}" data-oi="${oi}">${o.label}</button>`).join("")}</div>
         </div>`).join("")
       : "<p style='color:var(--muted)'>暂无待办 — 继续模拟赛季</p>";
@@ -339,8 +369,17 @@ const UI = {
       }
     } else poCard.style.display = "none";
 
-    document.getElementById("btn-sim-playoffs").style.display = inPo ? "block" : "none";
-    document.getElementById("btn-sim-week").textContent = inPo ? "模拟季后赛一周" : "模拟下一周 (7场)";
+    const game=this.engine.nextGame();
+    const opponent=game ? s.league[game.home===s.userTeamId?game.away:game.home] : null;
+    document.getElementById("gm-next").textContent=game ? `${game.roundLabel} · 第 ${game.gameNum} 场  /  ${game.home===s.userTeamId?"主场":"客场"} vs ${opponent.name}` : "本轮暂无比赛，可推进至下个比赛日。";
+    const previous=s.previousGame;
+    document.getElementById("gm-recent").textContent=previous?
+      `上场  ·  ${previous.awayId}  ${previous.awayScore} – ${previous.homeScore}  ${previous.homeId}`:"记录球队每场表现，查看球员场均数据。";
+    document.getElementById("btn-play-match").disabled=!game;
+    document.getElementById("btn-coach-match").disabled=!game;
+    document.getElementById("btn-broadcast-game").disabled=!game;
+    document.getElementById("btn-sim-playoffs").style.display = "none";
+    document.getElementById("btn-sim-week").textContent = inPo ? "模拟下个比赛日" : "模拟至本周结束（"+Math.min(3-s.gamesPlayed%3,82-s.gamesPlayed)+" 场）";
     if (inPo) document.getElementById("btn-sim-week").onclick = () => {
       this.engine.simPlayoffRound();
       this.renderAll();
@@ -364,21 +403,23 @@ const UI = {
   renderRoster() {
     const t = this.engine.userTeam();
     const tbody = document.querySelector("#roster-table tbody");
-    tbody.innerHTML = t.roster.sort((a, b) => b.ovr - a.ovr).map(p => `
+    const rotation = window.Courtline.rotationIds(t);
+    tbody.innerHTML = [...t.roster].sort((a, b) => b.ovr - a.ovr).map(p => `
       <tr>
-        <td><div class="player-cell"><div class="player-avatar">${p.pos}</div>${p.name}</div></td>
+        <td><div class="player-cell">${window.Courtline.gmHead(p)}<button class="gm-player" data-card="${p.id}">${window.Courtline.gmLabel(p)}${rotation.includes(p.id)?" <small>首发</small>":""}</button></div></td>
         <td>${p.pos}</td><td>${p.age}</td><td><strong>${p.ovr}</strong></td>
         <td>${p.off}</td><td>${p.def}</td><td>${p.morale}</td>
-        <td style="font-size:0.75rem">${p.agent ? `${p.agent.name}<br><span style="color:var(--muted)">${p.agent.type}</span>` : "—"}</td>
+        <td style="font-size:0.75rem">${p.agent ? `${p.agent.name}<br><span style="color:var(--muted)">${({greedy:"薪资优先",loyal:"忠诚",media:"重视媒体",demanding:"要求严格"})[p.agent.type]||p.agent.type}</span>` : "—"}</td>
         <td class="${p.injury ? "injury-badge" : "healthy"}">${p.injury ? `${p.injury.type} (${p.injury.weeks}周)` : "健康"}</td>
-        <td>$${p.salary.toFixed(1)}</td><td>${p.yearsLeft}年</td>
+        <td title="${p.realSalary?'公开年薪（百万美元）':'游戏估算年薪（百万美元）'}">$${p.salary.toFixed(1)}${p.realSalary?"":"*"}</td><td>${p.yearsLeft}年</td>
         <td><button class="btn-secondary btn-sm release-btn" data-id="${p.id}">裁掉</button></td>
       </tr>`).join("");
 
+    tbody.querySelectorAll("[data-card]").forEach(btn=>btn.onclick=()=>window.Courtline.gmCard(this.engine,btn.dataset.card));
     tbody.querySelectorAll(".release-btn").forEach(btn => {
       btn.onclick = () => {
-        if (confirm("确定裁掉该球员？需支付50%剩余工资")) {
-          this.engine.releasePlayer(btn.dataset.id);
+        if (confirm("确定裁掉该球员？需支付50%本季年薪")) {
+          if(this.engine.releasePlayer(btn.dataset.id)===false)return this.showDialog("至少保留 5 名健康球员。");
           this.renderAll();
         }
       };
@@ -390,7 +431,7 @@ const UI = {
     const t = this.engine.userTeam();
     document.getElementById("finance-panel").innerHTML = `
       <div class="finance-item">
-        <h4>2025-26 CBA 阈值</h4>
+        <h4>2026–27 CBA 阈值</h4>
         <p>薪资帽：$${CBA.salaryCap}M</p>
         <p>奢侈税线：$${CBA.luxuryTax}M</p>
         <p>第一围裙：$${CBA.firstApron}M</p>
@@ -425,11 +466,13 @@ const UI = {
       : "交易需薪资基本匹配（差额 ≤ $5M）";
 
     const sel = document.getElementById("trade-partner");
+    const previous=sel.value;
     sel.innerHTML = TEAMS.filter(t => t.id !== s.userTeamId)
       .map(t => `<option value="${t.id}">${t.id} ${t.name}</option>`).join("");
 
+    if(previous&&previous!==s.userTeamId)sel.value=previous;
     const partnerId = sel.value || TEAMS.find(t => t.id !== s.userTeamId).id;
-    sel.onchange = () => { this.tradeSelection.theirs.clear(); this.renderTradePools(partnerId); };
+    sel.onchange = () => { this.tradeSelection.theirs.clear(); this.renderTradePools(sel.value); };
 
     this.renderTradePools(partnerId);
   },
@@ -440,6 +483,9 @@ const UI = {
     const myBox = document.getElementById("trade-my-offer");
     const theirBox = document.getElementById("trade-their-offer");
 
+    for(const [key,team] of [["mine",me],["theirs",them]]){
+      for(const id of this.tradeSelection[key])if(!team.roster.some(p=>p.id===id))this.tradeSelection[key].delete(id);
+    }
     myBox.innerHTML = me.roster.map(p => this.tradeChip(p, "mine")).join("");
     theirBox.innerHTML = them.roster.map(p => this.tradeChip(p, "theirs")).join("");
 
@@ -461,7 +507,7 @@ const UI = {
 
   tradeChip(p, side) {
     const sel = this.tradeSelection[side].has(p.id) ? " selected" : "";
-    return `<div class="trade-chip${sel}" data-id="${p.id}"><span>${p.name} (${p.ovr})</span><span>$${p.salary.toFixed(1)}M</span></div>`;
+    return `<div class="trade-chip${sel}" data-id="${p.id}"><span>${window.Courtline.gmLabel(p)} (${p.ovr})</span><span title="${p.realSalary?'公开年薪':'游戏估算年薪'}">$${p.salary.toFixed(1)}M${p.realSalary?"":"*"}</span></div>`;
   },
 
   doTrade() {
@@ -482,7 +528,7 @@ const UI = {
         <p>期望：$${fa.ask}M/年起</p>
         <div class="slider-row">
           <label>报价 ($M/年)</label>
-          <input type="range" min="${fa.ask - 5}" max="${fa.ask + 15}" value="${fa.ask}" id="sal-${fa.id}" />
+          <input type="range" min="${Math.max(1,fa.ask-5)}" max="${fa.ask + 15}" value="${fa.ask}" id="sal-${fa.id}" />
           <span id="sal-val-${fa.id}">${fa.ask}</span>
         </div>
         <button class="btn-primary fa-sign" data-id="${fa.id}">签约 (2年)</button>
@@ -505,8 +551,12 @@ const UI = {
 
   renderDraft() {
     const t = this.engine.userTeam();
-    const pick = t.picks[0];
-    document.getElementById("draft-info").textContent = `你的 ${pick.year} 首轮签：约第 ${pick.pick} 顺位`;
+    const pick = t.picks.find(p=>p.year===this.engine.state.season+1);
+    if(!pick || !this.engine.state.draftProspects.length || t.roster.length>=ROSTER_LIMIT){
+      document.getElementById("draft-info").textContent=!pick?"本季首轮签已使用。":t.roster.length>=ROSTER_LIMIT?"名单已满，请先腾出位置。":"已用完本地新秀候选名单。";
+      document.getElementById("draft-board").replaceChildren();return;
+    }
+    document.getElementById("draft-info").textContent = `你的 ${pick.year} 首轮签：模拟第 ${pick.pick} 顺位 · 候选取自 2027 新秀观察名单，非真实选秀结果`;
     document.getElementById("draft-board").innerHTML = this.engine.state.draftProspects.map(p => `
       <div class="fa-card" style="margin-bottom:0.5rem">
         <h4>${p.name}</h4>
@@ -530,7 +580,7 @@ const UI = {
         <p>容量：${t.arena.capacity.toLocaleString()} 座</p>
         <p>平均票价：$${t.arena.ticketPrice}</p>
         <p>升级次数：${t.arena.upgrades}</p>
-        <p>预估主场单场上座收入：$${(t.arena.capacity * t.arena.ticketPrice * 0.001 * t.fans / 80).toFixed(2)}M</p>
+        <p>预估主场单场上座收入：$${(t.arena.capacity * t.arena.ticketPrice * Math.min(1,t.fans / 80) / 1e6).toFixed(2)}M</p>
       </div>
       <div class="finance-item">
         <h4>商业投资</h4>
@@ -598,7 +648,7 @@ const UI = {
           const hot = c.level >= 80 ? " chem-hot" : "";
           return `<div class="chem-card${hot}">
             <h4>${c.label}</h4>
-            <p>${a.name} + ${b.name}</p>
+            <p>${window.Courtline.gmLabel(a)} + ${window.Courtline.gmLabel(b)}</p>
             <div class="bar-row"><div class="bar"><div class="fill" style="width:${c.level}%"></div></div><span>${c.level}</span></div>
             <p style="font-size:0.75rem;color:var(--muted)">默契≥70时 +${c.bonus} 战力</p>
           </div>`;
@@ -609,7 +659,7 @@ const UI = {
       .filter(l => (typeof l === "object" ? l.msg : l).includes("经纪人"))
       .slice(0, 8);
     document.getElementById("agent-feed").innerHTML = agentLogs.length
-      ? agentLogs.map(l => `<p>${typeof l === "object" ? l.msg : l}</p>`).join("")
+      ? agentLogs.map(l => `<p>${window.Courtline.localText(typeof l === "object" ? l.msg : l)}</p>`).join("")
       : "<p style='color:var(--muted)'>暂无经纪人事件 — 继续推进赛季</p>";
   },
 
@@ -688,7 +738,7 @@ const UI = {
         <td>${g.roundLabel}</td>
         <td>G${g.gameNum}</td>
         <td>${match}</td>
-        <td>${isUser ? userLoc : (g.home === g.home ? "—" : "")}</td>
+        <td>${isUser ? userLoc : ("—")}</td>
         <td>${g.tv || "—"}</td>
         <td>${g.score || "—"}</td>
         <td>${status}</td>
@@ -708,10 +758,10 @@ const UI = {
       <div class="sb-mid">FINAL</div>
       <div class="sb-team"><span>${b.homeName}</span><strong>${b.totalH}</strong></div>`;
     document.getElementById("broadcast-quarters").innerHTML = b.quarters.map(q =>
-      `<span>Q${q.q}: ${q.away}-${q.home}</span>`
+      `<span>${q.q>4 ? "OT"+(q.q-4) : "Q"+q.q}　${q.away}–${q.home}</span>`
     ).join("");
     document.getElementById("broadcast-feed").innerHTML = b.lines
-      .map((line, i) => `<p class="bc-line" style="animation-delay:${i * 0.05}s">${line}</p>`)
+      .map((line, i) => `<p class="bc-line" style="animation-delay:${i * 0.05}s">${window.Courtline.localText(line)}</p>`)
       .join("");
     document.getElementById("broadcast-dialog").showModal();
   },
@@ -721,7 +771,7 @@ const UI = {
     const box = document.getElementById("playoff-bracket");
     const label = document.getElementById("playoff-round-label");
     if (!po) {
-      label.textContent = "常规赛结束后生成完整 bracket";
+      label.textContent = "常规赛结束后生成对阵表";
       box.innerHTML = "<p class='hint'>尚未进入季后赛</p>";
       return;
     }
@@ -790,15 +840,13 @@ const UI = {
       renderTable(st.east, "东部") + renderTable(st.west, "西部");
 
     this.renderPlayoffBracket();
+    const s=this.engine.state;
+    const historic=s.legacyTable?.find(t=>t[0]===uid);
     document.getElementById("playoff-real-note").innerHTML = `
       <div class="bracket-round">
-        <p>东决：尼克斯 4-0 骑士 · 路径 4-2 老鹰 → 4-0 76人</p>
-        <p>西决：${PLAYOFF_REAL.west.series} · ${PLAYOFF_REAL.west.game6}</p>
-        <p>${PLAYOFF_REAL.west.note}</p>
-      </div>
-      <div class="bracket-round">
-        <p>你的战绩：${this.engine.userTeam().wins}-${this.engine.userTeam().losses}</p>
-        <p>${this.engine.isUserInPlayoffs() ? "✅ 季后赛席位" : "❌ 未进前八"}</p>
+        <p>名单来源　${s.rosterDate||"原版存档"}　·　战绩与球员成长为本地模拟</p>
+        ${historic?`<p>旧版战绩 ${historic[1]}–${historic[2]}</p>`:""}
+        ${s.archive.map(v=>`<p>${v.season}–${String(v.season+1).slice(2)}　${v.wins}–${v.losses}　冠军　${s.league[v.championId]?.name||"—"}</p>`).join("")}
       </div>`;
   },
 

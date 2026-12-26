@@ -1,0 +1,86 @@
+// Optional real-time end-to-end run. Plays the first side with regular keyboard events.
+// Does not alter the clock, score, simulation speed, team control or match state.
+import {chromium} from "playwright-core";
+import assert from "node:assert/strict";
+import {existsSync,mkdirSync} from "node:fs";
+import {resolve,join} from "node:path";
+import {pathToFileURL} from "node:url";
+const executablePath=[process.env.CHROME_PATH, "C:/Program Files/Google/Chrome/Application/chrome.exe",
+  "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe","/usr/bin/google-chrome","/usr/bin/chromium",
+  "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"].find(p=>p&&existsSync(p));
+if(!executablePath)throw Error("Set CHROME_PATH");
+const browser=await chromium.launch({headless:true,executablePath,args:["--enable-webgl","--enable-unsafe-swiftshader"]});
+const capture=process.env.CAPTURE_DIR;
+if(capture)mkdirSync(capture,{recursive:true});
+try{
+ const p=await browser.newPage({viewport:{width:1280,height:720}});
+ const errors=[];
+ p.on("pageerror",e=>{errors.push(String(e));console.error(e)});
+ p.on("console",m=>{if(m.type()==="error"){errors.push(m.text());console.error(m.text().slice(0,300))}});
+ await p.addInitScript(()=>localStorage.setItem("cl27-settings",JSON.stringify({photos:false,volume:0,quality:1})));
+ await p.goto(process.env.GAME_URL||pathToFileURL(resolve("index.html")).href);
+ const act=id=>p.locator(`[data-do="${id}"]:not([inert] *)`).first().click();
+ await act("quick");await act("tip");
+ await p.waitForFunction(()=>window.Courtline?.match?.elapsed>0);
+ let last=0,printed=0,hits=0,held=new Set();
+ const start=Date.now();
+ const update=async keys=>{
+  for(const k of held)if(!keys.includes(k))await p.keyboard.up(k);
+  for(const k of keys)if(!held.has(k)){await p.keyboard.down(k);hits++}
+  held=new Set(keys);
+ };
+ while(Date.now()-start<540000){
+  const s=await p.evaluate(()=>{
+    const a=window.Courtline,m=a.match,p=m.units[0],o=m.owner;
+    return {phase:m.phase,period:m.period,time:m.time,elapsed:m.elapsed,score:m.score,shot:m.shots.length,
+      x:p.x,z:p.z,owner:p===o,defending:m.poss===1,
+      guard:!!o&&Math.hypot(o.x-p.x,o.z-p.z)<1.2,opponentShot:o?.charging,charge:p.charge,green:p.window?.optimal,
+      goal:Math.hypot(p.x-12.65,p.z),posTime:m.posTime,paused:a.paused,modal:a.modal};
+  });
+  if(errors.length)throw Error(errors[0]);
+  if(s.phase==="final")break;
+  assert.equal(s.paused,false);
+  const keys=[];
+  if(s.owner){
+   if(s.phase==="free"||s.x>=5.05||s.goal<7.7||s.posTime>4.4||s.charge>0){
+    if(s.charge<(s.green||.65)-.024)keys.push("Space");
+   }else if(s.phase==="live"){
+    keys.push("KeyD","ShiftLeft");if(Math.abs(s.z)>1.55)keys.push(s.z<0?"KeyS":"KeyW");
+   }
+  }else if(s.defending&&s.phase==="live"){
+    keys.push("KeyL");if(s.opponentShot&&s.guard)keys.push("Space");
+    else if(s.guard&&s.elapsed-last>2){keys.push("KeyK");last=s.elapsed}
+  }
+  await update(keys);
+  if(s.period!==printed){
+    printed=s.period;
+    console.log("Quarter",printed,"seconds",s.elapsed.toFixed(1),"score",s.score);
+    if(capture)await p.screenshot({path:join(capture,"q"+printed+".png")});
+  }
+  await p.waitForTimeout(24);
+ }
+ await update([]);
+ await p.waitForFunction(()=>window.Courtline.modal==="results",null,{timeout:12000});
+ const result=await p.evaluate(()=>{
+  const a=window.Courtline,m=a.match;
+  return {phase:m.phase,score:m.score,elapsed:m.elapsed,stats:[m.summary(0),m.summary(1)],quarters:m.splits.map(s=>s.pts),
+    events:m.history.length,record:a.record,gl:a.view.renderer.info.memory};
+ });
+ console.log("FINAL",JSON.stringify(result),"key downs",hits,"seconds",(Date.now()-start)/1000);
+ assert.equal(result.phase,"final");assert.ok(result.quarters.length>=4);
+ assert.notEqual(result.score[0],result.score[1]);
+ assert.ok(result.elapsed>=240);assert.equal(result.record.games,1);
+ for(let t=0;t<2;t++){
+   const s=result.stats[t];
+   assert.equal(s.pts,result.score[t]);
+   assert.equal(2*s.fgm+s.tpm+s.ftm,s.pts);
+   assert.equal(result.quarters.reduce((sum,q)=>sum+q[t],0),s.pts);
+ }
+ if(capture)await p.screenshot({path:join(capture,"final.png")});
+ await act("result:chart");await act("result:runs");await act("replay");await act("stop-replay");
+ assert.equal(await p.evaluate(()=>window.Courtline.record.games),1);
+ await act("confirm-leave");await act("back");
+ assert.equal(await p.evaluate(()=>window.Courtline.page),"home");
+ assert.deepEqual(errors,[]);
+ console.log("Full match OK");
+}finally{await browser.close()}

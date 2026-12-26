@@ -7,8 +7,8 @@ const HOME_PATTERN = [1, 1, 0, 0, 1, 0, 1]; // 1 = 高种子主场
 
 const PlayoffSchedule = {
   addDays(dateStr, days) {
-    const d = new Date(dateStr + "T12:00:00");
-    d.setDate(d.getDate() + days);
+    const d = new Date(dateStr + "T00:00:00Z");
+    d.setUTCDate(d.getUTCDate() + days);
     return d.toISOString().slice(0, 10);
   },
 
@@ -83,6 +83,7 @@ const PlayoffSchedule = {
     const pushSeries = (list, roundKey) => {
       (list || []).forEach(series => {
         (series.schedule || []).forEach(g => {
+          if (series.done && !g.played) return;
           all.push({ ...g, seriesId: `${series.homeTeam}_${series.awayTeam}_${roundKey}` });
         });
       });
@@ -154,14 +155,7 @@ const PlayoffSchedule = {
 
   getSeriesScheduleDisplay(series) {
     if (!series?.schedule) return [];
-    return series.schedule.filter(g => {
-      if (g.played) return true;
-      const maxW = Math.max(series.winsHome, series.winsAway);
-      const minW = Math.min(series.winsHome, series.winsAway);
-      if (maxW >= 4) return false;
-      const gamesLeft = 7 - g.gameNum + 1;
-      return minW + gamesLeft >= 4;
-    });
+    return series.schedule.filter(g => g.played || !series.done);
   },
 };
 

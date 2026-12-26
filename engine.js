@@ -10,35 +10,38 @@ class GameEngine {
     const league = {};
 
     TEAMS.forEach(t => {
-      const roster = buildRoster(t.id, t.prestige);
+      const roster = buildRoster(t.id);
       const payroll = roster.reduce((s, p) => s + p.salary, 0);
       league[t.id] = {
         ...t,
         roster,
         chemistry: initTeamChemistry(roster),
-        wins: t.record ? t.record[0] : rand(25, 55),
-        losses: t.record ? t.record[1] : rand(27, 57),
+        wins: 0,
+        losses: 0,
         payroll,
         cash: rand(20, 80),
         fans: rand(55, 92),
         media: rand(40, 85),
         arena: { capacity: rand(18000, 21000), ticketPrice: rand(45, 120), upgrades: 0 },
-        coach: { ...pick(COACHES) },
+        coach: teamCoach(t.id),
         hardCap: null,
-        picks: [{ year: 2026, round: 1, pick: rand(1, 30) }, { year: 2027, round: 1, pick: rand(1, 30) }],
+        picks: [{ year: 2027, round: 1, pick: rand(1, 30) }, { year: 2028, round: 1, pick: rand(1, 30) }],
       };
     });
-
-    // 重置 STAR_ROSTERS 深拷贝问题 — buildRoster mutates; re-init for next game handled in main
 
     this.state = {
       userTeamId: teamId,
       season: 2026,
       phase: "regular",
       week: 0,
-      day: "2026-07-01",
+      day: "2026-10-20",
+      calendarVersion: 2,
+      rosterDate: NBA_SNAPSHOT.date,
+      gamesPlayed: 0,
+      archive: [],
+      qualified: false,
       league,
-      log: ["🎮 2026 offseason 开始 — 尼克斯与雷霆/马刺仍在总决赛舞台，而你将书写新的王朝篇章"],
+      log: ["2026–27 赛季揭幕 · 每队 82 场，东西部各取前八名。"],
       freeAgents: FREE_AGENTS_POOL.map(fa => ({ ...fa, id: `FA_${fa.name.replace(/\s/g, "")}` })),
       draftProspects: DRAFT_PROSPECTS.map((p, i) => ({ ...p, id: `DR_${i}` })),
       tradeOffer: { mine: [], theirs: [], partner: null },
@@ -47,36 +50,70 @@ class GameEngine {
       championships: 0,
       dynastyName: `${teamMeta.city}${teamMeta.name}王朝`,
       lastBroadcast: null,
+      book: [],
       achievements: [],
       winStreak: 0,
     };
 
-    this.addDecision("选择休赛期策略", [
-      { label: "争冠模式（奢侈税预警）", fn: () => this.setStrategy("win") },
-      { label: "稳健发展", fn: () => this.setStrategy("build") },
-      { label: "摆烂抢状元", fn: () => this.setStrategy("tank") },
-    ]);
-
+    this.addStrategyDecision();
     return this.state;
+  }
+
+  addStrategyDecision() {
+    this.addDecision("选择建队策略", [
+      { label: "冲击冠军", fn: () => this.setStrategy("win") },
+      { label: "稳健经营", fn: () => this.setStrategy("build") },
+      { label: "培养新秀", fn: () => this.setStrategy("tank") },
+    ], { kind: "strategy" });
   }
 
   setStrategy(mode) {
     const t = this.state.league[this.state.userTeamId];
+    this.state.strategy = mode;
     if (mode === "win") {
-      t.fans += 5;
+      t.fans = Math.min(100,t.fans+5);
       this.log("🏆 老板批准争冠预算，球迷兴奋不已");
     } else if (mode === "tank") {
-      t.fans -= 8;
+      t.fans = Math.max(0,t.fans-8);
       this.log("📉 重建计划公布，赛季票续费率下降");
     } else {
-      this.log("⚖️ 保持财务灵活，稳步补强");
+      t.cash += 3;
+      this.log("⚖️ 获得 $3M 运营补贴，稳步补强");
     }
-    this.state.decisions = this.state.decisions.filter(d => d.title !== "选择休赛期策略");
+    this.state.decisions = this.state.decisions.filter(d => d.title !== "选择建队策略");
   }
 
   loadState(state) {
     this.state = state;
-    if (!this.state.decisions) this.state.decisions = [];
+    const pending = state.decisions || [];
+    state.decisions = [];
+    state.archive ||= [];
+    state.book ||= [];
+    if (!state.calendarVersion) {
+      // A v1 week included random numbers of games per team. Preserve the roster,
+      // historical table and bracket, but never project that week onto a new fixture.
+      state.legacyTable = Object.values(state.league).map(t => [t.id,t.wins,t.losses]);
+      state.calendarVersion = 2;
+      if (state.phase === "playoffs" && state.playoffs) {
+        state.gamesPlayed = 82;
+        state.qualified = ["east","west"].some(c => state.playoffs[c].R1.some(x =>
+          x.homeTeam === state.userTeamId || x.awayTeam === state.userTeamId));
+      } else {
+        state.gamesPlayed = state.week = state.winStreak = 0;
+        state.phase = "regular";
+        state.day = `${state.season}-10-20`;
+        for (const t of Object.values(state.league)) t.wins = t.losses = 0;
+        this.log("旧版存档迁移完成，阵容与经营数据保留，原战绩另存。新版从第 1 场开始。");
+      }
+    }
+    for (const d of pending) {
+      if (d.kind === "strategy") this.addStrategyDecision();
+      if (d.kind === "agent") {
+        const player = this.userTeam().roster.find(p => p.id === d.playerId);
+        const ev = AGENT_EVENTS.find(e => e.id === d.eventId);
+        if (player && ev) this.addAgentDecision(ev, player);
+      }
+    }
     if (!this.state.achievements) this.state.achievements = [];
     if (this.state.winStreak === undefined) this.state.winStreak = 0;
     Object.values(this.state.league).forEach(t => {
@@ -116,12 +153,16 @@ class GameEngine {
 
   teamRating(teamId) {
     const t = this.getTeam(teamId);
-    const healthy = t.roster.filter(p => !p.injury);
-    if (!healthy.length) return { ovr: 50, off: 50, def: 50, chem: 50 };
-    const off = healthy.reduce((s, p) => s + p.off, 0) / healthy.length;
-    const def = healthy.reduce((s, p) => s + p.def, 0) / healthy.length;
-    const ovr = healthy.reduce((s, p) => s + p.ovr, 0) / healthy.length;
-    const chem = healthy.reduce((s, p) => s + p.morale, 0) / healthy.length;
+    const active = t.roster.filter(p => !p.injury).sort((a,b)=>b.ovr-a.ovr);
+    if (!active.length) return { ovr: 50, off: 50, def: 50, chem: 50 };
+    // Injured or traded starters are automatically replaced from the active pool.
+    const preferred = Array.isArray(t.rotation) ? t.rotation.slice(0,5) : [];
+    const chosen = preferred.map(id=>active.find(p=>p.id===id)).filter(Boolean);
+    const healthy = Array.from(new Set([...chosen,...active])).slice(0,9);
+    const minutes = healthy.map((_,i)=>i<5?34:17.5);
+    const total = minutes.reduce((s,n)=>s+n,0);
+    const mean = k => healthy.reduce((s,p,i)=>s+minutes[i]*p[k],0)/total;
+    const off = mean("off"), def = mean("def"), ovr = mean("ovr"), chem = mean("morale");
     const c = t.coach.bonus;
     const chemB = this.chemistryBonus(teamId);
     return {
@@ -132,91 +173,112 @@ class GameEngine {
     };
   }
 
-  /** 解说直播单场 */
-  simGameBroadcast(homeId, awayId) {
-    const broadcast = Broadcast.generate(this, homeId, awayId);
-    Broadcast.applyResult(this, broadcast);
-    this.state.lastBroadcast = broadcast;
-    const userId = this.state.userTeamId;
-    if (homeId === userId || awayId === userId) {
-      const win = (homeId === userId && broadcast.homeWin) || (awayId === userId && !broadcast.homeWin);
-      const us = this.userTeam();
-      if (win) {
-        us.fans = Math.min(99, us.fans + rand(1, 3));
-        this.state.winStreak = (this.state.winStreak || 0) + 1;
-        if (this.state.winStreak === 5) this.log("🔥 五连胜！球队势不可挡！");
-        if (this.state.winStreak === 10) this.log("⚡ 十连胜！联盟为之侧目！");
-      } else {
-        us.fans = Math.max(20, us.fans - rand(0, 2));
-        this.state.winStreak = 0;
-      }
-      this.maybeInjury(us);
-      const opp = homeId === userId ? awayId : homeId;
-      const oppName = TEAMS.find(t => t.id === opp).name;
-      const ourScore = homeId === userId ? broadcast.totalH : broadcast.totalA;
-      const oppScore = homeId === userId ? broadcast.totalA : broadcast.totalH;
-      this.log(`${win ? "✅" : "❌"} 解说直播：${win ? "胜" : "负"} ${oppName} ${ourScore}-${oppScore}`, win ? "win" : "loss");
-      this.checkAchievements();
+  /** One round contains all 15 games. Matchdays 42–82 reverse home court. */
+  fixtures(index = this.state.gamesPlayed) {
+    const ids = TEAMS.map(t => t.id);
+    const round = index % 41;
+    const rotation = (round + (this.state.season - 2026) * 7) % 29;
+    const fixed = ids.pop();
+    const circle = [fixed, ...ids.slice(rotation), ...ids.slice(0, rotation)];
+    return Array.from({length: 15}, (_, i) => {
+      const a = circle[i], b = circle[29-i];
+      const reverse = !!((i + round) % 2) !== (index >= 41);
+      return { home: reverse ? b : a, away: reverse ? a : b, gameNum: index + 1 };
+    });
+  }
+
+  nextGame() {
+    const s = this.state;
+    const uid = s.userTeamId;
+    if (s.phase === "playoffs") {
+      const series = this.findUserSeries();
+      const g = series && PlayoffSchedule.getNextGame(series);
+      if (!g) return null;
+      return { ...g, key: [s.season, g.roundKey, g.gameNum, g.home, g.away].join("/") };
     }
-    return broadcast;
+    const g = this.fixtures().find(g => g.home === uid || g.away === uid);
+    return { ...g, date: s.day, roundLabel: "常规赛", key: [s.season, "R", g.gameNum, g.home, g.away].join("/") };
+  }
+
+  /** All play styles consume exactly one fixture through this method. */
+  finishGame(key, homeScore, awayScore, source = "实战", recap = null) {
+    const g = this.nextGame();
+    if (!g || g.key !== key) throw new Error("赛程已经更新");
+    if (![homeScore,awayScore].every(v => Number.isInteger(v) && v >= 0) || homeScore === awayScore)
+      throw new Error("比分无效，平局需要加时");
+    if (recap && (recap.totalH!==homeScore || recap.totalA!==awayScore ||
+        recap.homeId!==g.home || recap.awayId!==g.away)) throw new Error("战报和赛程不一致");
+    const result = { homeScore, awayScore, homeWin: homeScore > awayScore, source, recap };
+    if (this.state.phase === "playoffs") this.simPlayoffRound(result);
+    else this.playRound(result);
   }
 
   simNextUserGame() {
-    const userId = this.state.userTeamId;
-    const s = this.state;
-    if (s.phase === "playoffs" && s.playoffs) {
-      const series = this.findUserSeries();
-      const game = series ? PlayoffSchedule.getNextGame(series) : null;
-      if (series && game && !series.done) {
-        const b = this.simGameBroadcast(game.home, game.away);
-        this.recordPlayoffGame(series, b, game);
-        s.day = game.date;
-        return { type: "playoff", broadcast: b, scheduleGame: game };
-      }
-    }
-    const opp = this.scheduleMatchup(userId, s.week);
-    const home = Math.random() > 0.5;
-    const b = home
-      ? this.simGameBroadcast(userId, opp)
-      : this.simGameBroadcast(opp, userId);
-    return { type: "regular", broadcast: b };
+    const g = this.nextGame();
+    if (!g) { this.simPlayoffRound(); return null; }
+    const b = Broadcast.generate(this, g.home, g.away);
+    this.finishGame(g.key, b.totalH, b.totalA, "解说", b);
+    return { type: g.roundKey ? "playoff" : "regular", broadcast: b, scheduleGame: g };
   }
 
-  simGame(homeId, awayId) {
-    const home = this.getTeam(homeId);
-    const away = this.getTeam(awayId);
-    const hr = this.teamRating(homeId);
-    const ar = this.teamRating(awayId);
-    const homeAdv = 3;
-    const hScore = Math.max(85, Math.round(95 + (hr.ovr - 75) * 0.6 + homeAdv + rand(-12, 12)));
-    const aScore = Math.max(85, Math.round(95 + (ar.ovr - 75) * 0.6 + rand(-12, 12)));
-    const homeWin = hScore > aScore;
-    if (homeWin) { home.wins++; away.losses++; } else { away.wins++; home.losses++; }
-
-    if (homeId === this.state.userTeamId || awayId === this.state.userTeamId) {
-      const us = homeId === this.state.userTeamId ? home : away;
-      const opp = homeId === this.state.userTeamId ? away : home;
-      const ourScore = homeId === this.state.userTeamId ? hScore : aScore;
-      const oppScore = homeId === this.state.userTeamId ? aScore : hScore;
-      const win = ourScore > oppScore;
-      const loc = homeId === this.state.userTeamId ? "主场" : "客场";
-      this.log(`${win ? "✅" : "❌"} ${loc} ${win ? "胜" : "负"} ${opp.name} ${ourScore}-${oppScore}`, win ? "win" : "loss");
-      if (win) {
-        us.fans = Math.min(99, us.fans + rand(0, 2));
-        this.state.winStreak = (this.state.winStreak || 0) + 1;
-        if (this.state.winStreak === 5) this.log("🔥 五连胜！球队势不可挡！");
-        if (this.state.winStreak === 10) this.log("⚡ 十连胜！联盟为之侧目！");
-      } else {
-        us.fans = Math.max(20, us.fans - rand(0, 1));
-        this.state.winStreak = 0;
-      }
-      this.maybeInjury(us);
+  simGame(homeId, awayId, result = null) {
+    const home = this.getTeam(homeId), away = this.getTeam(awayId);
+    if (!result && [homeId,awayId].includes(this.state.userTeamId)) {
+      const recap=Broadcast.generate(this,homeId,awayId);
+      result={homeScore:recap.totalH,awayScore:recap.totalA,homeWin:recap.homeWin,source:"模拟",recap};
     }
-    return { homeScore: hScore, awayScore: aScore, homeWin };
+    if (!result) {
+      const hr = this.teamRating(homeId), ar = this.teamRating(awayId);
+      const pace = rand(-9, 9);
+      let h = Math.round(112 + pace + (hr.off - ar.def) * 0.85 + rand(-14, 14));
+      let a = Math.round(109 + pace + (ar.off - hr.def) * 0.85 + rand(-14, 14));
+      if (h === a) { h += rand(7,16); a += rand(7,16); }
+      if (h === a) Math.random() < 0.5 ? h++ : a++;
+      result = { homeScore: h, awayScore: a, homeWin: h > a, source: "模拟" };
+    }
+    const { homeScore, awayScore, homeWin, source } = result;
+    const s = this.state;
+    if (s.phase === "regular") {
+      (homeWin ? home : away).wins++;
+      (homeWin ? away : home).losses++;
+    }
+    if (homeId === s.userTeamId || awayId === s.userTeamId) {
+      const atHome = homeId === s.userTeamId;
+      const win = homeWin === atHome;
+      const us = this.userTeam(), opp = atHome ? away : home;
+      const a = atHome ? homeScore : awayScore, b = atHome ? awayScore : homeScore;
+      this.log(`${source} · ${atHome ? "主" : "客"}场 ${win ? "胜" : "负"} ${opp.name}  ${a}–${b}`, win ? "win" : "loss");
+      const game=this.nextGame();
+      s.previousGame = { homeId, awayId, homeScore, awayScore, source, date:game?.date||s.day };
+      this.recordBox(game,result.recap);
+      us.fans = Math.max(20, Math.min(100, us.fans + (win ? rand(0,2) : -rand(0,1))));
+      s.winStreak = win ? s.winStreak + 1 : 0;
+      if ([5,10,15].includes(s.winStreak)) this.log(`连胜纪录 · ${s.winStreak} 场！`);
+      this.processFinance(s.userTeamId, atHome);
+      this.maybeInjury(us);
+      this.checkAchievements();
+    }
+    return result;
+  }
+
+  recordBox(game,recap) {
+    const s=this.state;
+    if(s.book[0]?.season!==s.season)s.book=[];
+    // Pack one season of boxes, excluding repeated full play-by-play from each slot.
+    const compact=t=>Object.values(recap?.boxScore||{}).filter(p=>p.team===t).map(p=>[
+      p.name,p.espn||null,p.pts,p.reb,p.ast,p.fgm,p.fga,p.three??p.tpm,p.ftm??null,p.fta??null
+    ]);
+    const {homeId,awayId}=s.previousGame;
+    s.book.push({...s.previousGame,season:s.season,round:game?.roundLabel||"常规赛",
+      num:game?.gameNum||s.gamesPlayed+1,post:s.phase==="playoffs",
+      periods:recap?.quarters?.map(q=>[q.home,q.away])||[],
+      players:[compact(homeId),compact(awayId)]});
+    s.lastBroadcast=recap||null;
   }
 
   maybeInjury(team) {
-    if (Math.random() > 0.08) return;
+    if (team.roster.filter(p => !p.injury).length <= 5) return;
+    if (Math.random() > (team.rest ? 0.02 : 0.055)) return;
     const candidates = team.roster.filter(p => !p.injury);
     if (!candidates.length) return;
     const p = pick(candidates);
@@ -226,56 +288,42 @@ class GameEngine {
     }
   }
 
-  scheduleMatchup(userId, week) {
-    const teams = TEAMS.map(t => t.id).filter(id => id !== userId);
-    return pick(teams);
-  }
-
-  simWeek() {
+  playRound(userResult) {
     const s = this.state;
-    if (s.phase === "playoffs") return this.simPlayoffRound();
-
-    s.week++;
-    s.day = this.addDays(s.day, 7);
-    const userId = s.userTeamId;
-
-    for (let i = 0; i < 7; i++) {
-      const opp = this.scheduleMatchup(userId, s.week);
-      const home = Math.random() > 0.5;
-      if (home) this.simGame(userId, opp);
-      else this.simGame(opp, userId);
+    if (s.phase !== "regular" || s.gamesPlayed >= 82) return;
+    for (const g of this.fixtures()) {
+      const mine = g.home === s.userTeamId || g.away === s.userTeamId;
+      this.simGame(g.home, g.away, mine ? userResult : null);
     }
-
-    TEAMS.forEach(t => {
-      if (t.id === userId) return;
-      for (let g = 0; g < 7; g++) {
-        const a = pick(TEAMS).id;
-        let b = pick(TEAMS).id;
-        while (b === a) b = pick(TEAMS).id;
-        if (Math.random() > 0.5) this.simGame(a, b);
-        else this.simGame(b, a);
-      }
-    });
-
-    this.processInjuries();
-    this.processFinance(userId);
-    this.randomEvent();
-    if (Math.random() < 0.22) this.triggerAgentEvent();
-    this.checkStoryEvents();
-    this.checkAchievements();
-
-    if (s.week >= 82 && s.phase !== "playoffs") {
+    s.gamesPlayed++;
+    s.day = this.addDays(`${s.season}-10-20`, Math.floor(s.gamesPlayed * 2.2));
+    if (s.gamesPlayed % 3 === 0 || s.gamesPlayed === 82) {
+      s.week++;
+      this.processInjuries();
+      this.randomEvent();
+      if (Math.random() < 0.22) this.triggerAgentEvent();
+      this.checkStoryEvents();
+      this.userTeam().rest = false;
+    }
+    if (s.gamesPlayed === 82) {
+      s.qualified = this.isUserInPlayoffs();
       s.phase = "playoffs";
       this.initPlayoffs();
-      this.log("🏁 常规赛结束！季后赛 bracket 已生成 — 前往「联盟」查看");
+      this.log("常规赛收官 · 对阵表已生成，前往「联盟」查看。");
     }
+    this.checkAchievements();
     return s;
   }
 
+  simWeek() {
+    if (this.state.phase === "playoffs") return this.simPlayoffRound();
+    const rounds = Math.min(3 - this.state.gamesPlayed % 3, 82 - this.state.gamesPlayed);
+    for (let i = 0; i < rounds; i++) this.playRound();
+    return this.state;
+  }
+
   addDays(dateStr, days) {
-    const d = new Date(dateStr);
-    d.setDate(d.getDate() + days);
-    return d.toISOString().slice(0, 10);
+    return new Date(Date.parse(dateStr + "T00:00:00Z") + days * 86400000).toISOString().slice(0, 10);
   }
 
   processInjuries() {
@@ -292,20 +340,14 @@ class GameEngine {
     });
   }
 
-  processFinance(userId) {
+  processFinance(userId, atHome) {
     const t = this.getTeam(userId);
-    const homeGames = 3;
-    const revenue = homeGames * t.arena.capacity * t.arena.ticketPrice * 0.001 * (t.fans / 80);
-    t.cash += revenue;
-    const cap = this.capStatus(userId);
-    if (cap.level === "tax") {
-      const tax = (cap.payroll - CBA.luxuryTax) * 1.5;
-      t.cash -= tax;
-      if (tax > 0) this.log(`💸 奢侈税账单 -$${tax.toFixed(1)}M`);
-    }
-    if (cap.level === "secondApron") {
-      this.log("⚠️ 已超过第二围裙！交易与中产特例受限");
-    }
+    const revenue = atHome ? t.arena.capacity * t.arena.ticketPrice * Math.min(1, t.fans / 80) / 1e6 : 0;
+    const payroll = this.teamPayroll(userId);
+    const tax = Math.max(0, payroll - CBA.luxuryTax) * 1.5;
+    // Dollars to millions. The season budget includes a simplified media deal.
+    const net = this.state.phase === "regular" ? (136 + t.media / 5 - payroll - t.coach.salary - tax) / 82 : 0;
+    t.cash += net + revenue;
   }
 
   randomEvent() {
@@ -327,9 +369,11 @@ class GameEngine {
 
   trainTeam() {
     const t = this.userTeam();
+    if (t.cash < 0.5 || t.trained === this.state.week) return;
+    t.trained = this.state.week;
     t.roster.forEach(p => {
       if (p.age < 26 && !p.injury) {
-        const gain = rand(0, 1);
+        const gain = Math.random() < (this.state.strategy === "tank" ? 0.36 : 0.20) + (t.coach.bonus.dev || 0)*0.025 ? 1 : 0;
         p.ovr = Math.min(99, p.ovr + gain);
         p.off = Math.min(99, p.off + gain);
         p.def = Math.min(99, p.def + (gain ? rand(0, 1) : 0));
@@ -341,6 +385,8 @@ class GameEngine {
 
   restStars() {
     const t = this.userTeam();
+    if (t.rest) return;
+    t.rest = true;
     const stars = [...t.roster].sort((a, b) => b.ovr - a.ovr).slice(0, 5);
     stars.forEach(p => { p.morale = Math.min(99, p.morale + 3); });
     this.log("😴 主力轮休，降低伤病风险");
@@ -348,11 +394,12 @@ class GameEngine {
 
   signFreeAgent(faId, years, salary) {
     const fa = this.state.freeAgents.find(f => f.id === faId);
+    if (!Number.isFinite(salary) || salary <= 0) return { ok: false, msg: "报价无效" };
     if (!fa) return { ok: false, msg: "球员不存在" };
     const t = this.userTeam();
     const cap = this.capStatus(this.state.userTeamId);
     if (cap.level === "secondApron") return { ok: false, msg: "第二围裙球队无法使用中产特例签约" };
-    if (t.roster.length >= 15) return { ok: false, msg: "阵容已满(15人)" };
+    if (t.roster.length >= ROSTER_LIMIT) return { ok: false, msg: "名单已满（含替补共 20 人）" };
     if (salary < fa.ask * 0.85) return { ok: false, msg: `${fa.name} 拒绝了报价（期望 ≥ $${fa.ask}M）` };
     if (this.teamPayroll(this.state.userTeamId) + salary > CBA.firstApron && years > 2) {
       return { ok: false, msg: "超过第一围裙，长期合同受限" };
@@ -369,17 +416,21 @@ class GameEngine {
   releasePlayer(playerId) {
     const t = this.userTeam();
     const idx = t.roster.findIndex(p => p.id === playerId);
-    if (idx < 0) return;
+    if (idx < 0 || t.roster.length <= 5 || (!t.roster[idx].injury && t.roster.filter(p => !p.injury).length <= 5)) return false;
     const p = t.roster[idx];
     t.roster.splice(idx, 1);
+    t.chemistry = t.chemistry.filter(c => c.playerA !== p.id && c.playerB !== p.id);
+    this.state.decisions = this.state.decisions.filter(d => d.playerId !== p.id);
     t.cash -= p.salary * 0.5;
-    t.fans -= 2;
+    t.fans = Math.max(0,t.fans-2);
     this.log(`👋 裁掉 ${p.name}，承担50%死工资`);
   }
 
   proposeTrade(partnerId, myIds, theirIds) {
     const me = this.userTeam();
     const them = this.getTeam(partnerId);
+    if (!them || me === them || new Set(myIds).size !== myIds.length || new Set(theirIds).size !== theirIds.length)
+      return { ok: false, msg: "交易名单无效" };
     const capMe = this.capStatus(this.state.userTeamId);
     if (capMe.level === "secondApron" && (myIds.length > 1 || theirIds.length > 1)) {
       return { ok: false, msg: "第二围裙球队不可聚合薪资交易" };
@@ -389,20 +440,31 @@ class GameEngine {
     const theirPlayers = theirIds.map(id => them.roster.find(p => p.id === id)).filter(Boolean);
     if (!myPlayers.length || !theirPlayers.length) return { ok: false, msg: "请选择球员" };
 
+    const newMine = me.roster.filter(p => !myIds.includes(p.id)).concat(theirPlayers);
+    const newTheirs = them.roster.filter(p => !theirIds.includes(p.id)).concat(myPlayers);
+    if ([newMine,newTheirs].some(r => r.length > ROSTER_LIMIT || r.filter(p => !p.injury).length < 5))
+      return {ok: false, msg: "交易后两队须各有 5 名健康球员，名单上限为 20 人"};
     const mySal = myPlayers.reduce((s, p) => s + p.salary, 0);
     const theirSal = theirPlayers.reduce((s, p) => s + p.salary, 0);
     if (Math.abs(mySal - theirSal) > 5) return { ok: false, msg: "薪资不匹配（差额需在 $5M 内）" };
 
     const myVal = myPlayers.reduce((s, p) => s + p.ovr, 0);
     const theirVal = theirPlayers.reduce((s, p) => s + p.ovr, 0);
-    const accept = theirVal - myVal + rand(-5, 10) > 0;
+    const accept = myVal - theirVal + rand(-4, 6) >= 0;
 
     if (!accept) return { ok: false, msg: `${them.name} 拒绝了交易提案` };
 
     myPlayers.forEach(p => { p.teamId = partnerId; });
     theirPlayers.forEach(p => { p.teamId = this.state.userTeamId; });
-    me.roster = me.roster.filter(p => !myIds.includes(p.id)).concat(theirPlayers);
-    them.roster = them.roster.filter(p => !theirIds.includes(p.id)).concat(myPlayers);
+    me.roster = newMine;
+    them.roster = newTheirs;
+    this.state.decisions = this.state.decisions.filter(d => !myIds.includes(d.playerId));
+    for (const t of [me,them]) {
+      const ids = new Set(t.roster.map(p => p.id));
+      t.chemistry = t.chemistry.filter(c => ids.has(c.playerA) && ids.has(c.playerB));
+      for (const link of initTeamChemistry(t.roster))
+        if (t.chemistry.length < 5 && !t.chemistry.some(c => c.id === link.id)) t.chemistry.push(link);
+    }
     me.media += 3;
     this.log(`🔄 交易完成！送出 ${myPlayers.map(p => p.name).join("、")}，得到 ${theirPlayers.map(p => p.name).join("、")}`);
     return { ok: true };
@@ -412,6 +474,8 @@ class GameEngine {
     const p = this.state.draftProspects.find(x => x.id === prospectId);
     if (!p) return;
     const t = this.userTeam();
+    if (t.roster.length >= ROSTER_LIMIT || !t.picks.some(x => x.year === this.state.season+1)) return false;
+    t.picks = t.picks.filter(x => x.year !== this.state.season+1);
     const player = createPlayer({
       name: p.name, pos: p.pos, age: p.age,
       ovr: p.ovr, off: p.ovr - 2, def: p.ovr - 4,
@@ -450,11 +514,12 @@ class GameEngine {
       .map(t => ({ id: t.id, w: this.getTeam(t.id).wins }))
       .sort((a, b) => b.w - a.w)
       .slice(0, 8);
-    const pairs = [[0, 7], [1, 6], [2, 5], [3, 4]];
+    const pairs = [[0, 7], [3, 4], [1, 6], [2, 5]];
     return pairs.map(([hi, lo]) => this.createSeries(seeded[hi].id, seeded[lo].id));
   }
 
   createSeries(t1, t2) {
+    if (this.getTeam(t2).wins > this.getTeam(t1).wins) [t1, t2] = [t2, t1];
     return {
       homeTeam: t1,
       awayTeam: t2,
@@ -501,7 +566,7 @@ class GameEngine {
     const all = this.getActiveSeries(conf);
     if (this.state.playoffs.roundIndex >= 3 && this.state.playoffs.finals) {
       const f = this.state.playoffs.finals;
-      if (f.homeTeam === uid || f.awayTeam === uid) return f;
+      if (!f.done && (f.homeTeam === uid || f.awayTeam === uid)) return f;
     }
     return all.find(s => !s.done && (s.homeTeam === uid || s.awayTeam === uid));
   }
@@ -536,26 +601,11 @@ class GameEngine {
     }
   }
 
-  recordPlayoffGame(series, broadcast, scheduleGame = null) {
-    const scoreStr = `${broadcast.totalH}-${broadcast.totalA}`;
-    if (scheduleGame) {
-      PlayoffSchedule.markPlayed(series, scheduleGame, {
-        homeScore: broadcast.totalH,
-        awayScore: broadcast.totalA,
-        homeWin: broadcast.homeWin,
-      });
-      scheduleGame.score = scoreStr;
-    }
-    this.applySeriesResult(series, broadcast.homeId, broadcast.awayId, broadcast.homeWin, scoreStr);
-    const gn = scheduleGame?.gameNum || series.games.length;
-    this.log(`📅 季后赛 G${gn}：${scoreStr}（${PlayoffSchedule.formatDateCN(scheduleGame?.date || this.state.day)}）`);
-  }
-
   recordPlayoffGameResult(series, game, result) {
     PlayoffSchedule.markPlayed(series, game, result);
     game.score = `${result.homeScore}-${result.awayScore}`;
     this.applySeriesResult(series, game.home, game.away, result.homeWin, game.score);
-    this.log(`📅 ${game.roundLabel} G${game.gameNum}：${game.score}`);
+
   }
 
   advanceConference(conf) {
@@ -595,47 +645,28 @@ class GameEngine {
     }
   }
 
-  simPlayoffRound() {
-    const s = this.state;
-    s.week++;
-    const po = s.playoffs;
+  simPlayoffRound(userResult = null) {
+    const s = this.state, po = s.playoffs;
+    if (s.phase !== "playoffs" || !po) return s;
     const key = this.currentRoundKey();
-    const uid = s.userTeamId;
-    let lastDate = s.day;
-
     const active = PlayoffSchedule.getAllActiveSeries(po);
-    active.forEach(series => {
-      const game = PlayoffSchedule.getNextGame(series);
-      if (!game) return;
-      if (series.homeTeam === uid || series.awayTeam === uid) return;
-      const r = this.simGame(game.home, game.away);
-      this.recordPlayoffGameResult(series, game, r);
-      lastDate = game.date;
-    });
-
-    s.day = lastDate;
-    po.currentDate = PlayoffSchedule.getNextPlayoffDate(po);
-
-    if (po.roundIndex >= 3 && po.finals?.done) {
-      return this.endSeason(po.finals.winner);
+    for (const series of active) {
+      const g = PlayoffSchedule.getNextGame(series);
+      if (!g) continue;
+      const mine = g.home === s.userTeamId || g.away === s.userTeamId;
+      this.recordPlayoffGameResult(series, g, this.simGame(g.home, g.away, mine ? userResult : null));
     }
-
-    const allDone = po.roundIndex >= 3
-      ? po.finals?.done
-      : ["east", "west"].every(c => (po[c][key] || []).every(x => x.done));
-
-    if (allDone) {
+    if (active.some(x => x.games.length % 3 === 0)) this.processInjuries();
+    if (po.finals?.done) return this.endSeason(po.finals.winner);
+    if (active.every(series => series.done)) {
       this.advanceConference("east");
       this.advanceConference("west");
       if (key === "CF") this.checkConferenceChamps();
       else if (po.roundIndex < 2) po.roundIndex++;
     }
-    this.checkConferenceChamps();
-
-    const userNext = PlayoffSchedule.getUpcomingUserGame(po, uid);
-    if (userNext) {
-      this.log(`📆 你的下一场：${userNext.roundLabel} G${userNext.gameNum} · ${PlayoffSchedule.formatDateCN(userNext.date)} · ${userNext.home === uid ? "主场" : "客场"} vs ${TEAMS.find(t => t.id === (userNext.home === uid ? userNext.away : userNext.home))?.name}`);
-    }
+    PlayoffSchedule.rebuildMaster(po);
+    po.currentDate = PlayoffSchedule.getNextPlayoffDate(po);
+    s.day = po.currentDate || s.day;
     return s;
   }
 
@@ -679,7 +710,8 @@ class GameEngine {
       PlayoffSchedule.attachNewSeries(po.finals, "FINALS", po);
       needsRebuild = true;
     }
-    if (needsRebuild) PlayoffSchedule.rebuildMaster(po);
+    PlayoffSchedule.rebuildMaster(po);
+    po.currentDate = PlayoffSchedule.getNextPlayoffDate(po);
   }
 
   endSeason(championId) {
@@ -691,18 +723,62 @@ class GameEngine {
     } else {
       this.log(`🏆 ${champ.name} 夺得总冠军，休赛期即将开始`);
     }
+    this.checkAchievements();
+    s.archive.push({ season:s.season, championId, wins:this.userTeam().wins, losses:this.userTeam().losses,
+      history: s.playoffs.history.slice() });
     s.phase = "regular";
-    s.week = 0;
+    s.week = s.gamesPlayed = s.winStreak = 0;
     s.season++;
+    s.day = `${s.season}-10-20`;
     s.playoffs = null;
-    Object.values(s.league).forEach(t => {
-      t.wins = 0;
-      t.losses = 0;
-      if (!t.chemistry) t.chemistry = initTeamChemistry(t.roster);
-    });
-    this.addDecision(`${s.season - 1} 赛季总结`, [
-      { label: "继续王朝征程", fn: () => { s.decisions = []; } },
-    ]);
+    s.qualified = false;
+    s.strategy = null;
+    s.decisions = [];
+    const free = s.freeAgents.slice();
+    for (const t of Object.values(s.league)) {
+      t.wins = t.losses = 0;
+      t.trained = t.bonded = -1;
+      t.rest = false;
+      t.picks = [{year:s.season+1,round:1,pick:rand(1,30)}, {year:s.season+2,round:1,pick:rand(1,30)}];
+      const stay=new Set([...t.roster].sort((a,b)=>b.yearsLeft-a.yearsLeft||b.ovr-a.ovr)
+        .slice(0,Math.min(8,t.roster.length)).map(p=>p.id));
+      for (const p of t.roster) {
+        p.injury = null; p.age++; p.yearsLeft--;p.realSalary=false;
+        const change = p.age > 33 ? -rand(1,3) : p.age < 25 ? rand(0,2) : 0;
+        for (const k of ["ovr","off","def"]) p[k] = Math.max(55,Math.min(99,p[k]+change));
+        if (p.yearsLeft<=0 && stay.has(p.id)){
+          p.yearsLeft=1;
+          if(t.id===s.userTeamId)this.log(`${p.name} 留队一年，保证基础轮换人数`);
+        }
+        if (p.yearsLeft <= 0) {
+          if (p.age < 40) free.push({...p, id:"FA_"+p.id, ask:Math.max(2,Math.round(p.salary*0.9))});
+          if (t.id === s.userTeamId) this.log(`${p.name} 合同到期，${p.age < 40 ? "进入自由市场" : "退役"}`);
+        }
+      }
+      t.roster = t.roster.filter(p => p.yearsLeft > 0);
+      const short = t.id === s.userTeamId ? 8 : 12;
+      t.openings = Math.max(0,short-t.roster.length);
+      t.chemistry = initTeamChemistry(t.roster);
+    }
+    // Only use actual roster identities. No invented replacements when the pool empties.
+    free.sort((a,b)=>b.ovr-a.ovr);
+    for(const t of Object.values(s.league)){
+      while(t.openings>0){
+        const candidate = free.find(p=>p.teamId!==t.id && p.teamId!==s.userTeamId);
+        if(candidate){
+          free.splice(free.indexOf(candidate),1);
+          t.roster.push(createPlayer({...candidate,stats:candidate.snapshotStats,realSalary:false,salary:candidate.ask,years:rand(1,4)},t.id));
+        }else break;
+        t.openings--;
+      }
+      delete t.openings;
+      t.chemistry=initTeamChemistry(t.roster);
+    }
+    s.freeAgents=free.filter((p,i)=>i<36 || p.teamId===s.userTeamId).map((p,i)=>({...p,id:`FA_${s.season}_${i}`}));
+    const offset=(s.season-2026)*20;
+    const round=NBA_SNAPSHOT.draft.slice(offset,offset+20);
+    s.draftProspects=round.map((p,i)=>({...p,age:p.age+s.season-2026,id:`DR_${s.season}_${i}`}));
+    this.addStrategyDecision();
     return s;
   }
 
@@ -712,21 +788,26 @@ class GameEngine {
     if (!stars.length) return;
     const p = pick(stars.slice(0, 6));
     const ev = pick(AGENT_EVENTS);
+    this.addAgentDecision(ev, p);
+  }
+
+  addAgentDecision(ev,p) {
+    if (this.state.decisions.some(d=>d.playerId === p.id)) return;
     const title = ev.title;
     const text = ev.text(p);
 
     const decisionTitle = `${title}：${p.name}`;
     this.addDecision(decisionTitle, [
       {
-        label: "同意/agent友好",
+        label: "接受",
         fn: () => this.resolveAgent(ev.effect, p, true),
       },
       {
-        label: "拒绝/冷处理",
+        label: "拒绝",
         fn: () => this.resolveAgent(ev.effect, p, false),
       },
-    ]);
-    this.log(`📞 经纪人事件：${text}`);
+    ], {kind:"agent", playerId:p.id, eventId:ev.id});
+    if (this.state.decisions.length > 0 && !this.state.log.some(l=>l.msg?.includes(text))) this.log(`📞 经纪人事件：${text}`);
   }
 
   resolveAgent(effect, player, accept) {
@@ -759,7 +840,8 @@ class GameEngine {
       t.chemistry.forEach(c => { if (c.playerA === player.id || c.playerB === player.id) c.level = Math.min(99, c.level + 10); });
       this.log(`${player.name} 降薪留队，化学反应提升`);
     }
-    this.state.decisions = this.state.decisions.filter(d => !d.title.startsWith(title));
+    if (accept && ["extension","paycut"].includes(effect)) player.realSalary=false;
+    this.state.decisions = this.state.decisions.filter(d => d.playerId !== player.id);
   }
 
   teamBuilding() {
@@ -792,8 +874,8 @@ class GameEngine {
     if (this.state.log.length > 80) this.state.log.pop();
   }
 
-  addDecision(title, options) {
-    this.state.decisions.push({ title, options });
+  addDecision(title, options, data = {}) {
+    this.state.decisions.push({ title, options, ...data });
   }
 
   getStandings() {
