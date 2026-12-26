@@ -153,3 +153,13 @@
  .live-desk>header h2{margin:0}
  .live-plan{padding:.78em}
 }
+
+/* Centre-circle toss */
+.tip-hud{position:absolute;left:50%;bottom:16%;transform:translateX(-50%);padding:.72em 1.15em .98em;
+ width:min(17em,54vw);text-align:center;background:#0b101aeb;box-shadow:0 .7em 1.8em #05081166}
+.tip-hud b{font-size:.95em;letter-spacing:.09em}
+.tip-hud>div{position:relative;margin-top:.78em;height:.47em;background:#394358;overflow:visible}
+.tip-hud i,.tip-hud em{position:absolute;inset:0}
+.tip-hud i{width:20%;background:#abfc76}
+.tip-hud em{inset:-.26em 0;border-left:3px solid #fff}
+@media(max-width:600px),(max-height:495px){.tip-hud{bottom:19%;font-size:10px}}

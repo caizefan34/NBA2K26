@@ -26,7 +26,8 @@ function framePlayer(p,pose,gather){
 export function snap(m){
   const all=m.all.map(p=>framePlayer(p,capturePose(p.pose),p.gather?{...p.gather}:null));
   const {x,y,z,spin,type,points,t,duration,wind,reach,launch,from,to}=m.ball;
-  return {all,lineupVersion:m.lineupVersion,ownerId:m.owner?.id,units:m.units.map(p=>all[p?.id]),cfg:{...m.cfg},elapsed:m.elapsed,
+  const tip=m.tip&&m.elapsed-m.tip.start<3.82?{start:m.tip.start,winner:m.tip.winner,pressed:[...m.tip.pressed],auto:m.tip.auto}:null;
+  return {all,tip,lineupVersion:m.lineupVersion,ownerId:m.owner?.id,units:m.units.map(p=>all[p?.id]),cfg:{...m.cfg},elapsed:m.elapsed,
     ball:{x,y,z,spin,type,points,t,duration,wind,reach,launch,fromId:from?.id,toId:to?.id},net:[...m.net],led:m.led,time:m.time,clock:m.clock,score:[...m.score],
     poss:m.poss,timed:m.timed,label:m.label,phase:m.phase,scoredBy:m.lastScore?.team,scoredPoints:m.lastScore?.points,scoredDunk:m.lastScore?.dunk};
 }

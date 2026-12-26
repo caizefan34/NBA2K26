@@ -1,3 +1,4 @@
+import {jumpPose,release as tossRelease} from "./jump-ball.js";
 import {ankleTarget,bounceLift} from "./motion.js";
 import {expression} from "./expression.js";
 import {facePass,ease as smooth} from "./handling.js";
@@ -235,7 +236,8 @@ export class Athletes{
     const blocking=blockT?Math.max(0,1-((blockT-.519)/.415)**2):0;
     const shotLift=drive||layup?0:Math.max(jumpUp,leftFloor*smooth(((p.raise??1)-.368)/.632));
     const high=drive?Math.max(finishLift,leftFloor):0;
-    const air=Math.max(shotLift*(m.phase==="free"?.068:.371),finishLift*.451,high*(3.244/scale-2.181),blocking*.511,stepUp*.483);
+    const tip=jumpPose(m,p);
+    const air=Math.max((tip?.up||0)/scale,shotLift*(m.phase==="free"?.068:.371),finishLift*.451,high*(3.244/scale-2.181),blocking*.511,stepUp*.483);
     const release=follow?mix(p.raise??1,1,smooth((1-follow)*5.1)):0;
     const set=Math.max(shooting,gather,smooth(follow*1.6)*release);
     const handle=body?.dribble??(dribble?1:0);
@@ -251,7 +253,7 @@ export class Athletes{
     const bob=body?.bob??-Math.cos(motion*2);
     const hipX=swing*.021*v+sway+(.019*bumpX-.058*pivot)*(1-set);
     const hipZ=-(close*.078+pressure*.35+.094*stop+.046*box-.031*bumpZ)*(1-set);
-    let base=.972-down-landing-loadStep+air+.049*v*bob+.005*breath;
+    let base=.972-down-landing-loadStep-(tip?.sink||0)+air+.049*v*bob+.005*breath;
     // Lower the pelvis to keep a stretched support leg within the lengths
     // of the femur and tibia. Airborne players can tuck both legs freely.
     if(feet&&air<.024)for(const [i,f] of feet.entries()){
@@ -264,13 +266,14 @@ export class Athletes{
        +.192*stop+.073*cut+.096*brace+.081*box+.168*bumpZ)*(1-set)+.013*breath-.051*contest;
     const twist=.226*handle*(p.hand*(crossover?Math.cos(PI*p.skill/.43):1))
        +stagger*(.169+idler*.086)*idle*(1-handle)+swing*v*.269+.174*(body?.turn||0)
-       +.214*(body?.pass||0)+.158*pivot+.094*bumpX-.374*fin*stepAcross;
+       +.174*(body?.watch||0)*v*(1-handle)+.214*(body?.pass||0)+.158*pivot+.094*bumpX-.374*fin*stepAcross;
     const handsAcross=crossover?p.hand*Math.cos(PI*p.skill/.43):p.hand;
     const leanSide=-slideX*v*.11-.052*high-.074*sway-.174*(body?.ax||0)-.079*cut*handsAcross+(.098*pivot-.171*bumpX)*(1-set)+.148*fin*stepAcross;
     const torsoRot=quat(lean+.067*high,twist*(1-set)-.075*set+fin*(.182*stepUp+(power?0:.114)*high),leanSide-fin*.067*stepUp);
     const center=vec(dx*Math.cos(p.angle)-dz*Math.sin(p.angle),ball.y/scale,dx*Math.sin(p.angle)+dz*Math.cos(p.angle));
     const local=(x,y,z)=>vec(x,y,z).applyQuaternion(torsoRot).add(hip);
     b.origin(p.x,0,p.z,p.angle,scale);
+    if(tip?.reach)torsoRot.slerp(quat(.083,-.113,.088),tip.reach);
     if(hero?.pose)hero.pose({hip,torsoRot,p,local});
     const exertion=clamp((p.fatigue||0)*1.12+.48*(1-(p.energy??1))+(p.seconds||0)*.0036);
     mat.userData.fabric?.set(swing*v*.82+(body?.turn||0)*.79,(body?.ax||0)+leanSide*.58,
@@ -294,6 +297,7 @@ export class Athletes{
       :clamp(turn(p.facing-p.angle)*(1-watchBall)+gazeTo*watchBall,-.92,.92);
     const pitch=-.021+pitchTo*watchBall-.095*set-.095*blocking-.136*high-.15*contest+.029*idler;
     const headRot=quat(pitch,gaze,swing*v*.049+leanSide*.27);
+    if(tip?.reach)headRot.slerp(quat(-.49,-.09,-.034),tip.reach);
     if(hero?.head)headRot.copy(hero.head);
     const load=clamp(Math.max(set,blocking,contest,.43*close,v*.64));
     const mood=expression(p,m.elapsed,load);
@@ -341,10 +345,10 @@ export class Athletes{
       let hand=pos(shoulder,side*(.063+v*.035),-.53+v*.269+.148*Math.max(0,-step)*v,.141-step*v*.493);
       if(!owns){
         // Off-ball motion combines a target hand and a defensive stance.
-        const open=clamp((.47+.54*idler)*(1-.84*v)+.55*Math.sin(PI*clamp(p.cut/1.15)));
+        const open=clamp((.47+.54*idler)*(1-.84*v)+.55*Math.sin(PI*clamp(p.cut/1.15))*(1-.83*v));
         hand.add(vec(side*open*.113,open*.254,open*.171));
       }
-      const armLift=Math.max(shotLift,finishLift,blocking);
+      const armLift=Math.max(shotLift,finishLift,blocking,side===1?tip?.reach||0:0);
       if(guard>0){
         const strong=side===stagger?1:0;
         const armSide=side*(.27+.15*close-.14*v+.036*idler)*wingspan;
@@ -468,6 +472,31 @@ export class Athletes{
           grip(center,.126/scale,vec(side*(power?.95:.21),-.06,power?-.4:-1),vec(side*.02,.92,.09)):side===-1?
           grip(center,.126/scale,vec(-.92,-.26,-.22),vec(.05,-.52+raised*1.42,.76)):
           grip(center,.126/scale,vec(.83,-.37-raised*.16,-.39),vec(.02,-.41+raised*1.3,.86));
+      }
+      if(p.official&&p.toss!=null){
+        const f=smooth((p.toss-tossRelease)/.18),fade=smooth((p.toss-.83)/.42);
+        const rest=hand.clone(),target=vec(.11*side,1.84,.53);
+        hand=blend(target,vec(.17*side,2.044,.439),f);
+        hand=blend(hand,rest,fade);
+        if(f<1){
+          contact=grip(center,.123/scale,vec(side*.79,-.56,-.234),vec(side*.12,.55,.84));
+          contact.wrist.lerp(pos(shoulder,.039*side,.54,.352),f);
+        }
+      }else if(tip?.reach){
+        const near=side===1;
+        const target=near?local(.08,1.195-.29*tip.swipe,.255-.395*tip.swipe):local(-.53,.153,-.092);
+        hand=blend(hand,target,tip.reach);
+        if(near&&m.tip.winner!==1-p.team&&m.ball.type==="toss"){
+          const d=target.distanceTo(center);
+          const pull=smooth((.58-d)/.37)*tip.reach;
+          if(pull>.01){
+            contact=grip(center,.122/scale,vec(.45,-.66,.51),vec(-.35,.97,.26));
+            contact.wrist.lerp(blend(shoulder,hand,.78),1-pull);
+          }
+        }
+      }else if(tip?.receive&&m.phase==="jump"){
+        const target=local(side*.132,.435,.425);
+        hand=blend(hand,target,tip.receive);
       }
       if(contact&&owns&&(p.charging||p.gather)&&!receiving){
         const fold=smooth((p.gather?.timer??p.charge)/.136);

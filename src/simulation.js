@@ -3,13 +3,14 @@ import {CLUBS,clamp,mix,lineup,randomStream} from './clubs.js';
 import {signPlayer,syncLock,beforeLock,userOffBall,setPick,creditPick} from "./player-lock.js";
 import {takeSteps,gatherStep} from "./finishing.js";
 import {extraTime,recordFoul,whistle,illegalContact,courtRules} from "./whistle.js";
+import {tipEnabled,jumpSetup,jumpTick,periodThrow} from "./jump-ball.js";
 import {startInbound,inboundTick,runningClock,runBack} from "./inbound.js";
 import {pursueBoard,elevation,reboundValue} from "./boards.js";
 import {beginPass,advancePass} from "./handling.js";
 import {plans,readPlay,offBall,guardTarget,runSet} from "./strategy.js";
 import {RIM,HEIGHT,ARC,LENGTH,WIDTH,outsideThree,FOUL} from "./court.js";
 export {RIM,HEIGHT,ARC,LENGTH,WIDTH};
-import {steer,cutVelocity,locomotion,resetPose,bounceLift,ballOffset,carryBall} from "./motion.js";
+import {travelFacing,steer,cutVelocity,locomotion,resetPose,bounceLift,ballOffset,carryBall} from "./motion.js";
 import {rotations,courtTime,stoppage,restTeam,remaining,foulOuts} from "./rotation.js";
 export const DT=1/60;
 export const ATTACK=t=>t===0?1:-1;
@@ -79,6 +80,7 @@ export class Match {
     this.ball=ballTemplate();
     this.led=0;this.net=[0,0];this.run=[0,0];this.lastScore=null;
     this.reset(0,true);
+    if(tipEnabled(this))jumpSetup(this);
   }
 
   clearActions(p){
@@ -569,7 +571,14 @@ export class Match {
     this.time=this.period<=this.cfg.periods?this.cfg.period:extraTime(this);
     if(this.period>this.cfg.periods&&this.rotations)this.timeouts=[2,2];
     restTeam(this,this.period===3?.23:.105,.45);
-    this.reset([0,1,1,0][this.period-1]??((this.period-1)%2),true);
+    if(tipEnabled(this)){
+      const first=this.firstPossession??0;
+      if(this.period>this.cfg.periods){this.reset(0,true);jumpSetup(this)}
+      else{
+         const team=this.period===4?first:1-first;
+         this.reset(team);periodThrow(this,team);
+      }
+    }else this.reset([0,1,1,0][this.period-1]??((this.period-1)%2),true);
     this.push("start",{period:this.period});
   }
   end(){
@@ -643,8 +652,8 @@ export class Match {
         p.facing=Math.atan2(RIM*ATTACK(p.team)-p.x,-p.z);
       }else if((faceBall||speed<0.2) && this.owner!==p && p.follow<=0.1){
         const target=this.owner||this.ball;
-        p.facing=Math.atan2(target.x-p.x,target.z-p.z);
-      }else if(speed>0.2&&p.follow<0.3)p.facing=Math.atan2(x,z);
+        p.facing=travelFacing(p,Math.atan2(target.x-p.x,target.z-p.z));
+      }else if(speed>0.2&&p.follow<0.3)p.facing=travelFacing(p,Math.atan2(x,z));
     }
   }
 
@@ -863,6 +872,10 @@ export class Match {
     if(running)this.time=Math.max(0,this.time-dt);
     this.elapsed+=dt;this.led=Math.max(0,this.led-dt);
     for(let t=0;t<2;t++)this.net[t]=Math.max(0,this.net[t]-dt);
+    if(this.phase==="jump"){
+      jumpTick(this,inputs,dt);
+      this.lastInput=inputs.map(i=>({...i}));return;
+    }
     if(this.phase==="inbound"){
       if(this.time<=0){this.inbound=null;this.endPeriod();return}
       inboundTick(this,inputs[this.poss],dt);

@@ -8,6 +8,7 @@ const dist=(p,q)=>Math.hypot(p.x-q.x,p.z-q.z);
 const dirOf=t=>t?-1:1;
 const best=(list,score)=>list.reduce((a,p)=>!a||score(p)>score(a)?p:a,null);
 export function runningClock(m){
+  if(m.phase==="jump")return m.time>0&&m.tip.winner>=0;
   if(!courtRules(m)||m.time<=0||m.trip)return false;
   if(m.phase==="inbound")return !!m.inbound.run;
   return m.phase==="scored"&&!m.ball.free&&m.time>(m.period>=m.cfg.periods?120:60);

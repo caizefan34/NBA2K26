@@ -1,5 +1,6 @@
 import {label as playerLabel} from "./league.js";
 import {shortName,leagueName} from "./players.js";
+import {mayJump,launch,release as tossRelease,tap} from "./jump-ball.js";
 import {proStats,role,proHints,updatePro} from "./pro-hud.js";
 import {dockSide,freeLane} from "./hud-layout.js";
 import {collectorShirt} from "./records.js";
@@ -96,6 +97,7 @@ export class MatchHud {
         <div class="tools">${a.director.toolbar()}${c.career?ico("toggle-shirts","stats","个人数据 V"):c.rosterSheets?ico("toggle-shirts","shirt","背名球衣 / 号码圆牌 V"):live?ico("toggle-shirts","stats","首发资料 V"):""}${m.rotations?ico("rotation","swap","暂停换人 T"):""}${ico("camera","camera","镜头 C")}${ico("replay","replay","全场回放 R")}${ico("pause","pause","暂停 Esc")}</div>
       </div>
       ${c.career?proStats(m):""}
+      ${c.jumpBall?`<aside class="tip-hud" hidden id="tip-hud"><b id="tip-prompt"></b><div><i id="tip-window"></i><em id="tip-progress"></em></div></aside>`:""}
       ${c.rosterSheets?`<aside id="live-print" hidden></aside>`:""}
       <div class="event-box" id="event-box" hidden><b id="event-lead"></b><span id="event-sub"></span></div>
       ${!c.practice&&a.cfg.opening?faceoff(a):""}
@@ -122,6 +124,7 @@ export class MatchHud {
       this.until=m.elapsed+duration;
     };
     switch(e.type){
+      case "tip":set(club+"　争到球权",e.player+" 拨给 "+e.receiver,"",1.55);break;
       case "move":if(e.human&&e.style!=="cross"&&this.a.cfg.hints)
         set(e.style==="behind"?"背后运球":"后撤步",e.style==="behind"?"换手突破":"拉开出手空间","",.61);break;
       case "gather":
@@ -174,7 +177,7 @@ export class MatchHud {
       art.classList.toggle("quiet",m.elapsed<=this.until);
     }
     const state=c.career?role(m):"";
-    const free=m.phase==="free",mode=m.inbound?"in"+m.poss:c.challenge?"rack"+m.currentShot:free?"ft"+m.trip.turn:m.poss;
+    const free=m.phase==="free",mode=m.phase==="jump"?"jump":m.inbound?"in"+m.poss:c.challenge?"rack"+m.currentShot:free?"ft"+m.trip.turn:m.poss;
     if(this.poss!==mode||this.cameraMode!==a.cfg.camera||this.state!==state){
       this.state=state;
       this.poss=mode;this.cameraMode=a.cfg.camera;
@@ -203,6 +206,29 @@ export class MatchHud {
     if(m.inbound){
       const n=m.inbound;
       txt(get("location"),(n.side?"边线发球":"底线发球")+"　"+m.all[n.from].name+" → "+m.all[n.to].name);
+    }
+    if(c.jumpBall){
+      const toss=get("tip-hud"),j=m.tip;
+      toss.hidden=m.phase!=="jump"||!j||j.winner>=0||a.ready>0;
+      if(m.phase==="jump"){
+        txt(get("situation"),m.period>c.periods?"加时跳球":"中圈跳球");
+        txt(get("location"),m.teams[0][4].tag+"　VS　"+m.teams[1][4].tag);
+        if(!c.broadcast)get("live-hints").hidden=true;
+        if(!toss.hidden){
+          const left=mayJump(m,0),right=mayJump(m,1),age=m.elapsed-j.start;
+          const marks=left&&j.pressed[0]!==null||right&&j.pressed[1]!==null;
+          const zone=clamp((age-tossRelease)/(tap-tossRelease));
+          const key=this.touch?"起跳":a.input.padActive?"X":"空格";
+          const txtKey=left&&right?key+" / Enter":key;
+          const label=marks?"已起跳":left||right?txtKey+"　绿区起跳":"自动争球";
+          txt(get("tip-prompt"),label);
+          const percent=(launch-tossRelease)/(tap-tossRelease);
+          get("tip-window").style.left=(percent*100-10)+"%";
+          get("tip-progress").style.transform="translateX("+(zone*100)+"%)";
+          m.cfg.clubs.forEach((_,t)=>get("score-team-"+t).classList.toggle("has-ball",t===j.winner));
+        }
+        if(this.touch)txt(get("pad-shoot"),"跳");
+      }else if(!this.touch&&a.cfg.hints&&get("live-hints").hidden)get("live-hints").hidden=false;
     }
     if(c.challenge){
       txt(get("location"),RACKS[m.rack][2]+(m.currentShot%RACK_SIZE===4?"　·　双倍球":""));
@@ -236,7 +262,7 @@ export class MatchHud {
       txt(get("game-period"),m.label);
       txt(get("game-clock"),m.timed?timeLabel(m.time):"抢分");
       const shot=get("shot-clock"),s=m.clock;
-      txt(shot,shotTime(m));
+      txt(shot,m.phase==="jump"?"—":shotTime(m));
       shot.classList.toggle("urgent",!free&&s<5&&(!m.timed||s<m.time));
     }
     if(m.elapsed>this.until)get("event-box").hidden=true;

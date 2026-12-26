@@ -147,14 +147,33 @@ function gait(p,q,dt,v,run){
  q.bob=relax(q.bob,clamp((L.height+R.height-.208)*1.97)-q.load,26,dt);
  q.stride=relax(q.stride,clamp((L.height-R.height)*3,-1,1),18,dt);
 }
+// Stay square in a shuffle. At a run the pelvis follows the velocity,
+// the shoulders open towards the pass and the eyes follow the ball.
+// Preserve the chosen shoulder when a lob crosses directly behind.
+export function travelFacing(p,bearing){
+ const speed=Math.hypot(p.vx,p.vz);
+ const run=ease((speed-(p.defending?1.95:1.52))/1.91);
+ if(!run||p.pick>0||p.seal>0){p.scanSide=0;return bearing}
+ const track=Math.atan2(p.vx,p.vz);
+ let diff=angle(bearing-track);
+ if(Math.abs(diff)>2.71&&p.scanSide&&p.scanSide*diff<0)diff+=p.scanSide*2*PI;
+ if(Math.abs(diff)>.35)p.scanSide=Math.sign(diff);
+ return track+mix(diff,clamp(diff*.216,-.244,.244),run);
+}
 // Yaw has angular velocity, a finite braking time and a short anticipation
 // on shots. Never spin along the long arc when the aim crosses ±pi.
 export function steer(p,dt){
- const error=angle(p.facing-p.angle),urgent=p.charging||p.gather;
- const cap=urgent?14:p.defending?8.3:9.9;
- const omega=urgent?31:18;
+ let error=angle(p.facing-p.angle);
+ const urgent=p.charging||p.gather,quick=urgent||p.pass>.15;
+ const run=ease((Math.hypot(p.vx,p.vz)-.36)/3.1);
+ const cap=urgent?12.3:quick?9.2:mix(4.82,8.12,run);
+ const omega=quick?27:mix(12,18,run);
  const momentum=p.yawSpeed||0;
- const speed=clamp(momentum+(omega*omega*error-2*omega*momentum)*dt,-cap,cap);
+ if(!quick&&Math.abs(error)>2.8&&Math.abs(momentum)>1.35&&error*momentum<0)
+   error+=Math.sign(momentum)*2*PI;
+ const limit=quick?228:mix(42,89,run);
+ const accel=clamp(omega*omega*error-2*omega*momentum,-limit,limit);
+ const speed=clamp(momentum+accel*dt,-cap,cap);
  p.yawSpeed=speed;
  p.angle+=Math.sign(speed)===Math.sign(error)&&Math.abs(speed*dt)>Math.abs(error)?error:speed*dt;
 }
@@ -170,7 +189,7 @@ export function cutVelocity(p,freeX,freeZ,dt){
  const z=mix(mix(c.vz,.21*c.vz,brace),c.z,push);
  return {x:mix(x,freeX,out),z:mix(z,freeZ,out)};
 }
-export function resetPose(p){p.pose=setup(p);p.yawSpeed=0}
+export function resetPose(p){p.pose=setup(p);p.yawSpeed=0;p.scanSide=0}
 export function locomotion(p,owner,ball,dt){
  let q=p.pose;
  if(!q||Math.hypot(q.x-p.x,q.z-p.z)>1){resetPose(p);q=p.pose}
@@ -187,7 +206,8 @@ export function locomotion(p,owner,ball,dt){
  q.turn=relax(q.turn,clamp(angle(p.angle-q.angle)/dt*.112,-1,1),15,dt);
  q.drive=relax(q.drive,run,17,dt);
  q.stop=relax(q.stop,clamp((Math.hypot(prevX,prevZ)-step)*.58),12,dt);
- q.defense=relax(q.defense,p.defending&&owner!==p?1:0,10,dt);
+ const sprint=ease((q.speed-2.25)/2.17)*clamp((q.vx*s+q.vz*c)/2.93);
+ q.defense=relax(q.defense,p.defending&&owner!==p?1-.96*sprint:0,13,dt);
  q.brace=relax(q.brace,p.pick>0?1:0,14,dt);
  q.pass=relax(q.pass,p.pass>.161?1:0,p.pass>.161?36:13,dt);
  const change=p.cutDrive&&p.skill>0?(.43-p.skill)/.43:0;

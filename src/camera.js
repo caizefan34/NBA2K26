@@ -143,7 +143,7 @@ export class CourtView{
       this.camera.updateProjectionMatrix();this.camera.updateMatrixWorld();
       this.axis=0;this.first=true;return;
     }
-    const tracked=m.cfg.career&&mode==="default"&&!replay&&m.phase!=="free"?m.all[m.cfg.career.role%5]:null;
+    const tracked=m.cfg.career&&mode==="default"&&!replay&&m.phase!=="jump"&&m.phase!=="free"?m.all[m.cfg.career.role%5]:null;
     const subject=tracked?.uid===m.cfg.career?.uid?tracked:null;
     const track=this.track;
     const axis=mode==="baseline"&&!replay?dir:0;
@@ -206,6 +206,12 @@ export class CourtView{
       dest.set(0,.03,.36);
       const range=Math.max(10.6,17.47/aspect);
       from.set(0,range/Math.tan(lens*Math.PI/360),4.17);
+    }else if(m.phase==="jump"&&!replay&&mode==="default"){
+      const tap=clamp((m.elapsed-m.tip.start-1.28)/.58);
+      dest.set(b.x*.45,1.29+clamp((b.y-1.6)*.22,0,.39),b.z*.18);
+      const portrait=clamp(1.34/aspect,1,2.8);
+      from.set(-2.28+tap*1.83,3.59*portrait+tap*2.48,9.84*portrait+tap*4.34);
+      lens=34.5;
     }else if(subject){
       lens=35;
       if(Math.hypot(b.x-this.prevBallX,b.z-this.prevBallZ)>3.1||!this.trackingPro)this.first=true;

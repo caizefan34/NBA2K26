@@ -1,5 +1,5 @@
 import {canvas,texture,vec,loft,standard,displayFont,mark2d,quat} from "./graphics.js";
-import {clamp} from "./clubs.js";
+import {clamp,mix} from "./clubs.js";
 
 const black="#161920";
 export function officials(m,studio){
@@ -24,6 +24,21 @@ export function positionOfficial(p,m){
   }else{
     p.x=side*14.87;p.z=-3.74+.67*Math.sin(t*.66+side);
     p.vz=.442*Math.cos(t*.66+side);p.stride=2.21*Math.sin(t*.66+side);
+  }
+  p.toss=null;
+  if(!side&&m.tip){
+    const age=t-m.tip.start;
+    if(age<=3.82){
+      // Retreat along the open lane behind the jumpers. Blend back into
+      // sideline coverage only after both players have landed.
+      const c=clamp((age-.59)/2.41),fade=clamp((age-2.19)/1.48);
+      const shift=fade*fade*(3-2*fade);
+      p.z=mix(-.563,p.z,c*c*(3-2*c));
+      p.vz=-7.199*6*c*(1-c)/2.41;
+      p.x*=shift;p.vx*=shift;
+      p.stride=mix(-p.z*3.26,p.stride,shift);
+      if(age<1.26)p.toss=age;
+    }
   }
   const dx=b.x-p.x,dz=b.z-p.z;
   p.facing=p.angle=Math.atan2(dx,dz);
