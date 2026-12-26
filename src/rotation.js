@@ -15,15 +15,15 @@ export function rotations(m,make){
  m.autoSub=[c.players===0,c.players!==2];m.subAt=[-100,-100];
  m.lineupVersion=0;
 }
-export const onBench=(m,side)=>m.squads[side].filter(p=>p.id<0);
+export const onBench=(m,side)=>m.squads[side].filter(p=>p.id<0&&!p.disqualified);
 export const boxPlayers=(m,side)=>m.squads[side].filter(p=>p.starter||p.played||p.id>=0);
 export const remaining=p=>Math.max(0,1-p.fatigue);
 export const canChange=m=>m.rotations&&m.phase!=="final"&&!m.trip&&(
  m.phase==="period"||m.phase==="live"&&m.owner&&!m.owner.charging&&!m.owner.gather&&!m.owner.pickup&&
  m.ball.type==="held"&&!(m.ball.to&&m.ball.t<.22)
 );
-export function courtTime(m,dt){
- const playing=m.phase==="live"&&!m.trip&&(!m.timed||m.time>0);
+export function courtTime(m,dt,running=false){
+ const playing=running||m.phase==="live"&&!m.trip&&(!m.timed||m.time>0);
  if(!playing)return;
  if(m.timed)dt=Math.min(m.time,dt);
  // A short game compresses the effects of accumulated workload, distinct
@@ -58,7 +58,7 @@ export function callTime(m,side){
 }
 function replace(m,t,slot,reserve,why){
  const p=m.teams[t][slot],r=m.squads[t].find(q=>q.uid===reserve);
- if(!p||!r||r.id>=0||r===p)return false;
+ if(!p||!r||r.id>=0||r===p||r.disqualified)return false;
  // Preserve the spot, ball, defensive matchup and selected controller.
  const id=p.id;
  for(const k of ["x","z","angle","facing","hand","defending","bounce","mark"])r[k]=p[k];
@@ -103,8 +103,21 @@ export function bestSub(m,t,slot){
 export function restSlot(m,t){
  return m.teams[t].reduce((best,p)=>p.energy<best.energy?p:best).index;
 }
+export function foulOuts(m){
+ if(!m.rotations||!m.timed||!m.cfg.liveBench||m.cfg.n!==5)return;
+ for(let t=0;t<2;t++)for(const p of m.teams[t]){
+    if(p.stats.pf<6)continue;
+    // Never leave fewer than five players. Keep the last eligible line-up
+    // if an exhibition has exhausted its whole bench.
+    const sub=bestSub(m,t,p.index)||onBench(m,t)[0];
+    if(!sub)continue;
+    m.pending[t]=m.pending[t].filter(q=>q.slot!==p.index&&q.uid!==sub.uid);
+    if(swap(m,t,p.index,sub.uid,"foul-out"))p.disqualified=true;
+ }
+}
 export function stoppage(m){
  if(!m.rotations)return;
+ foulOuts(m);
  for(let t=0;t<2;t++){
    const queued=m.pending[t].splice(0);
    for(const {slot,uid} of queued)swap(m,t,slot,uid,"stoppage");

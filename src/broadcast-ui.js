@@ -33,6 +33,7 @@ export function broadcastScore(a){
  </div>`;
  return `<section class="scorebar tv-score" aria-label="本场比分">
   <div class="score-head"><b>COURTLINE <span>27</span></b>
+   <strong id="team-bonus" class="team-bonus" hidden></strong>
    <span>${m.cfg.n} V ${m.cfg.n}　/　${a.gmGame?a.gmGame.game.roundLabel:m.cfg.rosterSheets?"实名战术板":"快速比赛"}</span></div>
   <div class="score-body">${team(m.cfg.clubs[0],0)}${team(m.cfg.clubs[1],1)}
    <div class="clocks"><div><span id="game-period"></span><b id="game-clock"></b></div><strong id="shot-clock"></strong></div>

@@ -119,6 +119,7 @@ test("Twelve fixed loops, a 168-strand net and deterministic knot positions on b
 test("Pass and catch are drawn hand to hand in live play and replay without changing the simulation",()=>{
   const m=new Match({seed:333});
   const p=m.owner,q=m.teams[0][1];
+  const pocket={x:m.ball.x,y:m.ball.y,z:m.ball.z};
   m.passTo(p,q);
   const nx=q.x-p.x,nz=q.z-p.z,d=Math.hypot(nx,nz);
   const original=()=>JSON.stringify([m.ball.x,m.ball.y,m.ball.z,m.ball.type,m.ball.t,p.angle,q.angle,m.score]);
@@ -132,12 +133,13 @@ test("Pass and catch are drawn hand to hand in live play and replay without chan
   };
   const start=draw();
   assert.equal(start.passPose.flight,true);
-  assert.ok(Math.hypot(start.ball.x-p.x,start.ball.z-p.z)>.49);
+  for(const k of ["x","y","z"])assert.equal(start.ball[k],pocket[k]);
   const length=b=>((b.x-p.x)*nx+(b.z-p.z)*nz)/d;
   let prev=length(start.ball);
   for(let i=0;i<60&&!m.owner;i++){
     m.stepBall();const v=draw();
-    assert.ok(length(v.ball)>=prev-1e-7);prev=length(v.ball);
+    if(m.ball.t>=m.ball.wind||m.owner)assert.ok(length(v.ball)>=prev-1e-7);
+    prev=length(v.ball);
   }
   assert.equal(m.owner,q);
   const catchFrame=draw();

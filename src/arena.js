@@ -229,7 +229,7 @@ function stands(root,team,style,quality,away){
   const updateFans=grandstand(root,crowd,quality,house,team,away);
   return (m,camera)=>{
     rear.visible=camera.position.z<8.87||m.tour||camera.position.y>7.34&&camera.position.z>11.9&&camera.position.z<18.2;
-    updateRoof(camera);updateBoard(m,camera);updateFans(m,rear.visible);ribbons(m);
+    updateRoof(camera);updateBoard(m,camera);updateFans(m,rear.visible,camera);ribbons(m);
     for(const panel of panels)panel.material.color.setScalar(.98+.27*m.led);
   };
 }

@@ -3,6 +3,7 @@ import {shortName,leagueName} from "./players.js";
 import {dockSide,freeLane} from "./hud-layout.js";
 import {collectorShirt} from "./records.js";
 import {boxPlayers} from "./rotation.js";
+import {penalty,courtRules} from "./whistle.js";
 import {minutes} from "./bench-ui.js";
 import {clamp} from "./clubs.js";
 import {crest} from "./crest.js";
@@ -120,9 +121,12 @@ export class MatchHud {
     switch(e.type){
       case "move":if(e.human&&e.style!=="cross"&&this.a.cfg.hints)
         set(e.style==="behind"?"背后运球":"后撤步",e.style==="behind"?"换手突破":"拉开出手空间","",.61);break;
-      case "sub":set(club+"　换人",e.in+" ↑　"+e.out+" ↓","",1.8);break;
+      case "gather":
+        if(e.move==="euro"||e.move==="floater")set(e.move==="euro"?"欧洲步":"抛投",club+"　·　篮下终结","",.72);
+        break;
+      case "sub":set(club+(e.why==="foul-out"?"　六犯离场":"　换人"),e.in+" ↑　"+e.out+" ↓","",1.8);break;
       case "break":set(club+"　战术暂停","剩余 "+e.left+" 次　·　双方获得休息","",1.6);break;
-      case "foul":set("投篮犯规",e.player+"　·　"+(e.attempts===1?"加罚 1 球":e.attempts+" 次罚球"),"red",1.9);break;
+      case "foul":set(e.bonus?"累计犯规罚球":e.reason||"投篮犯规",e.player+"　·　"+(e.attempts===1?"加罚 1 球":e.attempts?e.attempts+" 次罚球":"边线发球"),"red",1.9);break;
       case "line":set("罚球 "+e.current+" / "+e.total,club+"　·　"+e.player);break;
       case "shot":
         released(this,e);
@@ -146,7 +150,7 @@ export class MatchHud {
       case "steal":set("抢断",club+"　·　"+e.player,"green");break;
       case "screen":set("挡拆",e.player+"上提掩护");break;
       case "fake":set("投篮假动作","按住投篮，进入绿区松开");break;
-      case "rebound":if(!m.cfg.practice)set(e.offensive?"进攻篮板":"防守篮板",club+"　·　"+e.player);break;
+      case "rebound":if(!m.cfg.practice)set(e.offensive?"进攻篮板":"防守篮板",club+"　·　"+e.player+(e.timed?"　起跳时机极佳":""),e.timed?"green":"");break;
       case "period":case "start":this.node("event-box").hidden=true;break;
     }
   }
@@ -166,7 +170,7 @@ export class MatchHud {
       }
       art.classList.toggle("quiet",m.elapsed<=this.until);
     }
-    const free=m.phase==="free",mode=c.challenge?"rack"+m.currentShot:free?"ft"+m.trip.turn:m.poss;
+    const free=m.phase==="free",mode=m.inbound?"in"+m.poss:c.challenge?"rack"+m.currentShot:free?"ft"+m.trip.turn:m.poss;
     if(this.poss!==mode||this.cameraMode!==a.cfg.camera){
       this.poss=mode;this.cameraMode=a.cfg.camera;
       const off=m.poss===0;
@@ -174,6 +178,7 @@ export class MatchHud {
       get("live-hints").innerHTML=c.broadcast?a.director.hints(a):free?hint(a.input.padActive?"X":"空格","按住投篮，进入绿区松开"):off?this.offense:this.defense;
       txt(get("situation"),c.practice?"瞄准右侧篮筐　→":(off?"P1　进攻　→":"←　"+(c.players===2?"P2":"CPU")+"　进攻"));
       if(a.cfg.camera==="baseline")txt(get("situation"),c.practice?"瞄准前方篮筐　↑":(off?"P1":c.players===2?"P2":"CPU")+"　进攻　↑");
+      if(m.inbound&&m.poss<c.players)get("live-hints").innerHTML=this.touch?hint("传","提前发球"):hint("1–5","指定接应")+hint("传球","提前发出");
       if(free)txt(get("situation"),`${c.clubs[m.poss].id}　罚球 ${m.trip.turn} / ${m.trip.total}`);
       if(c.challenge){
         const key=this.touch?"投":a.input.padActive?"X":"空格";
@@ -188,6 +193,10 @@ export class MatchHud {
     }
     if(c.broadcast)a.director.refresh(this);
     else txt(get("location"),m.poss===0?`${player.name}  #${player.number}　·　距离 ${range(player).toFixed(1)} m`:m.owner?`防守　·　${player.name}  #${player.number}`:"争夺球权");
+    if(m.inbound){
+      const n=m.inbound;
+      txt(get("location"),(n.side?"边线发球":"底线发球")+"　"+m.all[n.from].name+" → "+m.all[n.to].name);
+    }
     if(c.challenge){
       txt(get("location"),RACKS[m.rack][2]+(m.currentShot%RACK_SIZE===4?"　·　双倍球":""));
       txt(get("rack-time"),timeLabel(m.time));
@@ -210,6 +219,12 @@ export class MatchHud {
         txt(get("score-"+t),m.score[t]);
         const pop=get("score-add-"+t);
         if(!pop.hidden&&m.elapsed>this.pointsUntil[t])pop.hidden=true;
+      }
+      if(courtRules(m)){
+        const bonus=get("team-bonus");
+        const one=penalty(m,1),two=penalty(m,0);
+        bonus.hidden=!one&&!two;
+        txt(bonus,one&&two?"双方加罚":(one?c.clubs[0].id:c.clubs[1].id)+" 加罚");
       }
       txt(get("game-period"),m.label);
       txt(get("game-clock"),m.timed?timeLabel(m.time):"抢分");
@@ -465,7 +480,7 @@ function rackReport(m){
 function rotationLog(m){
  const list=m.transactions.slice().reverse().map(e=>{
    const c=m.cfg.clubs[e.team],at=m.timed?e.period+"　"+timeLabel(e.clock):minutes(e.at);
-   const tag=e.pause?"战术暂停":e.why==="cpu"?"自动轮换":e.why==="stoppage"?"预约换人":"手动换人";
+   const tag=e.pause?"战术暂停":e.why==="foul-out"?"六犯离场":e.why==="cpu"?"自动轮换":e.why==="stoppage"?"预约换人":"手动换人";
    return `<div style="${colorVars(c)}"><i>${at}</i><b>${c.id}</b>
      <span><small>${tag}</small>${e.pause?"双方休息":`${esc(e.in)}　接替　${esc(e.out)}`}</span>
      <strong>${e.score.join(" – ")}</strong></div>`;

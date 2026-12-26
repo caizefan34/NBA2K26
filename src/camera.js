@@ -8,6 +8,7 @@ import {Diagram} from "./diagram.js";
 import {Athletes} from "./athletes.js";
 import {buildArena,basketball} from "./arena.js";
 import {clamp,mix} from "./clubs.js";
+import {clearance} from "./lens.js";
 import {ATTACK,RIM} from "./simulation.js";
 
 function contact(scene,count){
@@ -117,6 +118,10 @@ export class CourtView{
       this.drawShadow=contact(this.scene,this.athletes.soles.length);
     }
     this.ball=basketball(this.scene);
+    if(this.athletes&&m.rotations){
+      this.render(m,.01,null,this.athletes.warmLineup(m));
+      this.first=true;
+    }
     this.render(m,0.01);
   }
   resize(){
@@ -161,7 +166,7 @@ export class CourtView{
       dest.set(x,aim,z);
       const px=clamp(x+Math.sin(yaw)*distance,-15.1,15.1);
       const pz=clamp(z+Math.cos(yaw)*distance,-8.4,8.41);
-      const limit=(Math.abs(px)>14.05&&Math.abs(pz)<1.54)?4.82:.69;
+      const limit=clearance(px,pz);
       const y=Math.max(limit,aim+Math.sin(elevation)*radius);
       // Frame the subject from above if we're backed against the boards.
       const lift=Math.sqrt(Math.max(0,2.72-(px-x)**2-(pz-z)**2));
@@ -245,6 +250,10 @@ export class CourtView{
     // baseline toward the live camera while the clock is still stopped.
     const establish=vec(-dir*6.22,9.33*zoom,17.1*zoom);
     this.camera.position.copy(this.cam).lerp(establish,lift);
+    if(replay?.camera===3){
+      const p=this.camera.position;
+      p.y=Math.max(p.y,clearance(p.x,p.z));
+    }
     this.camera.lookAt(track.clone().lerp(vec(0,.22,1.26),lift));
     const targetFov=mix(lens,54,lift);
     const fov=mix(this.camera.fov,targetFov,this.first?1:1-Math.exp(-delta*10));
@@ -257,7 +266,7 @@ export class CourtView{
     return {x:(this.point.x+1)*0.5*this.canvas.clientWidth,
       y:(1-this.point.y)*0.5*this.canvas.clientHeight,depth:this.point.z};
   }
-  render(m,delta=1/60,replay=null){
+  render(m,delta=1/60,replay=null,warmup=null){
     this.renderer.info.reset();
     m=visiblePossession(m);
     this.frame(m,delta,this.settings.camera,replay);
@@ -266,7 +275,7 @@ export class CourtView{
       this.diagram.draw(m,this.camera);
       this.drawShadow(m);
     }else{
-      this.athletes.draw(m);
+      this.athletes.draw(warmup||m);
       this.drawShadow(m,this.athletes.soles,this.athletes.staff);
     }
     for(const ring of this.rings)ring(replay?{units:[]}:m);

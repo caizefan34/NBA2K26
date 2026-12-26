@@ -826,3 +826,6 @@ body[data-page=tour] #court:active{cursor:grabbing}
  .intro-club .crest{width:6.64em;height:6.64em}
  .intro-now,.intro-rule{padding:.57em 2.41em}
 }
+
+.tv-score .team-bonus{font-size:.8em;color:#ffcc69;letter-spacing:.04em;font-weight:800;white-space:nowrap}
+@media(max-width:680px){.tv-score .team-bonus:not([hidden])~span{display:none}}

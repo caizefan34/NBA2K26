@@ -10,8 +10,8 @@ using System.Windows.Forms;
 [assembly:AssemblyDescription("Local basketball game and dynasty simulator")]
 [assembly:AssemblyCompany("Courtline")]
 [assembly:AssemblyProduct("Courtline 27")]
-[assembly:AssemblyVersion("1.5.0.0")]
-[assembly:AssemblyFileVersion("1.5.0.0")]
+[assembly:AssemblyVersion("1.6.0.0")]
+[assembly:AssemblyFileVersion("1.6.0.0")]
 
 namespace Courtline {
   internal static class Program {

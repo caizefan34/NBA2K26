@@ -1,4 +1,5 @@
 import * as T from "three";
+import {seatCulling} from "./seat-cull.js";
 import {drawMark} from "./crest.js";
 import {vec,TAU,canvas,texture} from "./graphics.js";
 import {randomStream,clamp} from "./clubs.js";
@@ -259,6 +260,7 @@ export function grandstand(root,people,quality,house,team,away){
         `);
     };
   }
+  const culler=seatCulling();
   const groups=new Map();
   for(const person of people){
     const kind=person.press?(person.phase<2.7?13:12):person.reserve?[0,1,3,4,6,8,11][Math.floor(rng()*7)]:Math.floor(rng()*12);
@@ -289,10 +291,17 @@ export function grandstand(root,people,quality,house,team,away){
       geo.attributes.variation.setXYZ(i,phase,exposure,press?0:road?-.97:fan?1:.03+rng()*.16);
     });
     // Keep the upper decks out of the sub-resolution floor reflection.
-    if(id%64<32||quality===1)rows.layers.set(1);
-    rows.computeBoundingSphere();(id>=64?farSide:crowd).add(rows);
+    rows.computeBoundingSphere();
+    if(id%64<32||quality===1){
+      rows.layers.set(1);
+      // Reflected seats may be visible in the mirror even when they fall
+      // outside the main lens. Never compact that layer from this view.
+      culler.add(rows,id>=64);
+    }
+    (id>=64?farSide:crowd).add(rows);
   }
-  return (m,showFar)=>{
+  return (m,showFar,camera)=>{
+    culler.update(camera,showFar);
     farSide.visible=showFar;t.value=m.elapsed;noise.value=m.led;
     ball.value.set(m.ball.x,m.ball.z);
     const side=m.scoredBy??m.lastScore?.team;

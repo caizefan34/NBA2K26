@@ -1,15 +1,33 @@
 import {clamp,mix} from "./clubs.js";
+import {visiblePossession} from "./handling.js";
 import {capturePose,samplePose} from "./motion.js";
 import {DT} from "./simulation.js";
 
 // This short render cache is shared by interpolation and the highlight director.
 // MatchTape separately keeps every tick of the game, including overtime.
 export const REPLAY_FRAMES=Math.round(6/DT)+1;
+// A render frame is not a match checkpoint. Keep its shape stable across
+// switches, jumpers and substitutions. In particular, never spread players
+// with cyclic marks, rapidly changing simulation state or box score data.
+function framePlayer(p,pose,gather){
+  return {
+    uid:p.uid,id:p.id,team:p.team,index:p.index,name:p.name,tag:p.tag,shirt:p.shirt,
+    number:p.number,backName:p.backName,role:p.role,pos:p.pos,starter:p.starter,
+    height:p.height,skin:p.skin,face:p.face,sculpt:p.sculpt,jaw:p.jaw,brow:p.brow,
+    frame:p.frame,band:p.band,sleeve:p.sleeve,shoe:p.shoe,beard:p.beard,build:p.build,hair:p.hair,
+    x:p.x,z:p.z,vx:p.vx,vz:p.vz,angle:p.angle,facing:p.facing,stride:p.stride,bounce:p.bounce,
+    hand:p.hand,energy:p.energy,fatigue:p.fatigue,seconds:p.seconds,charge:p.charge,charging:p.charging,
+    run:p.run,defending:p.defending,steal:p.steal,block:p.block,skill:p.skill,pass:p.pass,stun:p.stun,
+    follow:p.follow,pick:p.pick,roll:p.roll,jump:p.jump,land:p.land,cut:p.cut,fake:p.fake,
+    celebrate:p.celebrate,fumble:p.fumble,window:p.window,finishSide:p.finishSide,twoHand:p.twoHand,finishMove:p.finishMove,
+    raise:p.raise,pickup:p.pickup,dribbleMove:p.dribbleMove,dunk:p.dunk,layup:p.layup,pose,gather
+  };
+}
 export function snap(m){
-  const all=m.all.map(p=>({...p,pose:capturePose(p.pose),gather:p.gather?{...p.gather}:null,target:null,mark:null,stats:null}));
-  const {x,y,z,spin,type,points,t,duration,from,to}=m.ball;
+  const all=m.all.map(p=>framePlayer(p,capturePose(p.pose),p.gather?{...p.gather}:null));
+  const {x,y,z,spin,type,points,t,duration,wind,reach,launch,from,to}=m.ball;
   return {all,lineupVersion:m.lineupVersion,ownerId:m.owner?.id,units:m.units.map(p=>all[p?.id]),cfg:{...m.cfg},elapsed:m.elapsed,
-    ball:{x,y,z,spin,type,points,t,duration,fromId:from?.id,toId:to?.id},net:[...m.net],led:m.led,time:m.time,clock:m.clock,score:[...m.score],
+    ball:{x,y,z,spin,type,points,t,duration,wind,reach,launch,fromId:from?.id,toId:to?.id},net:[...m.net],led:m.led,time:m.time,clock:m.clock,score:[...m.score],
     poss:m.poss,timed:m.timed,label:m.label,phase:m.phase,scoredBy:m.lastScore?.team,scoredPoints:m.lastScore?.points,scoredDunk:m.lastScore?.dunk};
 }
 const motion=["x","z","vx","vz","stride","energy"];
@@ -21,20 +39,26 @@ export function sample(frames,index){
   // A check ball or a new period can move the entire formation in one tick.
   if(first.all.some((p,k)=>p.uid!==next.all[k].uid||Math.hypot(p.x-next.all[k].x,p.z-next.all[k].z)>.62))return first;
   const all=first.all.map((p,j)=>{
-    const q=next.all[j],out={...p};
+    const q=next.all[j],out=framePlayer(p,samplePose(p.pose,q.pose,t),p.gather);
     for(const k of motion)out[k]=mix(p[k],q[k],t);
     // A shot resets the charge counter. Mixing that reset into the last
     // pre-release frame creates a one-frame dip on fast displays.
     if(p.charging&&q.charging)out.charge=mix(p.charge,q.charge,t);
     if(Math.abs(p.bounce-q.bounce)<.6)out.bounce=mix(p.bounce,q.bounce,t);
-    out.pose=samplePose(p.pose,q.pose,t);
     for(const k of ["jump","follow","steal","skill","fake","celebrate","pass","land"])if(p[k]>0&&q[k]<=p[k])out[k]=mix(p[k],q[k],t);
     out.angle=angle(p.angle,q.angle,t);out.facing=angle(p.facing,q.facing,t);
     if(p.gather&&q.gather)out.gather={...p.gather,timer:mix(p.gather.timer,q.gather.timer,t)};
     return out;
   });
   const ball={...first.ball};
-  for(const k of ["x","y","z"])ball[k]=mix(ball[k],next.ball[k],t);
+  // The tick after a catch already holds the next dribble. The receiving
+  // hands are still half a metre in front of the torso. Interpolate *to
+  // those hands* or a high-refresh screen briefly flashes the ball at knee
+  // height between the last pass frame and the visible catch.
+  const caught=ball.type==="pass"&&next.ball.type==="held"&&next.ownerId===ball.toId;
+  const target=caught?visiblePossession(next).ball:next.ball;
+  for(const k of ["x","y","z"])ball[k]=mix(ball[k],target[k],t);
+  if(caught)ball.t=mix(first.ball.t,first.ball.duration,t);
   if(Math.abs(first.ball.spin-next.ball.spin)<.5)ball.spin=mix(first.ball.spin,next.ball.spin,t);
   if(first.ball.type===next.ball.type)ball.t=mix(first.ball.t,next.ball.t,t);
   return {...first,all,ball,units:first.units.map(p=>all[p?.id]),elapsed:mix(first.elapsed,next.elapsed,t),

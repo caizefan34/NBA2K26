@@ -51,7 +51,7 @@ try {
  await act("pick-player:"+id);await act("apply-lineup");
  assert.notEqual(await get("Courtline.starting(Courtline.sides[0])[0].id"),old);
  assert.equal(await get("!!localStorage.getItem('cl27-picks')"),true);
- await act("athlete:0:0");assert.equal(await p.locator(".profile-copy").count(),1);
+ await act("athlete:0:0");assert.equal(await p.locator("#overlay .player-file .folio-body").count(),1);
  await p.keyboard.press("Escape");await act("back");await act("rosters");
  assert.equal(await p.locator(".db-card").count(),526);
  for(const [query,name] of [["字母哥","Giannis Antetokounmpo"],["Curry","Stephen Curry"],["杨瀚森","Yang Hansen"],["约老师","Nikola Jokic"]]){

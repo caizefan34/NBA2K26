@@ -29,7 +29,7 @@ function listRow(p,slot,selected,queued){
  const stats=p.stats,bench=slot<0,hot=p.energy<.4?" tired":p.energy<.7?" winded":"";
  const label=bench?"rot-in:"+encodeURIComponent(p.uid):"rot-out:"+slot;
  const mark=queued?"已预约":bench?(p.played?"轮换":"替补"):"键位 "+(slot+1);
- const role=[p.pos,p.ovr?"OVR "+p.ovr:"",mark].filter(Boolean).join("　");
+ const role=[p.pos,p.ovr?"OVR "+p.ovr:"",mark,stats.pf?stats.pf+" 犯":""].filter(Boolean).join("　");
  return click(label,`<span class="rot-no">${number(p)}</span>
     <span class="rot-label"><strong>${esc(p.name)}</strong><small>${esc(role)}</small></span>
     <span class="rot-condition${hot}"><em>${pc(p.energy)}%</em><i style="--left:${pc(p.energy)}%;--limit:${pc(remaining(p))}%"></i></span>
@@ -53,7 +53,8 @@ function drawRotation(a,focus){
    <div class="rot-scroll">${list.map((p,i)=>listRow(p,bench?-1:i,bench?p===sub:p===out,queued.some(q=>bench?q.uid===p.uid:q.slot===i))).join("")}</div>
  </section>`;
  const teams=m.cfg.clubs.slice(0,m.cfg.broadcast==="watch"?2:Math.max(1,m.cfg.players)).map((c,side)=>click("rot-team:"+side,(m.cfg.players?"P"+(side+1):m.cfg.broadcast==="coach"?"教练":"CPU")+" · "+c.id,"rot-side",`aria-pressed="${t===side}"`)).join("");
- const notice=valid?season?"NBA / ESPN　"+rosterDate+"　·　常规赛数据，本场统计见上方。":"先选场上球员，再选替补。号码跟随球员，传球键跟随席位。":"球在空中或正在罚球时可预约，在下次死球换人。";
+ const outs=m.squads[t].filter(p=>p.disqualified).map(p=>p.name);
+ const notice=outs.length?"六犯离场　"+esc(outs.join("、")):valid?season?"NBA / ESPN　"+rosterDate+"　·　常规赛数据，本场统计见上方。":"先选场上球员，再选替补。号码跟随球员，传球键跟随席位。":"球在空中或正在罚球时可预约，在下次死球换人。";
  a.showModal("rotation",`<div class="modal-box bench-room rot-real ${real?"rot-nba":"rot-local"}" style="${arenaStyle(team)}">
     <header class="rot-title">${crest(team)}<div><small>ROTATION　/　${m.label}　${m.timed?clock(m.time):m.score.join(" – ")}</small>
      <h2>暂停换人</h2></div><div class="rot-sides">${teams}</div>${ico("close","cross","返回暂停菜单")}</header>

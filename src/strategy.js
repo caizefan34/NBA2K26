@@ -50,7 +50,7 @@ function callSet(m,p){
      r<.33?"pick":r<.54?"drive":r<.76?"rim":"arc";
  }
  const long=m.cfg.n===5&&m.timed?clamp((m.cfg.period-60)/420):0;
- let time=(2.67+3.42*m.random()+long*(9.25+4.9*m.random()))*(plan.pace==="fast"?.64:plan.pace==="slow"?1.38:1);
+ let time=(2.67+3.42*m.random()+long*(9.71+4.37*m.random()))*(plan.pace==="fast"?.64:plan.pace==="slow"?1.38:1);
  if(late&&m.score[t]>m.score[1-t])time=Math.min(m.time,m.clock)-2.6;
  if(chase)time*=.48;
  const big=best(m.teams[t],q=>q.height*14+q.finish*.076-(p===q?14:0));
@@ -176,22 +176,39 @@ export function runSet(m,p){
  const outside=deep(p)&&d<8.49;
  const shoot=()=>{
    s.decision=d<2.4?"攻筐":outside?"三分出手":"跳投";
-   m.beginShot(p,d<2.24);m.move(p,0,0,false,1,false);
+   const guard=m.nearest(p,1-p.team);
+   const step=s.kind==="drive"&&d>1.74&&d<3.54&&open>.48&&guard;
+   const runner=d>=2.55&&d<=4.07&&open>.29&&(s.kind==="pick"||m.plans[1-p.team].defense==="drop");
+   m.beginShot(p,d<2.24||runner||!!step,step?(p.z>guard.z?1:-1):0);
+   if(!p.gather)m.move(p,0,0,false,1,false);
    return true;
  };
  const post=s.kind==="rim",green=!!plan.focus&&plan.focus===p.uid;
  const lookOutside=s.kind==="arc"||s.kick||green&&p.shoot>=p.finish;
+ // A kick-out is a short-lived shooting opportunity. Recognize the catch
+ // before the ball handler resumes the drive and steps over the line.
+ if(!late&&got&&s.kickTo===p.uid&&m.ball.t<.58&&d<8.58&&d>5.8){
+   if(open<.63&&p.shoot>68){
+     if(m.ball.t>.152)return shoot();
+     s.decision="接球站稳";
+     m.move(p,0,0,false,1,false);return true;
+   }
+ }
  if(late||d<2.19&&open<.9||d<1.52||got&&open<.25&&(outside&&lookOutside||d<2.37)&&t>s.release*.71)return shoot();
  if(green&&d<8.3&&t>=s.release-.45&&open<.64&&(!post||d<3))return shoot();
  if(m.aiDelay<=0||got&&open<.28||d<4.45&&!s.kick){
    const q=receiver(m,p,s);
    const safe=q&&lineRisk(m,p,q)<.77,free=q?m.coverage(q):1;
-   const kick=safe&&d<5.12&&deep(q)&&free<.49&&!!s.help&&!s.kick&&s.kind!=="rim";
+   const cutter=s.kind==="pick"&&q?.roll>0;
+   const kick=safe&&!cutter&&s.kind!=="rim"&&d>1.86&&d<(s.kind==="drive"?4.83:3.79)&&
+     open>.51&&deep(q)&&q.shoot>=(s.kind==="drive"?71:78)&&range(q)<8.63&&
+     free<(s.kind==="drive"?.47:.36)&&!!s.help&&!s.kick;
    const aim=q?.uid===s.target&&!s.sent&&s.target!==p.uid;
-   const dish=safe&&q.roll>0&&free<.62;
-   const feed=safe&&!green&&t>=s.nextPass&&(aim||free<open-.23&&(!ready||lookOutside)||t+1<s.release&&s.passes<3);
+   const dish=safe&&q.roll>0&&free<.62&&range(q)<4.65;
+   const feed=safe&&!green&&t>=s.nextPass&&(aim||free<open-.28&&(!ready||lookOutside)||t+1<s.release&&s.passes<2);
    if(q&&urgency>2.1&&(kick||dish||feed)){
-     s.passes++;s.nextPass=t+1.27+m.random()*1.66;s.sent||=aim;s.kick||=kick;
+     s.passes++;s.nextPass=t+1.57+m.random()*2.22;s.sent||=aim;s.kick||=kick;
+     if(kick)s.kickTo=q.uid;
      s.decision=kick?"突破分球":dish?"顺下接应":aim?"主攻接球":"转移球";
      m.push("create",{team:p.team,kind:kick?"kick":dish?"roll":aim?"focus":"swing",uid:q.uid});
      m.passTo(p,q);return true;

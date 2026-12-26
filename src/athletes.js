@@ -11,6 +11,7 @@ import {markings} from "./markings.js";
 import {UpperBody} from "./arms.js";
 import {createHead,drawHead,complexion as skins} from "./heads.js";
 import * as T from "three";
+import {protection,liftPhase} from "./finishing.js";
 import {Legs} from "./legs.js";
 import {Shorts} from "./uniform.js";
 import {PI,vec,quat,standard} from "./graphics.js";
@@ -61,6 +62,8 @@ class Parts {
   }
   flush(){
     for(const mesh of this.groups.values()){
+      mesh.visible=mesh.count>0;
+      if(!mesh.visible)continue;
       mesh.instanceMatrix.needsUpdate=true;
       if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;
     }
@@ -145,6 +148,18 @@ export class Athletes{
     }
     return this.closet.get(key);
   }
+  // Warm each substitute's *actual* skinned meshes, jersey maps and GPU
+  // programs during the loading screen without substituting in the match.
+  // The initial court slots supply positions only. Never write into a reserve.
+  warmLineup(m){
+    const bench=m.squads.map(team=>team.filter(p=>p.id<0));
+    const all=m.all.map(p=>{
+      const r=bench[p.team][p.index];
+      return r?{...r,x:p.x,z:p.z,angle:p.angle,facing:p.facing,pose:p.pose,
+        id:p.id,index:p.index}:p;
+    });
+    return Object.assign(Object.create(m),{all,ownerId:m.owner?.id});
+  }
   draw(m,hero=null){
     // Replay can cross a substitution in either direction. A kit and its
     // skeleton stay linked to the same uniform until this scene is closed.
@@ -166,10 +181,12 @@ export class Athletes{
     const {mat}=colors;
     const owns=m.owner===p || m.ownerId===p.id;
     const receiving=m.passPose?.toId===p.id?m.passPose:null;
+    const feeding=m.passPose?.fromId===p.id&&m.passPose.release>0?m.passPose:null;
     p=facePass(p,receiving);
     const crossover=p.skill>0;
-    const dribble=owns&&!p.charging&&!p.gather&&p.fake<=0;
-    const securing=owns&&p.pickup?1-smooth((m.ball.t/p.pickup.duration-.58)/.42):0;
+    const carrying=owns&&m.phase==="inbound";
+    const dribble=owns&&!carrying&&!p.charging&&!p.gather&&p.fake<=0;
+    const securing=carrying?smooth(m.ball.t/.18):owns&&p.pickup?1-smooth((m.ball.t/p.pickup.duration-.58)/.42):0;
     const ball=m.ball;
     const scale=p.height/1.95;
     const dx=(ball.x-p.x)/scale,dz=(ball.z-p.z)/scale;
@@ -184,6 +201,9 @@ export class Athletes{
     const defend=p.defending&&!owns;
     const guard=body?.defense??(defend?1:0);
     const stop=body?.stop||0,cut=body?.cut||0;
+    const brace=body?.coil||0,pivot=body?.pivot||0,box=body?.box||0;
+    const bumpX=body?.hitX||0,bumpZ=body?.hitZ||0;
+    const contactLoad=Math.hypot(bumpX,bumpZ);
     const plant=clamp((1-v)*(.6+.4*guard));
     const handler=m.owner||m.all[m.ownerId];
     const distance=handler?Math.hypot(handler.x-p.x,handler.z-p.z):15;
@@ -206,14 +226,16 @@ export class Athletes{
     const leftFloor=follow?1-fall*fall:0;
     // Load the plant leg first. A ballistic rise and fall meet with
     // matching slopes at the apex; the outside knee protects the ball.
-    const finishLift=gather?1-(1-clamp((gather-.31)/.69))**2:0;
-    const loadStep=.069*Math.sin(PI*clamp(gather/.32));
-    const stepUp=layup?Math.max(finishLift,leftFloor):0;
+    const stepAcross=protection(p.gather,gather);
+    const soft=p.finishMove==="floater";
+    const finishLift=gather?1-(1-liftPhase(p.gather,gather))**2:0;
+    const loadStep=.069*Math.sin(PI*clamp(gather/(p.gather?.takeoff||.32)))+.048*Math.abs(stepAcross);
+    const stepUp=layup?Math.max(finishLift,leftFloor)*(soft?.858:1):0;
     const blockT=p.jump>0?1-clamp(p.jump/.6):0;
     const blocking=blockT?Math.max(0,1-((blockT-.519)/.415)**2):0;
     const shotLift=drive||layup?0:Math.max(jumpUp,leftFloor*smooth(((p.raise??1)-.368)/.632));
     const high=drive?Math.max(finishLift,leftFloor):0;
-    const air=Math.max(shotLift*(m.phase==="free"?.068:.371),finishLift*.451,high*(3.265/scale-2.126),blocking*.511,stepUp*.483);
+    const air=Math.max(shotLift*(m.phase==="free"?.068:.371),finishLift*.451,high*(3.244/scale-2.181),blocking*.511,stepUp*.483);
     const release=follow?mix(p.raise??1,1,smooth((1-follow)*5.1)):0;
     const set=Math.max(shooting,gather,smooth(follow*1.6)*release);
     const handle=body?.dribble??(dribble?1:0);
@@ -222,11 +244,13 @@ export class Athletes{
     const stride=body?.stride||0,brake=body?.load||0;
     const sway=idle*idler*.019+.041*stride+.017*(body?.turn||0);
     const down=(.032*plant+.047*v+pressure+.009*breath+.018*brake+.106*stop)*(1-Math.max(set,blocking)*.91)
-      +.147*Math.sin(PI*shooting)+.132*cut+.039*sideStep+.081*(body?.brace||0);
+      +.147*Math.sin(PI*shooting)+.118*cut+.039*sideStep+.081*(body?.brace||0)
+      +(.057*brace+.075*box+.058*contactLoad)*(1-set);
     const landing=.115*(follow>0?Math.sin(PI*clamp((1-follow-.61)/.39)):0)
        +.087*Math.sin(PI*clamp((blockT-.83)/.17))+.062*Math.sin(PI*clamp(blockT/.124));
     const bob=body?.bob??-Math.cos(motion*2);
-    const hipX=swing*.021*v+sway,hipZ=-(close*.078+pressure*.35+.094*stop)*(1-set);
+    const hipX=swing*.021*v+sway+(.019*bumpX-.058*pivot)*(1-set);
+    const hipZ=-(close*.078+pressure*.35+.094*stop+.046*box-.031*bumpZ)*(1-set);
     let base=.972-down-landing-loadStep+air+.049*v*bob+.005*breath;
     // Lower the pelvis to keep a stretched support leg within the lengths
     // of the femur and tibia. Airborne players can tuck both legs freely.
@@ -237,12 +261,12 @@ export class Athletes{
     }
     const hip=vec(hipX,base,hipZ);
     const lean=(.075+v*.222+plant*.078+close*.24+pressure*.74+.125*(body?.az||0)
-       +.192*stop+.073*cut)*(1-set)+.013*breath-.051*contest;
+       +.192*stop+.073*cut+.096*brace+.081*box+.168*bumpZ)*(1-set)+.013*breath-.051*contest;
     const twist=.226*handle*(p.hand*(crossover?Math.cos(PI*p.skill/.43):1))
        +stagger*(.169+idler*.086)*idle*(1-handle)+swing*v*.269+.174*(body?.turn||0)
-       +.214*(body?.pass||0);
+       +.214*(body?.pass||0)+.158*pivot+.094*bumpX-.374*fin*stepAcross;
     const handsAcross=crossover?p.hand*Math.cos(PI*p.skill/.43):p.hand;
-    const leanSide=-slideX*v*.11-.052*high-.074*sway-.174*(body?.ax||0)-.079*cut*handsAcross;
+    const leanSide=-slideX*v*.11-.052*high-.074*sway-.174*(body?.ax||0)-.079*cut*handsAcross+(.098*pivot-.171*bumpX)*(1-set)+.148*fin*stepAcross;
     const torsoRot=quat(lean+.067*high,twist*(1-set)-.075*set+fin*(.182*stepUp+(power?0:.114)*high),leanSide-fin*.067*stepUp);
     const center=vec(dx*Math.cos(p.angle)-dz*Math.sin(p.angle),ball.y/scale,dx*Math.sin(p.angle)+dz*Math.cos(p.angle));
     const local=(x,y,z)=>vec(x,y,z).applyQuaternion(torsoRot).add(hip);
@@ -346,6 +370,10 @@ export class Athletes{
         hand=blend(hand,blend(shield,palm,touch),Math.max(.41,handle));
       }
       if(securing>0)hand=blend(hand,pos(center,side*.105,-.051,-.045),securing);
+      if(box>.001){
+        const arm=pos(shoulder,side*.488,-.193+.047*idler,-.152);
+        hand=blend(hand,arm,box*(1-blocking));
+      }
       if(body?.brace)hand=blend(hand,local(-side*.03,.174+side*.036,.264),body.brace);
       if(p.steal>0&&side===1){
         const swipe=Math.sin(PI*clamp(1-p.steal/.36));
@@ -379,8 +407,14 @@ export class Athletes{
         hand=blend(hand,side===fin?local(side*.166,1.087,.49):local(side*.551,.32,.16),stepUp);
       }
       if(blocking>0){
-        const tall=side===stagger;
-        hand=blend(hand,pos(shoulder,side*(tall?.057:.245),tall?.711:.519,.21),smooth(blocking*1.65));
+        if(ball.type==="loose"&&center.lengthSq()<14){
+          const tall=pos(shoulder,side*.064,.617,.282);
+          const extend=blend(tall,pos(center,side*.116,-.084,-.057),smooth((3.22-center.y)/.66));
+          hand=blend(hand,extend,smooth(blocking*1.82));
+        }else{
+          const tall=side===stagger;
+          hand=blend(hand,pos(shoulder,side*(tall?.057:.245),tall?.711:.519,.21),smooth(blocking*1.65));
+        }
       }
       if(p.celebrate>0&&p.follow<=0&&side===1&&!p.dunk){
         const salute=smooth((.88-p.celebrate)*4.6)*smooth(p.celebrate*5);
@@ -389,7 +423,15 @@ export class Athletes{
       if(p.official)hand=whistlePosture(p,side,shoulder,step,v);
       if(hero?.hands)hand=hero.hands[side===-1?0:1].clone();
       let contact;
-      if(securing>.05){
+      if(feeding){
+        const weight=feeding.release*(side===p.hand?1:smooth(feeding.push*1.71));
+        const pocket=vec(side*.105,1.24,.39);
+        const target=blend(pocket,center,1-smooth((center.distanceTo(pocket)-.18)/.78));
+        contact=grip(target,.122/scale,vec(side*.83,.013,-.65),vec(.266*side,.84,.65));
+        const toss=local(side*.142,.398,.61);
+        contact.wrist.lerp(toss,1-feeding.release);
+        contact.wrist.lerp(blend(shoulder,hand,.79),1-weight);
+      }else if(securing>.05){
         contact=grip(center,.123/scale,vec(side*.91,.07,-.42),vec(.32*side,.835,.59));
         contact.wrist.lerp(blend(shoulder,hand,.788),1-securing);
       }else if(drive&&follow>0&&(power||side===fin)){

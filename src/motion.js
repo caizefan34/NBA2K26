@@ -1,3 +1,4 @@
+import {protection,liftPhase} from "./finishing.js";
 import {RIM} from "./court.js";
 import {clamp,mix} from "./clubs.js";
 
@@ -26,7 +27,7 @@ function setup(p){
  const wide=p.defending ? .291 : .216;
  return {
    x:p.x,z:p.z,angle:p.angle,vx:0,vz:0,speed:0,turn:0,ax:0,az:0,drive:0,wide,defense:p.defending?1:0,
-   swing:0,bob:0,brace:0,stop:0,still:.3,last:-1,elapsed:.42,stride:0,load:0,cut:0,dribble:0,watch:0,pass:0,
+   pivot:0,coil:0,hitX:0,hitZ:0,box:0,swing:0,bob:0,brace:0,stop:0,still:.3,last:-1,elapsed:.42,stride:0,load:0,cut:0,dribble:0,watch:0,pass:0,
    feet:[planted(p,-1,wide),planted(p,1,wide)]
  };
 }
@@ -79,7 +80,7 @@ function gait(p,q,dt,v,run){
  const stop=v<.31&&speed<.57;
  const starting=q.still>.106&&v>.41;
  q.still=stop?q.still+dt:0;
- const wide=mix(.223+.066*q.defense+.055*q.cut,.128+.081*slide,ease(speed/4.9));
+ const wide=mix(.223+.066*q.defense+.055*q.cut+.061*q.coil+.058*q.box,.128+.081*slide,ease(speed/4.9));
  q.wide=relax(q.wide,wide,12,dt);
  q.elapsed+=dt;q.load=relax(q.load,0,15,dt);
  // Cadence is the time between opposite footfalls. At running speed the
@@ -99,11 +100,15 @@ function gait(p,q,dt,v,run){
    const trailing=(s0*q.wide-x)*lateral-z*forward;
    const lunge=Math.hypot(x-s0*.108,z);
    const reachLimit=lunge>.469||s0*x<.026;
+   // Release the lead foot, keeping the planted push-off foot until
+   // extension. Reach limits still take precedence over balance cues.
+   const support=q.pivot*s0<-.18&&q.coil>.31;
+   if(support&&!reachLimit&&yaw<.73)continue;
    const timed=starting||(!stop&&q.elapsed>=cadence-.005&&q.last!==i&&(v>.4||miss>.175));
    const pivot=(miss>(stop?.181:.323)||yaw>.52)&&!other.swing&&q.elapsed>.068;
    if(!reachLimit&&!timed&&!pivot)continue;
    if(other.swing&&other.swing.t<other.swing.duration*.29&&!reachLimit)continue;
-   const weight=2*trailing+miss+.21*yaw+(!starting&&q.last!==i?.5:0)+(reachLimit?2:0)+1;
+   const weight=2*trailing+1.6*q.pivot*s0+miss+.21*yaw+(!starting&&q.last!==i?.5:0)+(reachLimit?2:0)+1;
    if(weight>priority){priority=weight;which=i}
  }
  if(which>=0){
@@ -153,6 +158,18 @@ export function steer(p,dt){
  p.yawSpeed=speed;
  p.angle+=Math.sign(speed)===Math.sign(error)&&Math.abs(speed*dt)>Math.abs(error)?error:speed*dt;
 }
+// A cut loads the outside leg, then pushes across the support foot and
+// blends into the requested exit direction. Its speed is continuous on both
+// ends even if the thumbstick reverses at full sprint.
+export function cutVelocity(p,freeX,freeZ,dt){
+ const c=p.cutDrive;
+ if(!c||p.skill<=0||p.gather||p.charging)return null;
+ const elapsed=.43-p.skill+dt,brace=ease(elapsed/.109),push=ease((elapsed-.058)/.174);
+ const out=ease((elapsed-.245)/.185);
+ const x=mix(mix(c.vx,.21*c.vx,brace),c.x,push);
+ const z=mix(mix(c.vz,.21*c.vz,brace),c.z,push);
+ return {x:mix(x,freeX,out),z:mix(z,freeZ,out)};
+}
 export function resetPose(p){p.pose=setup(p);p.yawSpeed=0}
 export function locomotion(p,owner,ball,dt){
  let q=p.pose;
@@ -173,6 +190,14 @@ export function locomotion(p,owner,ball,dt){
  q.defense=relax(q.defense,p.defending&&owner!==p?1:0,10,dt);
  q.brace=relax(q.brace,p.pick>0?1:0,14,dt);
  q.pass=relax(q.pass,p.pass>.161?1:0,p.pass>.161?36:13,dt);
+ const change=p.cutDrive&&p.skill>0?(.43-p.skill)/.43:0;
+ const load=change?Math.sin(PI*clamp(change/.56)):0;
+ const offside=p.cutDrive?Math.sign(p.cutDrive.x*c-p.cutDrive.z*s):0;
+ q.coil=relax(q.coil,load,29,dt);
+ q.pivot=relax(q.pivot,offside*load,24,dt);
+ q.hitX=relax(q.hitX,clamp((p.impactX||0)*c-(p.impactZ||0)*s,-1,1),21,dt);
+ q.hitZ=relax(q.hitZ,clamp((p.impactX||0)*s+(p.impactZ||0)*c,-1,1),21,dt);
+ q.box=relax(q.box,p.seal>0?1:0,17,dt);
  q.cut=relax(q.cut,p.skill>0?Math.sin(PI*clamp(1-p.skill/.43)):0,22,dt);
  q.dribble=relax(q.dribble,owner===p&&!p.charging&&!p.gather&&p.fake<=0?1:0,19,dt);
  const x=owner===p||p.follow>.14?(p.team===0?1:-1)*RIM:ball.x;
@@ -184,7 +209,7 @@ export function locomotion(p,owner,ball,dt){
  gait(p,q,dt,v,run);
  q.x=p.x;q.z=p.z;q.angle=p.angle;
 }
-const keys=["drive","defense","ax","az","turn","swing","stride","bob","stop","cut","dribble","watch","pass","brace","load"];
+const keys=["pivot","coil","hitX","hitZ","box","drive","defense","ax","az","turn","swing","stride","bob","stop","cut","dribble","watch","pass","brace","load"];
 export function capturePose(p){
  if(!p)return null;
  const q={feet:p.feet.map(({x,z,height,pitch,yaw,grounded})=>({x,z,height,pitch,yaw,grounded}))};
@@ -239,15 +264,20 @@ export function carryBall(p,b,free=false){
    const time=collect?collect.timer:p.charging?p.charge:Math.min(.27-p.fake,p.fake);
    const gather=ease(time/(throwing ? .154 : .106));
    const origin=throwing&&p.pocket?p.pocket:{x,y,z};
-   const top=collect?.dunk?3.265:p.height+(free?.265:collect?.56:.475);
+   const soft=collect?.move==="floater",sweep=protection(collect,a);
+   const top=collect?.dunk?3.244:p.height+(free?.265:soft?.584:collect?.56:.475);
    const finish=collect?(p.finishSide||1):1;
-   const height=mix(1.123*k,top,collect?ease((a-.106)/.894):ease(a))-.112*Math.sin(PI*a);
+   const lifted=liftPhase(collect,a);
+   const raise=collect?.dunk?mix(ease(a),1-(1-lifted)**2,.58):
+      collect?ease(.17*a+.83*lifted):ease(a);
+   const height=mix(1.123*k,top,raise)
+      +.113*Math.abs(sweep)-.112*Math.sin(PI*a);
    const extension=(collect?.dunk ? .45 : .358)+.099*Math.sin(PI*a);
    // Bring the ball outside the leading knee, then lift into the release
    // pocket. Two hands centre the ball above the shoulders.
    const reachX=collect?(p.twoHand?.087*Math.sin(PI*a):finish*((collect.dunk?.083:.172)+.096*Math.sin(PI*a)))
      :.052+.076*Math.sin(PI*a);
-   x=mix(origin.x,reachX,gather);
+   x=mix(origin.x,reachX-.454*sweep*finish,gather);
    y=mix(origin.y,height,gather);
    z=mix(origin.z,extension,gather);
  }
