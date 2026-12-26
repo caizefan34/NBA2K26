@@ -161,7 +161,21 @@ namespace Courtline {
       using(Stream outFile=File.Create(Path.Combine(Program.Root,"home.png")))
         await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,outFile);
       await core.ExecuteScriptAsync("document.querySelector('[data-do=quick]').click()");
-      await WaitFor(core,"Courtline.page==='setup'");
+      await WaitFor(core,"Courtline.page==='setup' && document.querySelector('#front .floor-preview')?.dataset.ready==='true'");
+      await core.ExecuteScriptAsync("document.querySelector('[data-do=venues]').click()");
+      await WaitFor(core,"Courtline.modal==='venues' && document.querySelector('#overlay canvas')?.dataset.ready==='true' && " +
+        "document.querySelectorAll('.venue-index img').length===30 && [...document.querySelectorAll('.venue-index img')].every(i=>i.naturalWidth>0)");
+      await core.ExecuteScriptAsync("document.querySelector('[data-do=tour]').click()");
+      await WaitFor(core,"!Courtline.busy && Courtline.page==='tour' && Courtline.tour?.team.id==='GSW' && !Courtline.match");
+      await core.ExecuteScriptAsync("Courtline.act('view:4')");
+      await WaitFor(core,"Courtline.tour.index===4 && Courtline.view.camera.position.y>20 && Courtline.view.renderer.info.render.calls>30");
+      log.AppendLine(await core.ExecuteScriptAsync("({venue:Courtline.tour.team.id,views:document.querySelectorAll('.tour-views button').length,aerial:Courtline.view.camera.position.y})"));
+      using(Stream outFile=File.Create(Path.Combine(Program.Root,"arena.png")))
+        await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,outFile);
+      await core.ExecuteScriptAsync("Courtline.back()");
+      await WaitFor(core,"Courtline.modal==='venues' && !Courtline.tour && !Courtline.match && Courtline.view.scene.children.length===0");
+      await core.ExecuteScriptAsync("Courtline.act('host-here')");
+      await WaitFor(core,"!Courtline.modal && Courtline.page==='setup' && Courtline.sides[0]==='GSW'");
       await core.ExecuteScriptAsync("document.querySelector('[data-do=tip]').click()");
       await WaitFor(core,"!Courtline.busy && Courtline.match?.elapsed>.25");
       log.AppendLine(await core.ExecuteScriptAsync(
@@ -173,7 +187,10 @@ namespace Courtline {
         await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,outFile);
       await core.ExecuteScriptAsync("document.querySelector('[data-do=pause]').click()");
       await WaitFor(core,"Courtline.paused && Courtline.modal==='pause'");
-      await WaitFor(core,"document.querySelectorAll('.instant-camera button').length===4");
+      await WaitFor(core,"document.querySelectorAll('.instant-camera button').length===5 && " +
+        "[...document.querySelectorAll('.instant-camera button')].some(b=>b.dataset.do==='camera-mode:aerial')");
+      await core.ExecuteScriptAsync("Courtline.act('camera-mode:aerial')");
+      await WaitFor(core,"Courtline.paused && Courtline.view.settings.camera==='aerial' && Courtline.view.camera.position.y>20");
       await core.ExecuteScriptAsync("Courtline.act('camera-mode:floor');Courtline.act('replay');Courtline.orbit(-.25,.12,-.05);Courtline.replayAction('clean')");
       await WaitFor(core,"Courtline.replay?.camera===3 && Courtline.replay?.clean && !Courtline.replay?.dirty");
       using(Stream outFile=File.Create(Path.Combine(Program.Root,"replay.png")))
