@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#090e18">
+<title>实机回放与主场巡礼 · COURTLINE 27</title>
+<meta name="description" content="21 秒实机回放，跳转到你想看的回合，再从 30 个主场中挑一座入场。">
+<!-- social -->
+<link rel="icon" href="../assets/mark.svg" type="image/svg+xml">
+<style>
+@font-face{font-family:Anton;src:url(../assets/anton.woff2);font-display:swap}
+@font-face{font-family:Barlow;src:url(../assets/barlow-bold.woff2);font-weight:700;font-display:swap}
+:root{color-scheme:dark;--hot:#ff5a2c;--paper:#fffbf1;--muted:#afbed1;--line:#ffffff24}
+*{box-sizing:border-box}
+body{margin:0;background:#080d16;color:var(--paper);font:16px/1.5 system-ui,"Microsoft YaHei",sans-serif}
+body::before{position:absolute;content:"";inset:0 0 auto;z-index:-1;height:900px;background:linear-gradient(180deg,transparent 50%,#080d16),repeating-linear-gradient(108deg,transparent 0 10px,#aac6ff04 10px 12px),radial-gradient(ellipse at 22% 0,#1c3458,transparent 70%)}
+a{color:inherit;text-decoration:none}
+a:focus-visible,button:focus-visible,input:focus-visible,video:focus-visible{outline:3px solid #ffc446;outline-offset:4px}
+.wrap{width:min(1248px,91%);margin:auto}
+header{background:#070d18c9;border-bottom:1px solid var(--line)}
+header .wrap,.logo,nav,footer,.bar,.court div{display:flex;align-items:center}
+header .wrap,.bar,footer{justify-content:space-between}
+header .wrap{min-height:72px;gap:12px}
+.logo{gap:12px}
+.logo span{font:26px Anton;transform:skewX(-10deg);letter-spacing:-.6px}
+.logo i{color:var(--hot);font-style:normal;padding-left:3px}
+nav{gap:28px;font-size:14px;font-weight:700}
+nav a:not(.play):hover,footer a:hover{color:var(--hot)}
+.play{display:inline-flex;align-items:center;justify-content:center;background:var(--hot);color:#090e18;min-height:40px;padding:0 22px;font-weight:900;gap:10px;clip-path:polygon(7px 0,100% 0,calc(100% - 7px) 100%,0 100%)}
+.play:hover,.play:focus-visible{background:var(--paper)}
+.play::before{content:"";border-inline-start:9px solid;border-block:6px solid transparent}
+.bar{margin:36px 0 19px;gap:16px;flex-wrap:wrap}
+h1,h2{font-size:clamp(28px,3vw,42px);letter-spacing:-1.6px;margin:0;font-weight:1000;line-height:1.25;transform:skewX(-8deg)}
+h1 small,h2 small{font:21px Anton;letter-spacing:1px;color:var(--hot);margin-left:18px}
+.meta{color:var(--muted);font:700 18px Barlow;letter-spacing:2px}
+.reel{display:grid;grid-template-columns:minmax(0,2.78fr) minmax(250px,1fr);border:1px solid var(--line);background:#101c2c;box-shadow:0 14px 42px #0005}
+video{width:100%;aspect-ratio:16/9;display:block;background:#02050a;align-self:center}
+.cues{display:grid;grid-template-rows:repeat(6,1fr);padding:4px 18px}
+.cues button{border:0;border-bottom:1px solid var(--line);display:flex;align-items:center;text-align:left;background:transparent;gap:18px;padding:5px 10px;color:inherit;cursor:pointer;font:inherit}
+.cues button:last-child{border:0}
+.cues button:hover{background:#ffffff0a}
+.cues button[aria-current=true]{background:linear-gradient(90deg,#ff592922,transparent);box-shadow:inset 3px 0 var(--hot)}
+.cues b{color:var(--muted);font:700 19px Barlow}
+.cues button[aria-current=true] b,.cues button[aria-current=true] strong{color:#ff895e}
+.cues strong{font-size:16px;display:block}
+.cues small{display:block;color:var(--muted);font:700 14px Barlow;letter-spacing:1.5px;margin-top:2px}
+.caption{margin:15px 0 0;font-size:14px;color:var(--muted)}
+.caption a{color:#ff906e;font-weight:700;white-space:nowrap}
+#arenas{margin-top:56px;scroll-margin-top:14px;padding-top:32px;border-top:1px solid var(--line)}
+.filter{display:flex;align-items:center;gap:16px}
+input{height:43px;width:265px;min-width:0;padding:0 14px;font:inherit;border:1px solid #566682;border-radius:3px;color:inherit;background:#0b1320}
+input::placeholder{color:#afbed1}
+output{font:700 21px Barlow;color:var(--muted);letter-spacing:1px}
+.courts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
+.court{border:1px solid var(--line);background:#101a29;display:block;min-width:0;overflow:hidden}
+.court img{width:100%;height:auto;display:block;aspect-ratio:16/9;object-fit:cover;background:#151e2f}
+.court div{margin:15px 18px 2px;gap:12px}
+.court b{font:22px Anton;color:var(--hot);min-width:41px}
+.court strong{font-size:18px}
+.court span{font-size:21px;margin-left:auto;color:var(--muted)}
+.court small{display:block;white-space:nowrap;color:var(--muted);margin:0 18px 17px;overflow:hidden;text-overflow:ellipsis;font-size:14px}
+.court:hover,.court:focus-visible{border-color:var(--hot)}
+.court:hover span{color:var(--hot)}
+footer{gap:20px;flex-wrap:wrap;margin-top:54px;padding:25px 0 36px;border-top:1px solid var(--line);color:var(--muted);font-size:14px}
+footer div{display:flex;gap:22px}
+#empty{grid-column:1/-1;color:var(--muted);padding:20px 0 60px}
+[hidden]{display:none!important}
+@media(max-width:980px){
+ .reel{grid-template-columns:1fr}
+ .cues{grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:auto auto;padding:4px}
+ .cues button{min-height:68px;gap:10px;border:none}
+ .courts{grid-template-columns:repeat(2,minmax(0,1fr))}
+ nav{gap:16px}
+}
+@media(max-width:680px){
+ .wrap{width:92%}
+ header .wrap{min-height:60px}
+ .logo{gap:8px}.logo img{width:25px;height:25px}.logo span{font-size:21px}
+ nav{gap:12px;font-size:13px}nav a:nth-child(2){display:none}.play{padding:0 14px;min-height:36px}
+ .bar{margin:24px 0 14px;gap:12px}h1 small,h2 small{font-size:15px;letter-spacing:.5px;margin-left:10px}
+ .meta{font-size:14px;letter-spacing:1px}
+ .cues{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .cues button{min-height:62px;padding:5px 6px;gap:8px}.cues strong{font-size:14px}.cues b{font-size:16px}.cues small{font-size:12px;letter-spacing:1px}
+ #arenas{margin-top:26px;padding-top:22px}
+ .filter{width:100%}input{flex:1}
+ .courts{gap:12px}.court div{gap:6px;margin:8px 9px 1px}.court b{font-size:16px;min-width:0}.court strong{font-size:14px}.court span{display:none}.court small{font-size:12px;margin:0 9px 10px}
+}
+@media(max-width:490px){.meta{display:none}.courts{grid-template-columns:1fr}.court strong{font-size:18px}.court b{font-size:22px;min-width:44px}.court div{margin:12px 15px 2px}.court span{display:inline}.court small{margin:0 15px 14px;font-size:14px}}
+@media(max-width:365px){nav a:first-child{display:none}.cues button{gap:4px}.cues small{letter-spacing:0}}
+</style>
+</head>
+<body>
+<header>
+ <div class="wrap">
+  <a class="logo" href="../"><img src="../assets/mark.svg" width="32" height="32" alt=""><span>COURTLINE<i>27</i></span></a>
+  <nav aria-label="快速入口"><a href="#arenas">选主场</a><a href="https://github.com/{{repo}}/releases/latest">下载游戏</a><a class="play" href="../">立即开打</a></nav>
+ </div>
+</header>
+<main class="wrap">
+ <div class="bar"><h1>实机回放<small>GAME REEL</small></h1><span class="meta">00:21　/　720P　/　30 FPS</span></div>
+ <div class="reel">
+  <video muted playsinline controls preload="metadata" poster="tipoff.jpg" src="highlights.mp4" aria-label="四座主场的比赛集锦，无声" aria-describedby="shots">请使用支持 MP4 的浏览器或<a href="highlights.mp4">直接打开视频</a>。</video>
+  <div class="cues" aria-label="跳转到回合" role="group">
+   <button data-frame="0" aria-current="true"><b>00:00</b><span><strong>中圈争球</strong><small>GSW / LAL</small></span></button>
+   <button data-frame="115"><b>00:03</b><span><strong>急停跳投</strong><small>GSW / LAL</small></span></button>
+   <button data-frame="195"><b>00:06</b><span><strong>环绕回看</strong><small>FREE CAMERA</small></span></button>
+   <button data-frame="274"><b>00:09</b><span><strong>底角三分</strong><small>LAL / GSW</small></span></button>
+   <button data-frame="392"><b>00:13</b><span><strong>空切上篮</strong><small>BOS / NYK</small></span></button>
+   <button data-frame="481"><b>00:16</b><span><strong>底线视角</strong><small>CHI / DET</small></span></button>
+  </div>
+ </div>
+ <p id="shots" class="caption">点击回合可直接跳转。视频取自 3D 实战及回放，使用原创运动员，无声。<a href="https://github.com/{{repo}}/releases/tag/v1.8.0">下载 1080p 版 ↗</a></p>
+ <div id="arenas" class="bar">
+  <h2>主场巡礼<small>ARENA TOUR</small></h2>
+  <div class="filter">
+   <input type="search" placeholder="搜索球队、城市或球馆" aria-label="搜索球队、城市或球馆" autocomplete="off">
+   <output aria-live="polite">30 / 30</output>
+  </div>
+ </div>
+ <div class="courts">
+  <!-- courts -->
+  <p id="empty" hidden>没有匹配的主场，试试「勇士」或「GSW」。</p>
+ </div>
+ <p class="caption">选一张主场图进入游戏，点击「3D 看馆」或按 V 自由参观。也可以直接将它设为主场。</p>
+ <footer><span>COURTLINE 27 · 巅峰球场　独立篮球游戏</span><div><a href="https://github.com/{{repo}}">GitHub</a><a href="https://github.com/{{repo}}/blob/main/GUIDE.md">操作指南</a><a href="../">进入游戏 ↗</a></div></footer>
+</main>
+<script>
+const video = document.querySelector("video");
+const cues = [...document.querySelectorAll(".cues button")];
+function sync() {
+  const frame = Math.round(video.currentTime * 30);
+  const active = cues.filter(cue => +cue.dataset.frame <= frame).pop();
+  for (const cue of cues) cue.setAttribute("aria-current", String(cue === active));
+}
+function play() { video.play().catch(() => { /* Native controls remain available. */ }); }
+for (const cue of cues) cue.addEventListener("click", () => {
+  video.currentTime = +cue.dataset.frame / 30;
+  sync();
+  play();
+});
+video.addEventListener("timeupdate", sync);
+video.addEventListener("seeked", sync);
+if (!location.hash && !matchMedia("(prefers-reduced-motion: reduce)").matches && !navigator.connection?.saveData) play();
+
+const input = document.querySelector("input");
+const cards = [...document.querySelectorAll(".court")];
+const index = cards.map(card => (card.textContent + " " + card.dataset.search).toUpperCase().replace(/\s/g, ""));
+function filter() {
+  const query = input.value.trim().toUpperCase().replace(/\s/g, "");
+  let matches = 0;
+  cards.forEach((card, i) => {
+    card.hidden = !index[i].includes(query);
+    if (!card.hidden) matches++;
+  });
+  document.querySelector("output").textContent = matches + " / " + cards.length;
+  document.querySelector("#empty").hidden = matches > 0;
+}
+input.addEventListener("input", filter);
+window.addEventListener("pageshow", filter);
+</script>
+</body>
+</html>

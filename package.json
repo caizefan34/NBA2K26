@@ -6,6 +6,9 @@
   "type": "module",
   "scripts": {
     "build": "node scripts/build.mjs",
+    "pages": "node scripts/pages.mjs",
+    "preview": "npm run pages && node scripts/serve.mjs --pages",
+    "showcase": "node tests/showcase.mjs",
     "art": "node scripts/promo.mjs",
     "test": "node --test tests/*.test.mjs",
     "play": "node scripts/serve.mjs",

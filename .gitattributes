@@ -2,6 +2,8 @@
 *.bin binary
 *.woff2 binary
 *.png binary
+*.jpg binary
+*.mp4 binary
 *.webp binary
 src/emblems/*.svg -text -whitespace
 *.ico binary
