@@ -1,5 +1,5 @@
 import {CLUB} from "./clubs.js";
-import {gallery,label,photo,rosterDate} from "./league.js";
+import {label,photo,rosterDate} from "./league.js";
 import {click,ico,icon,logo,hint,pad,esc,colorVars,platform} from "./kit.js";
 import stroke from "../assets/arena/brush.webp";
 
@@ -59,8 +59,12 @@ function hero(a){
 }
 
 export function home(a){
- const p=gallery[a.spot],club=CLUB[p.teamId],r=a.record,gamepad=a.input.padActive;
- const names=p.name.toUpperCase().split(" "),surname=names.pop(),first=names.join(" ");
+ const gallery=a.gallery,p=gallery[a.spot],club=CLUB[p.teamId],r=a.record,gamepad=a.input.padActive;
+ const names=p.name.toUpperCase().split(" ");
+ const suffix=names.length>2&&/^(I{2,3}|IV|JR\.?|SR\.?)$/.test(names.at(-1))?" "+names.pop():"";
+ const surname=names.pop()+suffix,first=names.join(" ");
+ const nameScale=Math.min(1,9.37/surname.length);
+ const firstScale=Math.min(1,17/Math.max(1,first.length));
  const toggle=(id,dir,text)=>ico(id,dir,text,"gallery-button");
  return `<div class="hub page" style="${colorVars(club)};--accent:${entries[a.sel].tint}" data-active="${a.sel}">
     <div class="hub-back" aria-hidden="true"><div class="hall"></div><div class="team-wash"></div>
@@ -81,7 +85,7 @@ export function home(a){
       ${hero(a)}
       <aside class="featured" aria-label="球星档案">
         ${click("featured",`<span class="star-rating"><b>${p.ovr}</b><span>OVR</span></span>
-          <span class="star-letter"><small>${esc(first)}</small><b>${esc(surname)}</b></span>`,"star-name",`aria-label="查看${esc(label(p))}的档案"`)}
+          <span class="star-letter" style="--last:${nameScale};--first:${firstScale}"><small>${esc(first)}</small><b>${esc(surname)}</b></span>`,"star-name",`aria-label="查看${esc(label(p))}的档案"`)}
         <div class="star-info"><b>${esc(label(p))}</b><i></i><span>${club.id}　#${esc(p.jersey)}</span></div>
         <div class="browse-star">
          ${toggle("prev-star","left","上一位球星")}

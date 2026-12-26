@@ -79,6 +79,7 @@ namespace Courtline {
         if(!await loaded.Task)throw new IOException("未能加载本地页面。");
         if(IsDisposed)return;
         booted=true;view.Focus();
+        if(!Program.Verify&&File.Exists(Path.Combine(Program.Root,"fullscreen")))ToggleFullscreen();
         if(Program.Verify){
           await VerifyApp(core);
           ExitCode=0;
@@ -103,6 +104,15 @@ namespace Courtline {
         WindowState=oldState;
       }
       fullscreen=!fullscreen;
+      // Keep the user's last window mode outside the versioned game payload.
+      if(!Program.Verify) {
+        string path=Path.Combine(Program.Root,"fullscreen");
+        try {
+          if(fullscreen)File.WriteAllText(path,"1");
+          else File.Delete(path);
+        }catch(IOException){ }
+        catch(UnauthorizedAccessException){ }
+      }
       view.Focus();
     }
 
@@ -147,6 +157,9 @@ namespace Courtline {
       var log=new StringBuilder();
       log.AppendLine("WebView2 "+core.Environment.BrowserVersionString);
       await WaitFor(core,"window.Courtline && Courtline.page==='home'");
+      await WaitFor(core,"document.querySelectorAll('.hub .mode').length===4");
+      using(Stream outFile=File.Create(Path.Combine(Program.Root,"home.png")))
+        await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,outFile);
       await core.ExecuteScriptAsync("document.querySelector('[data-do=quick]').click()");
       await WaitFor(core,"Courtline.page==='setup'");
       await core.ExecuteScriptAsync("document.querySelector('[data-do=tip]').click()");
@@ -160,6 +173,13 @@ namespace Courtline {
         await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,outFile);
       await core.ExecuteScriptAsync("document.querySelector('[data-do=pause]').click()");
       await WaitFor(core,"Courtline.paused && Courtline.modal==='pause'");
+      await WaitFor(core,"document.querySelectorAll('.instant-camera button').length===4");
+      await core.ExecuteScriptAsync("Courtline.act('camera-mode:floor');Courtline.act('replay');Courtline.orbit(-.25,.12,-.05);Courtline.replayAction('clean')");
+      await WaitFor(core,"Courtline.replay?.camera===3 && Courtline.replay?.clean && !Courtline.replay?.dirty");
+      using(Stream outFile=File.Create(Path.Combine(Program.Root,"replay.png")))
+        await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,outFile);
+      log.AppendLine(await core.ExecuteScriptAsync("({clean:document.querySelector('.replay-hud.clean')!==null,orbit:Courtline.replay.camera,players:Courtline.match.all.length})"));
+      await core.ExecuteScriptAsync("Courtline.stopReplay()");
       await core.ExecuteScriptAsync("Courtline.exitMatch();Courtline.home();document.querySelector('[data-do=gm]').click()");
       await WaitFor(core,"Courtline.page==='gm' && document.querySelectorAll('.team-card').length===30");
       await core.ExecuteScriptAsync("document.querySelector('[data-id=NYK]').click();document.getElementById('btn-start-game').click(); document.getElementById('btn-sim-week').click()");

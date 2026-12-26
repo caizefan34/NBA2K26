@@ -31,8 +31,15 @@ const clubs = [
   ["SAC","SAC","萨克拉门托","国王","SAC","#613c9c","#d5d5db",88,78,86],
   ["UTA","UTA","犹他","爵士","UTA","#4c4297","#f1e476",83,84,79],
 ];
+const markets={
+  GSW:"Golden State", LAL:"Los Angeles", BOS:"Boston", NYK:"New York", DAL:"Dallas", HOU:"Houston",
+  BKN:"Brooklyn", MIL:"Milwaukee", ATL:"Atlanta", MIA:"Miami", DEN:"Denver", UTA:"Utah",
+  MIN:"Minnesota", SAS:"San Antonio", OKC:"Oklahoma City", CHI:"Chicago", PHX:"Phoenix", CLE:"Cleveland",
+  DET:"Detroit",IND:"Indiana", CHA:"Charlotte", ORL:"Orlando", PHI:"Philadelphia", TOR:"Toronto",
+  WAS:"Washington", LAC:"Los Angeles", MEM:"Memphis", NOP:"New Orleans", POR:"Portland", SAC:"Sacramento"
+};
 export const CLUBS = clubs.map(([gm,id,city,name,word,color,trim,shoot,def,speed],index)=>
-  ({gm,id,city,name,word,color,trim,shoot,def,speed,index}));
+  ({gm,id,city,name,word,color,trim,shoot,def,speed,index,market:markets[id].toUpperCase()}));
 export const CLUB = Object.fromEntries(CLUBS.map(t=>[t.gm,t]));
 export const positions=["PG","SG","SF","PF","C"];
 export const POS_LABELS=["控卫","分卫","小前锋","大前锋","中锋"];

@@ -1,7 +1,12 @@
 import * as T from 'three';
 import {vec,quat,standard,loft,PI,TAU} from './graphics.js';
 import {randomStream,clamp} from './clubs.js';
+import {mapSurface,finishSurface} from "./surface.js";
 import bytes from './sculpts.bin';
+import poses from './expressions.bin';
+
+const shapes=["lidDelta","effortDelta","breathDelta","cheerDelta"];
+const morphs=new DataView(poses.buffer,poses.byteOffset,poses.byteLength);
 
 const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
 const nV=view.getUint32(8,true),nQ=view.getUint32(12,true),count=view.getUint32(4,true);
@@ -32,6 +37,11 @@ function geometry(p,hi){
     const brow=clamp((y-.01)/.026)*clamp((.074-y)/.025);
     v.push([x*(1+jaw*(p.jaw-1)),y,z*(1+brow*(p.brow-1)*.33),landmark(b)/.111,landmark(b+2)/.111,landmark(b+4)/.108,
       view.getUint8(at+6+6*nV+i)/255]);
+    for(let j=0;j<shapes.length;j++){
+      const offset=6*(nV*j+i);
+      v[i].push(morphs.getInt16(offset,true)/1e5,morphs.getInt16(offset+2,true)/1e5,
+        morphs.getInt16(offset+4,true)/1e5);
+    }
   }
   for(let i=0;i<nQ;i++)quads.push(index.slice(i*4,i*4+4));
   if(hi){
@@ -51,7 +61,7 @@ function geometry(p,hi){
         newFaces.push([a,mid(a,b),c,mid(a,d)]);
       }
     }
-    for(let i=0;i<nV;i++)if(around[i].length>2){
+    for(let i=0;i<nV;i++)if(around[i].length>2&&v[i][1]>-.162){
       const smooth=avg(around[i]);
       verts[i]=v[i].map((value,j)=>value*0.61+0.39*smooth[j]);
     }
@@ -65,12 +75,19 @@ function geometry(p,hi){
   for(const [a,b,c,d] of quads)indices.push(a,b,c,c,d,a);
   geo.setAttribute("position",new T.BufferAttribute(pos,3));
   geo.setAttribute("profileData",new T.BufferAttribute(mask,4));
+  shapes.forEach((name,j)=>{
+    const attr=new T.BufferAttribute(new Float32Array(3*v.length),3);
+    const at=7+j*3;
+    for(let i=0;i<v.length;i++)attr.setXYZ(i,v[i][at],v[i][at+1],v[i][at+2]);
+    geo.setAttribute(name,attr);
+  });
   geo.setIndex(indices);geo.computeVertexNormals();
   return {geo,eye:vec(landmark(at),landmark(at+2),landmark(at+4))};
 }
 
 const cosmetics=`
   varying vec4 vProfile;
+  float strandMask=0.;
   uniform float chinType;
   uniform float haircut;
   uniform float headband;
@@ -114,7 +131,8 @@ const cosmetics=`
     float hairline=.584-.048*x+.071*smoothstep(.28,.48,x)-.37*smoothstep(.43,.66,x)
         -.28*(1.-smoothstep(.08,.61,z))-.38*(1.-smoothstep(-.29,.16,z))-.39*(1.-smoothstep(-.77,-.37,z));
     float fade=haircut==3.?0.:smoothstep(hairline-.052,hairline+.015,y+.021*stubble)*smoothstep(-.71,-.49,y);
-    if(haircut==1.)fade*=.88;
+    strandMask=fade;
+    if(haircut==1.)fade*=.74;
     float jawLine=-.961+.13*x+.42*smoothstep(.24,.719,x)+.32*(1.-smoothstep(.1,.58,z));
     float beard=(1.-smoothstep(jawLine-.04,jawLine+.025,y))*smoothstep(-.27,.162,z)*smoothstep(-1.35,-1.09,y);
     float mustache=band(y,-.565-.18*x,.047,.018)*smoothstep(.004,.078,x)*(1.-smoothstep(.25,.353,x))*front;
@@ -144,19 +162,42 @@ const cosmetics=`
       cloth=mix(cloth,contrast,max(mark,.14*edge));
       base=mix(base,cloth*(.82+.17*skinNoise+.045*sin(341.*h)),fabric);
     }
-    return base;
+    float throat=(1.-smoothstep(-1.57,-1.08,y))*(1.-smoothstep(.59,.88,z));
+    return mix(base,color*mix(.857,.73,smoothstep(-1.57,-1.23,y)),throat);
   }
 `;
 function skinMaterial(p,hi){
-  const mat=standard(complexion[p.skin],{roughness:hi?0.49:0.67});
+  const mat=standard(complexion[p.skin],{roughness:hi?.507:.47});
+  const collar=mat.userData.collar=new T.Matrix3();
+  const moods=mat.userData.moods=new T.Vector4(0,0,0,0);
   mat.onBeforeCompile=shader=>{
+    shader.uniforms.collar={value:collar};
+    shader.uniforms.moods={value:moods};
     shader.uniforms.chinType={value:p.beard??0};
     shader.uniforms.haircut={value:p.hair};
     shader.uniforms.headband={value:p.band?1+p.team:0};
-    shader.vertexShader="attribute vec4 profileData;\nvarying vec4 vProfile;\n"+shader.vertexShader
-      .replace("#include <begin_vertex>","#include <begin_vertex>\n vProfile=profileData;");
+    shader.vertexShader=`
+      attribute vec4 profileData;
+      attribute vec3 lidDelta,effortDelta,breathDelta,cheerDelta;
+      uniform vec4 moods;
+      varying vec4 vProfile;
+      uniform mat3 collar;
+      float neckWeight(vec3 p){
+        return 1.-max(smoothstep(-.164,-.076,p.y),smoothstep(.057,.088,p.z));
+      }
+    `+shader.vertexShader
+      .replace("#include <beginnormal_vertex>",`#include <beginnormal_vertex>
+        objectNormal=mix(objectNormal,collar*objectNormal,neckWeight(position));`)
+      .replace("#include <begin_vertex>",`#include <begin_vertex>
+        vProfile=profileData;
+        transformed+=moods.x*lidDelta+moods.y*effortDelta+moods.z*breathDelta+moods.w*cheerDelta;
+        transformed=mix(transformed,collar*transformed,neckWeight(position));`);
     shader.fragmentShader=cosmetics+"\n"+shader.fragmentShader
-      .replace("#include <color_fragment>","#include <color_fragment>\n diffuseColor.rgb=surface(diffuseColor.rgb);");
+      .replace("#include <color_fragment>","#include <color_fragment>\n diffuseColor.rgb=surface(diffuseColor.rgb);")
+      .replace("#include <roughnessmap_fragment>",`#include <roughnessmap_fragment>
+          float grainMask=grain(floor(vProfile.xy*184.));
+          roughnessFactor=mix(roughnessFactor-.061*grainMask,.89,strandMask);
+      `);
   };
   mat.customProgramCacheKey=()=>"courtline-skin-1";
   return mat;
@@ -225,25 +266,38 @@ function haircut(g,p,hi){
   return tufts;
 }
 
-export function createHead(p,hi){
+export function createHead(p,hi,maps){
   const {geo,eye}=geometry(p,hi);
   const tufts=haircut(geo,p,hi);
-  return {geo,mat:skinMaterial(p,hi),eye,tufts};
+  mapSurface(geo,"head",hi);
+  const mat=skinMaterial(p,hi);
+  finishSurface(mat,maps,hi?.41:.36,.55);
+  return {geo,mat,eye,tufts};
 }
 
-export function drawHead(parts,head,p,at,rotation,hi){
+export function drawHead(parts,head,p,at,rotation,hi,torso,pose,look){
+  const {blink,strain,jaw,cheer}=pose;
+  head.mat.userData.moods.set(blink*.89,strain,jaw,cheer);
+  const relative=rotation.clone().invert().multiply(torso);
+  head.mat.userData.collar.setFromMatrix4(new T.Matrix4().makeRotationFromQuaternion(relative));
   const here=(a)=>a.clone().applyQuaternion(rotation).add(at);
   const q=(alt)=>rotation.clone().multiply(alt);
   const ell=(x,y,z,rx,ry,rz,col,extra=rotation)=>parts.ell(here(vec(x,y,z)),rx,ry,rz,col,extra);
   parts.add(head.geo,at,1,"#fff",rotation,head.mat);
-  ell(0,-.077,.057,.031,.011,.013,"#251312");
+  ell(0,-.077-.0024*jaw,.067,.033,.013+.004*jaw,.015,"#251312");
   for(const side of [-1,1]){
     const x=head.eye.x*side,y=head.eye.y,z=head.eye.z;
-    ell(x,y,z,.0155,.0151,.0163,"#c6b3a2");
-    ell(x,y,z+.01545,.0064,.0065,.00148,"#180f0c");
-    ell(x,y+.00008,z+.01588,.00555,.00555,.00129,p.face===2||p.face===7?"#5c624F":"#553828");
-    ell(x,y+.00017,z+.0167,.0031,.0031,.00081,"#0b0b0b");
-    if(hi)ell(x-.00196,y+.00142,z+.01786,.00091,.00085,.00072,"#fffbea");
+    const retract=.00296*blink;
+    ell(x,y,z-retract,.0155,.0151,.0163,"#c6b3a2");
+    const bx=x+.0023*look.x,by=y+.0015*look.y-.0011*blink;
+    const bz=z-retract-.00019*look.x*look.x;
+    ell(bx,by,bz+.01545,.0064,.0065,.00148,"#180f0c");
+    ell(bx,by+.00008,bz+.01588,.00555,.00555,.00129,p.face===2||p.face===7?"#5c624F":"#553828");
+    ell(bx,by+.00017,bz+.0167,.0031,.0031,.00081,"#0b0b0b");
+    if(hi){
+      ell(bx-.00196,by+.00142,bz+.01786,.00112,.00102,.00072,"#fffbea");
+      ell(bx+.0021,by+.00089,bz+.01769,.00063,.00058,.00053,"#b7c9d9");
+    }
   }
   for(const f of head.tufts)parts.add(parts.oval,here(f.at),f.size,f.color,q(f.rotation));
   if(p.hair===5){

@@ -1,5 +1,7 @@
 import * as T from "three";
 import {PI,mesh,vec,flat,canvas,texture,disposeTree} from "./graphics.js";
+import {visiblePossession} from "./handling.js";
+import {Telecast} from "./telecast.js";
 import {Athletes} from "./athletes.js";
 import {buildArena,basketball} from "./arena.js";
 import {clamp,mix} from "./clubs.js";
@@ -8,34 +10,57 @@ import {ATTACK,RIM} from "./simulation.js";
 function contact(scene,count){
   const tex=texture(canvas(128,128,c=>{
     const grad=c.createRadialGradient(64,64,0,64,64,64);
-    grad.addColorStop(0,"#080515d4");grad.addColorStop(0.39,"#130f2758");grad.addColorStop(1,"#130f2700");
+    grad.addColorStop(0,"#100910ee");grad.addColorStop(.32,"#160f2093");grad.addColorStop(1,"#1e181d00");
     c.fillStyle=grad;c.fillRect(0,0,128,128);
   }));
-  const mat=flat("#ffffff",{transparent:true,map:tex,depthWrite:false,opacity:0.79});
-  const plane=new T.PlaneGeometry(1,1);
-  const shadows=Array.from({length:count+1},()=>mesh(scene,plane,mat));
-  for(const shadow of shadows)shadow.rotation.x=-PI/2;
-  return m=>{
-    m.all.forEach((p,i)=>{
-      shadows[i].position.set(p.x,0.015,p.z);shadows[i].scale.set(1.7,1.18,1);
-    });
-    const b=m.ball;
-    shadows[count].position.set(b.x,0.018,b.z);
-    shadows[count].scale.setScalar(0.37+clamp(b.y,0,4)*0.115);
+  const mat=flat("#fff",{transparent:true,map:tex,depthWrite:false});
+  const geo=new T.PlaneGeometry(1,1);
+  const n=count*3+1;
+  const opacity=new T.InstancedBufferAttribute(new Float32Array(n),1);
+  geo.setAttribute("shade",opacity);
+  mat.onBeforeCompile=shader=>{
+    shader.vertexShader="attribute float shade; varying float strength;\n"+shader.vertexShader
+      .replace("#include <begin_vertex>","#include <begin_vertex>\n strength=shade;");
+    shader.fragmentShader="varying float strength;\n"+shader.fragmentShader
+      .replace("#include <opaque_fragment>","diffuseColor.a*=strength;\n#include <opaque_fragment>");
+  };
+  const mesh=new T.InstancedMesh(geo,mat,n);mesh.frustumCulled=false;
+  mesh.renderOrder=1;
+  scene.add(mesh);
+  const s=new T.Object3D();
+  const shadow=(i,x,z,w,h,angle,alpha)=>{
+    s.position.set(x,.011,z);s.rotation.set(-PI/2,angle,0,"YXZ");
+    s.scale.set(w,h,1);s.updateMatrix();
+    mesh.setMatrixAt(i,s.matrix);opacity.setX(i,alpha);
+  };
+  return (m,soles,staff)=>{
+    for(let i=0;i<count;i++){
+      const p=m.all[i]||staff[i-m.all.length];
+      const feet=soles[i];
+      const air=Math.max(0,Math.min(feet[0].y,feet[1].y)-.11);
+      shadow(i*3,p.x-.065,p.z+.022,1.58+air*.41,.924+air*.45,p.angle,.52/(1+air*3.4));
+      for(let j=0;j<2;j++){
+        const v=feet[j],dy=Math.max(0,v.y-.111);
+        shadow(i*3+1+j,v.x,v.z,.323+dy,.634+dy,p.angle,.91/(1+dy*29));
+      }
+    }
+    const b=m.ball,diameter=.39+clamp(b.y,0,4)*.138;
+    shadow(n-1,b.x,b.z,diameter,diameter,0,.96/(1+b.y*1.23));
+    mesh.instanceMatrix.needsUpdate=true;opacity.needsUpdate=true;
   };
 }
 function indicator(scene,team){
   const g=new T.Group();
-  const color=team===0?"#8afd48":"#47c5ff";
-  const dark=flat("#151b28");
+  const color=team===0?"#ff4e31":"#55c9ff";
+  const dark=flat("#10131d",{transparent:true,opacity:.81,depthWrite:false});
   const bright=flat(color);
-  for(const [a,b,mat] of [[0.472,0.625,dark],[0.486,0.591,bright],[0.51,0.53,dark]]){
-    const obj=mesh(g,new T.RingGeometry(a,b,58),mat,0,0.026+a*0.33-0.15,0);
+  for(const [a,b,mat] of [[.405,.517,dark],[.437,.486,flat("#fffaf2")]]){
+    const obj=mesh(g,new T.RingGeometry(a,b,58),mat,0,0.016+(a-.405)*.1,0);
     obj.rotation.x=-PI/2;
   }
-  const gauge=new T.RingGeometry(0.65,0.712,60,1,-PI/2,PI*1.95);
-  const energy=mesh(g,gauge,bright,0,0.045,0);energy.rotation.x=-PI/2;
-  const attack=mesh(g,new T.CircleGeometry(0.159,3,team===0?0:PI),bright,ATTACK(team)*0.858,0.045,0);
+  const gauge=new T.RingGeometry(.44,.504,60,1,-PI/2,PI*1.96);
+  const energy=mesh(g,gauge,bright,0,0.024,0);energy.rotation.x=-PI/2;
+  const attack=mesh(g,new T.CircleGeometry(0.117,3,team===0?0:PI),bright,ATTACK(team)*.632,0.045,0);
   attack.rotation.x=-PI/2;
   scene.add(g);
   return m=>{
@@ -52,28 +77,34 @@ export class CourtView{
   constructor(canvas){
     this.canvas=canvas;
     this.scene=new T.Scene();
-    this.camera=new T.PerspectiveCamera(42,1,0.12,110);
+    this.camera=new T.PerspectiveCamera(38,1,0.18,125);
+    this.camera.layers.enable(1);
     this.renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:true,powerPreference:"high-performance"});
     this.renderer.shadowMap.type=T.PCFSoftShadowMap;
     this.renderer.outputColorSpace=T.SRGBColorSpace;
     this.point=vec();this.track=vec();this.cam=vec();
   }
   clear(){
+    this.pass?.dispose();this.pass=null;
     disposeTree(this.scene);
     this.scene.background=null;this.scene.fog=null;
     this.updateCourt=null;this.drawShadow=null;this.rings=null;this.athletes=null;this.ball=null;
+    this.renderer.info.autoReset=true;
     this.renderer.renderLists.dispose();
   }
   prepare(m,settings){
     this.clear();
-    this.camera.fov=42;this.settings=settings;this.first=true;this.quality=settings.quality;
+    // Account for the shadow, reflection, court and grading passes together.
+    this.renderer.info.autoReset=false;
+    this.opening=0;this.camera.fov=38;this.settings=settings;this.first=true;this.quality=settings.quality;
     this.renderer.shadowMap.enabled=settings.quality>0;
     this.resize();
+    if(settings.quality>0)this.pass=new Telecast(this.renderer,this.quality,settings.arena);
     const team=m.cfg.clubs[m.cfg.homeSide||0];
     this.updateCourt=buildArena(this.scene,team,settings.arena,settings.quality);
-    this.drawShadow=contact(this.scene,m.all.length);
     this.rings=[0,1].slice(0,m.cfg.challenge?0:m.cfg.players).map(t=>indicator(this.scene,t));
     this.athletes=new Athletes(this.scene,m);
+    this.drawShadow=contact(this.scene,this.athletes.soles.length);
     this.ball=basketball(this.scene);
     this.render(m,0.01);
   }
@@ -96,16 +127,38 @@ export class CourtView{
     const z=high?0:b.z*0.28;
     const aimY=high?0.61:1.01+clamp((b.y-2.3)*0.18,0,0.57);
     const dest=vec(cx,aimY,z), from=vec();
-    if(replay?.camera===2){
+    let lens=42;
+    if(replay?.camera===3){
+      const {yaw,elevation,radius}=replay.orbit;
+      const distance=radius*Math.cos(elevation);
+      const handler=m.all[m.ownerId];
+      const x=handler?handler.x:b.x,z=handler?handler.z:b.z;
+      const aim=handler?1.16+clamp((b.y-1.67)*.54,0,.88):clamp(b.y*.79+.29,1.24,3.72);
+      dest.set(x,aim,z);
+      const px=clamp(x+Math.sin(yaw)*distance,-15.1,15.1);
+      const pz=clamp(z+Math.cos(yaw)*distance,-8.4,8.41);
+      const limit=(Math.abs(px)>14.05&&Math.abs(pz)<1.54)?4.82:.69;
+      const y=Math.max(limit,aim+Math.sin(elevation)*radius);
+      // Frame the subject from above if we're backed against the boards.
+      const lift=Math.sqrt(Math.max(0,2.72-(px-x)**2-(pz-z)**2));
+      from.set(px,y+lift,pz);
+      lens=38;
+    }else if(replay?.camera===2){
       const center=clamp(b.x,-10.9,10.9);
-      dest.set(center,clamp(b.y*.48+.93,1.38,3.25),b.z*.63);
-      from.set(center+dir*8.2*zoom,3.12*zoom,5.8*zoom+b.z*.34);
+      // Slide the baseline rig inside the backboard plane as the ball
+      // travels to the far corner. From behind it the post can hide a shooter.
+      const corner=clamp((-b.z-.3)/2.95);
+      const baseX=Math.min(center*dir+7.12*zoom,15.29-3.23*corner);
+      dest.set(center,clamp(b.y*.48+.93,1.38,3.25),b.z*.84);
+      lens=36;
+      from.set(dir*baseX,2.18*zoom,(5.27-2.84*corner)*zoom+b.z*.21);
     }else if(replay&&replay.camera===0){
       const spin=replay.progress;
       const focus=clamp(b.x*0.59+dir*RIM*0.41,-12.2,12.2);
       const a=0.32+spin*0.63;
+      lens=35;
       dest.set(focus,clamp(b.y*0.52+0.87,1.4,3.26),b.z*0.63);
-      from.set(focus-dir*(5.2+3.2*Math.sin(a)),4.8+1.6*spin,7.7*Math.cos(a)+2.85);
+      from.set(focus-dir*(4.5+2.78*Math.sin(a)),3.18+1.55*spin,6.75*Math.cos(a)+2.05);
     }else if(m.cfg.challenge&&!replay&&!high){
       const p=m.all[0],q=Math.abs(p.z),s=Math.sign(p.z)||1;
       const factor=(tight?.89:1)*zoom;
@@ -118,16 +171,37 @@ export class CourtView{
     }else if(high){
       from.set(cx*0.4,17.9*zoom,19.2*zoom);
     }else if(tight){
-      dest.x=clamp(b.x*0.92+dir*1.23,-10.5,10.5);
-      from.set(dest.x*0.75,7.53*zoom,12.35*zoom+b.z*0.33);
+      lens=37;
+      dest.x=clamp(b.x*.87+dir*1.81,-10.3,10.3);
+      dest.z=b.z*.52;
+      dest.y=1.27+clamp((b.y-2.05)*.34,0,1.2);
+      from.set(dest.x*.62,6.05*zoom,12.33*zoom+b.z*.51);
+    }else if(mode==="floor"&&!replay){
+      // A low sideline dolly. Track both endpoints of the action on a jump shot.
+      lens=30;
+      const lead=dir*clamp((RIM-dir*b.x)*.26,.06,1.74);
+      dest.set(b.x+lead,1.27+clamp((b.y-1.88)*.54,0,2.51),b.z*.77);
+      from.set(dest.x*.65,2.44*zoom,9.68*zoom+b.z*.75);
     }else{
-      from.set(cx*0.68,11.29*zoom,16.16*zoom+z*0.63);
+      // Longer lens, handheld-height fills for the near corner, and a slight
+      // pan toward the hoop. Preserve passing lanes on the far side.
+      lens=35;
+      const bias=clamp((dir*b.x+1)/5);
+      dest.x=clamp(b.x*.76+dir*(1.47+1.21*bias),-10.33,10.33);
+      dest.y=1.12+clamp((b.y-2.26)*.24,0,.86);
+      dest.z=b.z*.34+.4;
+      from.set(dest.x*.69,8.42*zoom,16.62*zoom+b.z*.28);
     }
     const ease=this.first||Math.abs(track.x-dest.x)>14?1:1-Math.exp(-delta*(replay?5.5:6.2));
     track.lerp(dest,ease);
     this.cam.lerp(from,ease);
-    this.camera.position.copy(this.cam);
-    this.camera.lookAt(track);
+    const intro=replay?0:this.opening||0;
+    const lift=intro*intro*(3-2*intro);
+    this.camera.position.copy(this.cam).lerp(vec(b.x-dir*2.8,1.68,5.04*zoom+b.z),lift);
+    this.camera.lookAt(track.clone().lerp(vec(b.x+dir*.68,1.1,b.z),lift));
+    const targetFov=mix(lens,31,lift);
+    const fov=mix(this.camera.fov,targetFov,this.first?1:1-Math.exp(-delta*10));
+    if(Math.abs(fov-this.camera.fov)>.0001){this.camera.fov=fov;this.camera.updateProjectionMatrix()}
     this.camera.updateMatrixWorld();
     this.first=false;
   }
@@ -137,12 +211,16 @@ export class CourtView{
       y:(1-this.point.y)*0.5*this.canvas.clientHeight,depth:this.point.z};
   }
   render(m,delta=1/60,replay=null){
+    this.renderer.info.reset();
+    m=visiblePossession(m);
     this.frame(m,delta,this.settings.camera,replay);
-    this.updateCourt(m,this.camera);this.drawShadow(m);
+    this.updateCourt(m,this.camera);
     this.athletes.draw(m);
+    this.drawShadow(m,this.athletes.soles,this.athletes.staff);
     for(const ring of this.rings)ring(replay?{units:[]}:m);
     const b=m.ball;
     this.ball.position.set(b.x,b.y,b.z);this.ball.rotation.set(b.spin*0.45,b.spin*0.14,b.spin*0.96);
-    this.renderer.render(this.scene,this.camera);
+    if(this.pass)this.pass.draw(this.renderer,this.scene,this.camera);
+    else this.renderer.render(this.scene,this.camera);
   }
 }

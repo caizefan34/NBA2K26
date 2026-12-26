@@ -1,6 +1,6 @@
 """Bake 12 original head profiles from CC0 MakeHuman mesh + morph targets.
 Pass a local path to MakeHuman's makehuman/data directory as the only argument.
-Only face/upper-neck triangles and eye landmarks are written. No external program
+Only face/upper-neck triangles, expression offsets and eye landmarks are written. No external program
 logic, photos, full body meshes, athletes' scans or authoring tools are bundled.
 Requirements for rebuilding the optional asset: numpy, trimesh, scipy, embreex.
 """
@@ -72,7 +72,11 @@ def profile(k):
     return p
 canonical=profile(0)
 allq=np.array(groups["body"])
-quads=allq[canonical[allq,1].max(axis=1)>-.159]
+from neck import upper_reference,face_mask,PIVOT
+reference=upper_reference(base,groups,target)
+quads=allq[face_mask(reference,allq)]
+from skin_uv import save_uv
+save_uv(root,quads,"src/head-uv.bin")
 indices=np.unique(quads)
 q=np.searchsorted(indices,quads)
 tris=q[:,[0,1,2,0,2,3]].reshape(-1,3)
@@ -98,6 +102,23 @@ def occlusion(coords):
 
 def packed(coords):return np.round(coords*1e5).astype('<i2').tobytes()
 
+# Relative displacements in metres, aligned with the unsplit face vertices.
+# All expression units fade out before the shared neck ring.
+def expression(key):
+    return target("expression/units/caucasian/"+key)[indices]*np.array([.111,.111,.108])
+
+def bilateral(key):
+    return expression(key.format("left"))+expression(key.format("right"))
+
+facial_mask=np.clip((canonical[indices,1]+.151)/.034,0,1)[:,None]
+lid=bilateral("eye-{}-closure")
+effort=.47*bilateral("eyebrows-{}-down")+.19*bilateral("eye-{}-slit")
+effort+=.53*bilateral("nose-{}-dilatation")+.13*expression("mouth-compression")
+release=.20*expression("mouth-open")+.11*bilateral("eyebrows-{}-extern-up")
+cheer=.44*expression("mouth-corner-puller")+.15*bilateral("eyebrows-{}-up")
+motion=np.stack([lid,effort,release,cheer],axis=0)*facial_mask
+Path("src/expressions.bin").write_bytes(packed(motion))
+
 with Path("src/sculpts.bin").open("wb") as f:
     f.write(struct.pack("<IIII",0x434c3237,12,len(indices),len(q)))
     f.write(q.astype("<u2").tobytes())
@@ -105,10 +126,11 @@ with Path("src/sculpts.bin").open("wb") as f:
         p=profile(k)
         eye=joint(p,"l-eye")
         local=p[indices].copy()
-        # Fit the cut neck ring inside the jersey collar.
-        t=np.clip((-local[:,1]-.127)/.028,0,1)
-        local[:,0]*=1-t*.27
-        local[:,2]=local[:,2]*(1-t*.55)-.008*t
+        # The collar sits in body space while the jaw follows its own pose.
+        mix=np.clip((reference[indices,1]-.624)/.087,0,1)
+        mix=np.maximum(mix,np.clip((reference[indices,2]-.082)/.032,0,1))
+        mix=mix*mix*(3-2*mix)
+        local=local*mix[:,None]+(reference[indices]-PIVOT)*(1-mix[:,None])
         shade=occlusion(local)
         f.write(packed(eye))
         f.write(packed(local))

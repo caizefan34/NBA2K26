@@ -179,7 +179,7 @@ export class MatchHud {
       if(this.left!==left){this.left=left;this.ui.classList.toggle("score-left",left)}
     }
     for(let t=0;t<c.players;t++){
-      const p=m.units[t],pos=v.project(p.x,0,p.z+0.77);
+      const p=m.units[t],pos=v.project(p.x,0,p.z+.59);
       const id=get("control-"+t);
       id.hidden=c.challenge||free&&t!==m.poss||pos.depth>1||pos.y>innerHeight-8||a.ready>0;
       if(!id.hidden){
@@ -199,8 +199,11 @@ export function leavePrompt(a){
 export function replayHud(a){
   return `<div class="replay-hud">
     <header><b>${icon("replay")} REPLAY　<span>${a.match.cfg.clubs[0].id}</span></b>
-      <span>空格 暂停　 /　 ← → 逐帧　 /　 ↑ ↓ 调速　 /　 C 镜头</span>
-      ${click("stop-replay","结束回放 "+icon("cross",16),"outline")}</header>
+      <span>${a.input.padActive?"A 暂停　 /　 RB 镜头　 /　 LT RT 缩放　 /　 Y 清屏":"空格 暂停　 /　 ← → 逐帧　 /　 ↑ ↓ 调速　 /　 C 镜头　 /　 拖动旋转，滚轮缩放"}</span>
+      <div class="replay-actions">
+        ${click("playback:clean",icon("full",15)+" 清屏","outline",'title="H 清屏，点击画面或再按 H 恢复"')}
+        ${click("stop-replay","结束回放 "+icon("cross",16),"outline")}
+      </div></header>
     <div class="replay-time">
       ${click("playback:accept","暂停","outline",'id="replay-toggle"')}
       ${click("playback:up","0.6×","outline",'id="replay-rate"')}

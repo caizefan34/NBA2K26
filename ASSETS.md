@@ -4,6 +4,7 @@
 
 - 王朝经营模块基于 [caizefan34/NBA2K26 的 f71c43b](https://github.com/caizefan34/NBA2K26/tree/f71c43b3a5e5e0ec65c5e823f46d89d214101ed5)。沿用项目的数据、存档、赛程、解说和界面入口并作修改。
 - Courtline 标记、队色球衣、场地纹理、训练馆、球架、电子屏、比赛镜头、输入和动作逻辑由本项目生成。队名、简称与球员信息用于标识。未包含 NBA 2K 的球员模型、面部扫描、球衣、贴图、动作文件、音频或游戏代码。运行时不读取 Steam 游戏目录。
+- 首页的篮球、奖杯、球衣、篮筐、场馆与笔刷图案由 `scripts/art/` 与 `scripts/promo.mjs` 用 Canvas 绘制，随包提供 `assets/arena/` 中的 WebP 成图。30 个队徽的图形路径见 `src/crest.js`。场地、市名、看台、球网、裁判服与球鞋由本地代码绘制。
 - `src/sound.js` 使用 Web Audio 在本机合成球场环境、运球、哨声和碰撞声。没有采样音乐、配乐或电视解说录音。
 
 ## 球员记录
@@ -26,7 +27,10 @@
 
 - 3D 造型使用 [MakeHuman 通用网格与形态数据](https://github.com/makehumancommunity/makehuman/tree/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/makehuman/data)。上游 [许可说明 C 节](https://github.com/makehumancommunity/makehuman/blob/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/LICENSE.md) 与 [随附 CC0 文本](licenses/makehuman-CC0.md) 说明图形数据的许可。未包含 MakeHuman 应用源码。
 - `src/sculpts.bin`、`src/arms.bin`、`src/legs.bin` 存储裁剪并处理后的 12 组面部基形、上肢和腿部几何及权重。每个造型按球队和位置的固定种子组合五官、轮廓、发型、体型、护具和配色。骨骼、衣裤、发型和姿态在运行时生成。
-- 可选重建步骤为分别运行 `python scripts/faces.py <makehuman/data>`、`python scripts/upper.py <makehuman/data>`、`python scripts/legs.py <makehuman/data>`。使用上面指定的提交与 numpy、trimesh、scipy、embreex。日常编译直接读取仓库中的二进制数据。
+- `src/expressions.bin` 用同一套 CC0 网格的眼睑、眉眼、口鼻等相对位移组合了眨眼、发力、呼吸与庆祝四组表情。`scripts/neck.py` 统一头部与躯干的边界，`scripts/skin_uv.py` 写入 `src/head-uv.bin`、`src/arms-uv.bin` 和 `src/legs-uv.bin`。这些数据只描述游戏中的独立人物，和实名档案没有身份关联。
+- `src/maps/` 的材质取自 Mindfront 在 [MakeHuman 社区 skins02 素材包](https://static.makehumancommunity.org/assets/assetpacks/skins02.html) 中以 CC0 提供的 `mindfront_aksel_skin` 和 `mindfront_skin_male_african_middleage`。从两套基础色与法线图中保留头部、手臂和腿部网格需要的区域，生成 4 张 WebP。运行时按角色肤色调节明暗与凹凸度。程序不联网获取模型、动作或材质。
+- 可选重建步骤为分别运行 `python scripts/faces.py <makehuman/data>`、`python scripts/upper.py <makehuman/data>`、`python scripts/legs.py <makehuman/data>`。使用上面指定的提交与 numpy、trimesh、scipy、embreex。其中 `faces.py` 同时写入表情文件。日常编译直接读取仓库中的二进制数据。
+- 如需重建皮肤材质，先运行 `npm ci`，准备 Python 和 Chrome 或 Edge，保留上述三份 UV 文件。使用 [skins02_cc0.zip](https://files.makehumancommunity.org/asset_packs/skins02/skins02_cc0.zip) 运行 `node scripts/surfaces.mjs <skins02_cc0.zip 的本地路径>`。脚本校验该压缩包 SHA-256 为 `1613f1ef3afca53094511d26620ed7cf1d2dedc29ed3d384d60bdebe250698ae`。如源文件有更新，先复核许可、目录结构和网格映射。
 - Three.js 与 Reflector 组件采用 [MIT 许可](licenses/three.txt)。[Anton](licenses/anton.txt) 和 [Barlow Condensed](licenses/barlow-condensed.txt) 的拉丁字体文件来自 Fontsource，许可文本随包提供。中文使用系统字体。
 - Windows 包使用 [Microsoft.Web.WebView2 1.0.3537.50](https://www.nuget.org/packages/Microsoft.Web.WebView2/1.0.3537.50)。随桌面资源解包的 `site/licenses` 目录包含 SDK 的 LICENSE 和 NOTICE。系统 WebView2 运行时单独安装。
 - 源码仓库中的 esbuild、playwright-core 和 Python 辅助工具用于构建或测试。JavaScript 依赖版本锁定在 `package-lock.json`。未打包安装目录、浏览器用户数据与测试存档。

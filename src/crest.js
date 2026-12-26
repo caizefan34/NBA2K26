@@ -1,6 +1,6 @@
 // Original internal club marks. One shape language at the selector, tip and score bug.
 // All motifs fit the same 54 × 31 safe area and use a shared two-colour shield.
-const art={
+export const art={
  NYK:"M25 43V32H31V25H38V35H42V25H47V17H53V25H58V34H62V21H69V29H75V43ZM48 13H52V19H48Z",
  LAL:"M25 42L51 15L66 30H56L51 25L36 42ZM44 42L56 31H74L63 42ZM20 42L32 29H39L27 42Z",
  GSW:"M22 42L35 20L49 42H42L35 31L29 42ZM42 25L50 14L58 25L50 37ZM51 42L65 20L78 42H71L65 31L58 42Z",

@@ -65,9 +65,9 @@ export function paintMeter(hud,t,p,free){
  if(!p.window)return;
  meter.hidden=false;meter.classList.remove("perfect","miss");
  const head=a.view.project(p.x,p.height+(free?.93:1.05),p.z);
- positionMeter(hud,t,head,p.window,p.charge);
+ positionMeter(hud,t,p,head,p.window,p.charge);
 }
-function positionMeter(hud,t,head,window,charge){
+function positionMeter(hud,t,p,head,window,charge){
  const get=id=>hud.node(id+"-"+t),meter=get("meter");
  const green=get("green"),needle=get("needle");
  const unit=1/(window.optimal*1.54),fraction=clamp(charge*unit);
@@ -79,10 +79,15 @@ function positionMeter(hud,t,head,window,charge){
    needle.style.left=100*fraction+"%";return;
  }
  const size=clamp(innerHeight*.165,69,171);
- const zoom=hud.a.cfg.camera==="close"?1.26:hud.a.cfg.camera==="wide"?.85:1;
- const dx=clamp(innerHeight*.064*zoom,30,122)*(t?-1:1);
+ // Put the gauge behind the shooting shoulder, away from the ball's path.
+ const feet=hud.a.view.project(p.x,0,p.z);
+ const height=Math.abs(feet.y-head.y);
+ const offset=clamp(Math.max(size*.39,height*.196),31,innerWidth*.195);
+ const release=hud.a.view.project(p.x+.37*Math.sin(p.angle),p.height+.475,p.z+.37*Math.cos(p.angle));
+ let dx=offset*(Math.abs(release.x-head.x)>4?Math.sign(head.x-release.x):(t?1:-1));
+ if(head.x+dx<size*.21||head.x+dx>innerWidth-size*.21)dx=-dx;
  const x=clamp(head.x+dx,size*.21,innerWidth-size*.21);
- const y=clamp(head.y-size*.13,12,innerHeight-size-12);
+ const y=clamp(head.y+height*.31-size*.55,12,innerHeight-size-12);
  meter.style.transform=`translate3d(${Math.round(x)}px,${Math.round(y)}px,0) translateX(-50%)`;
  green.setAttribute("stroke-dasharray",`${length*100} 110`);
  green.setAttribute("stroke-dashoffset",-low*100);
@@ -95,7 +100,7 @@ export function released(hud,e){
  const meter=hud.node("meter-"+e.team),m=hud.a.match,p=m.ball.from;
  if(!meter||meter.hidden||!p?.window)return;
  const head=hud.a.view.project(p.x,p.height+(e.free?.93:1.05),p.z);
- positionMeter(hud,e.team,head,p.window,p.window.optimal+e.error);
+ positionMeter(hud,e.team,p,head,p.window,p.window.optimal+e.error);
  meter.classList.add(e.perfect?"perfect":"miss");
  (hud.released??={})[e.team]={until:m.elapsed+.37};
 }
@@ -154,7 +159,7 @@ export function breakMenu(a,plot){
     </nav>
     <div class="timeout-data">
       ${practice?trainingSummary(a,plot):comparison(m)}
-      ${choice("比赛镜头","camera-mode",a.cfg.camera,[["default","转播"],["wide","全场"],["close","跟随"]],"instant-camera")}
+      ${choice("比赛镜头","camera-mode",a.cfg.camera,[["default","转播"],["wide","全场"],["close","跟随"],["floor","场边"]],"instant-camera")}
     </div>
    </div>
    <div class="timeout-hints">${pad?padHint("A","确认")+padHint("B","返回")+padHint("X","数据")+padHint("Y","设置"):hint("↑ ↓","选择")+hint("Enter","确认")+hint("Esc","继续")}</div>

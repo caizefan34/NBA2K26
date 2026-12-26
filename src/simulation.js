@@ -285,7 +285,7 @@ export class Match {
         const chance=ai?clamp(.762+(p.shoot-77)*.006,.53,.92):green?1:clamp(.87-2.05*(Math.abs(error)-p.window.tolerance),.05,.94);
         const made=this.random()<chance;
         const kind=ai?"罚球":green?"完美罚球":error<0?"罚球偏早":"罚球偏晚";
-        p.stats.fta++;p.follow=.49;p.dunk=false;p.charging=false;p.charge=0;
+        p.stats.fta++;p.follow=.49;p.dunk=false;p.layup=false;p.charging=false;p.charge=0;
         const source={x:p.x+ATTACK(t)*.36,y:p.height+.265,z:0};
         const attempt={x:p.x,z:p.z,id:p.id,team:t,made,kind,period:this.period,clock:this.time,pts:1,free:true};
         this.shots.push(attempt);this.owner=null;
@@ -360,7 +360,7 @@ export class Match {
       this.shots.push(tryInfo);
       p.stats.fga++;if(is3)p.stats.tpa++;
     }
-    p.gather=null;p.charging=false;p.charge=0;p.follow=dunk?0.59:0.49;p.dunk=dunk;
+    p.gather=null;p.charging=false;p.charge=0;p.follow=dunk?0.59:0.49;p.dunk=dunk;p.layup=!!finish&&!dunk;
     p.energy=clamp(p.energy-(dunk?0.11:0.049));p.vx=p.vz=0;
     const hoop=basket(p.team);
     const v=normalized(hoop.x-p.x,-p.z);

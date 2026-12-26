@@ -5,9 +5,9 @@ import {DT} from "./simulation.js";
 export const REPLAY_FRAMES=Math.round(6/DT)+1;
 export function snap(m){
   const all=m.all.map(p=>({...p,gather:p.gather?{...p.gather}:null,target:null,mark:null,stats:null}));
-  const {x,y,z,spin,type}=m.ball;
+  const {x,y,z,spin,type,points,t,duration,from,to}=m.ball;
   return {all,ownerId:m.owner?.id,units:m.units.map(p=>all[p?.id]),cfg:m.cfg,elapsed:m.elapsed,
-    ball:{x,y,z,spin,type},net:[...m.net],led:m.led,time:m.time,clock:m.clock,score:[...m.score],
+    ball:{x,y,z,spin,type,points,t,duration,fromId:from?.id,toId:to?.id},net:[...m.net],led:m.led,time:m.time,clock:m.clock,score:[...m.score],
     poss:m.poss,timed:m.timed,label:m.label,phase:m.phase};
 }
 const motion=["x","z","vx","vz","stride","bounce","charge","follow","jump","energy"];
@@ -27,6 +27,7 @@ export function sample(frames,index){
   });
   const ball={...first.ball};
   for(const k of ["x","y","z","spin"])ball[k]=mix(ball[k],next.ball[k],t);
+  if(first.ball.type===next.ball.type)ball.t=mix(first.ball.t,next.ball.t,t);
   return {...first,all,ball,units:first.units.map(p=>all[p?.id]),elapsed:mix(first.elapsed,next.elapsed,t),
     net:first.net.map((n,j)=>mix(n,next.net[j],t))};
 }
@@ -34,6 +35,14 @@ export class Replay {
   constructor(frames,wasPaused,fromStats){
     this.frames=frames;this.end=frames.length-1;this.at=0;this.speed=.6;this.playing=true;this.camera=0;
     this.wasPaused=wasPaused;this.fromStats=fromStats;this.dirty=true;
+    this.clean=false;
+    this.orbit={yaw:-.31,elevation:.18,radius:4.7};
+  }
+  inspect(turn=0,tilt=0,zoom=0){
+    this.camera=3;this.playing=false;this.dirty=true;
+    this.orbit.yaw+=turn;
+    this.orbit.elevation=clamp(this.orbit.elevation+tilt,-.12,1.06);
+    this.orbit.radius=clamp(this.orbit.radius*Math.exp(zoom),2.18,12);
   }
   get seconds(){return this.at*DT}
   get progress(){return this.at/this.end}

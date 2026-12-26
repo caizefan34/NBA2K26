@@ -1,4 +1,5 @@
 import * as T from "three";
+import {mapSurface,finishSurface} from "./surface.js";
 import bytes from "./legs.bin";
 import {orient} from "./arms.js";
 import {vec,standard} from "./graphics.js";
@@ -18,7 +19,7 @@ const geometry=()=>{
       const j=offset+i,f=3*i;
       const y=vertices[f+1],t=clamp(y/rest[4]);
       // Taper the hidden portion inside the shorts, keeping the knee silhouette.
-      const size=1-.56*clamp((y+.356)/.098);
+      const size=1-.77*clamp((y+.362)/.116);
       const x=rest[3]*t,z=rest[5]*t;
       v.set([(x+(vertices[f]-x)*size)*(leg?1:-1),y,z+(vertices[f+2]-z)*size],3*j);
       weights[j*4]=1-influence[i];weights[j*4+1]=influence[i];
@@ -37,7 +38,7 @@ const geometry=()=>{
   return g;
 };
 export class Legs {
-  constructor(scene,p,skin,trim){
+  constructor(scene,p,skin,trim,maps){
     const g=geometry();
     const rgb=new Float32Array(count*6);
     for(let leg=0;leg<2;leg++){
@@ -69,6 +70,8 @@ export class Legs {
           diffuseColor.rgb=mix(diffuseColor.rgb,sock,smoothstep(-.001,.001,t));`);
     };
     cloth.customProgramCacheKey=()=>"courtline-sock";
+    mapSurface(g,"legs");
+    finishSurface(cloth,maps,.31,.4);
     this.mesh=new T.SkinnedMesh(g,cloth);
     this.mesh.bind(this.rig,new T.Matrix4());this.mesh.bindMode=T.DetachedBindMode;
     this.mesh.castShadow=this.mesh.receiveShadow=true;

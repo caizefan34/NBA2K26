@@ -1,6 +1,6 @@
 import {CLUBS,CLUB,clamp} from "./clubs.js";
 import {click,ico,icon,nav,key,hint,go,bar,esc,pad,choice,colorVars,money} from "./kit.js";
-import {aliases,label,starters,clubStrength,rosterDate,profileName,pool,directory,photo,gallery,positionNames} from "./league.js";
+import {aliases,label,starters,clubStrength,rosterDate,profileName,pool,directory,photo,positionNames} from "./league.js";
 
 import {tools,padHint} from "./lobby.js";
 import {crest} from "./crest.js";
@@ -107,11 +107,12 @@ export function lineupView(a){
 
 export function playerView(a,p){
   const team=CLUB[p.teamId]||CLUB.GSW;
+  const pin=p.espn&&directory.some(q=>String(q.espn)===String(p.espn));
   const [pts,reb,ast,gp]=p.snapshotStats||[];
   const stats=[["场均得分",pts],["篮板",reb],["助攻",ast],["出场",gp]];
   return `<div class="modal-box dossier" style="${colorVars(team)}">
     <div class="profile-cover">
-      <div class="club-print">${team.id}</div>${photo(p,a.cfg.photos,true)}
+      <div class="club-print">${team.id}</div><div class="dossier-crest">${crest(team)}</div>${photo(p,a.cfg.photos,true)}
       <div class="profile-no">#${esc(p.jersey||"—")}</div>
     </div>
     <div class="profile-copy">
@@ -122,7 +123,8 @@ export function playerView(a,p){
       <p class="section-tag">2026–27　 /　 常规赛快照</p>
       <div class="numbers">${stats.map(([title,val])=>`<div><b>${val??"—"}</b><span>${title}</span></div>`).join("")}</div>
       <div class="profile-note">年薪 ${money(p.salary)}${p.salary&&!p.realSalary?"（估算）":""}</div>
-      <p class="fine">数据源 ESPN　·　${rosterDate} 。能力值按比赛数据折算，缺失统计以横线表示。${a.cfg.photos?"照片需联网加载。":""}</p>
+      <p class="fine">数据源 ESPN　·　${rosterDate}。能力值按比赛数据折算，缺失统计以横线表示。${a.cfg.photos?"照片需联网加载。":""}</p>
+      ${pin?go("set-cover",a.coverId===String(p.espn)?"恢复默认封面":"设为首页球星","pin-cover"):""}
     </div>
   </div>`;
 }
@@ -163,7 +165,7 @@ export function filtered(a){
       "db-card",`style="${colorVars(t)}"`);
   }).join(""):`<div class="empty-list">没有找到球员。试试英文姓氏或球队简称。</div>`};
 }
-export const cameras=[["default","转播"],["wide","全场"],["close","跟随"]];
+export const cameras=[["default","转播"],["wide","全场"],["close","跟随"],["floor","场边"]];
 export function settings(a){
   const v=a.cfg;
   return `<div class="modal-box preferences">
@@ -179,7 +181,7 @@ export function settings(a){
       ${choice("操作提示","hints",+v.hints,[[1,"开启"],[0,"隐藏"]])}
       ${choice("触屏按键","touch",v.touch,[["auto","自动"],["on","开启"],["off","隐藏"]])}
       ${choice("联网球员照","photos",+v.photos,[[1,"开启"],[0,"关闭"]])}
-      <p class="fine">精细画质启用球场倒影。操作不流畅时可选流畅画质。联网球员照通过 ESPN 加载，关闭后使用姓名首字母。进度保存在本机，可在王朝经理中导出存档。</p>
+      <p class="fine">均衡和精细都显示实时倒影，精细会提高阴影和倒影分辨率。帧率偏低时可选流畅。联网球员照通过 ESPN 加载，关闭后使用姓名首字母。进度保存在本机，可在王朝经理中导出存档。</p>
     </div>
     ${go("close","完成")}
   </div>`;
@@ -200,7 +202,8 @@ export function guide(a){
         <h4>01　投篮节奏</h4><p>按住投篮键，白色指针进入绿色区时松开。干扰和疲劳会缩小绿区。轻点投篮键做假动作。</p>
         <h4>02　进攻选择</h4><p>P1 攻右框，P2 攻左框。加速冲至篮下再按投篮键，可上篮或扣篮。传球时按方向指定队友，按挡拆键呼叫掩护。</p>
         <h4>03　防守与篮板</h4><p>按住跟防贴近持球人，预判投篮起跳封盖。球弹出后靠近落点抢板。脚下圆环显示体力。</p>
-        <h4>04　本地双人</h4><p>一只手柄控制 P2，两只手柄依次控制双方。单人也可以使用方向键移动。触屏建议横屏游玩。</p>
+        <h4>04　菜单与镜头</h4><p>首页用 Q / E 切换球星，在档案中可设为封面。选队时 A / D 换主队，J / L 换客队，X 随机。手柄用 LB / RB 和 LT / RT 换队。比赛中按 C 切换转播、全场、跟随和场边镜头。</p>
+        <h4>05　本地双人</h4><p>一只手柄控制 P2，两只手柄依次控制双方。单人也可以使用方向键移动。触屏建议横屏游玩。</p>
       </div>
     </div>
     ${go("close","知道了")}
@@ -211,11 +214,11 @@ export function training(a){
   return `<div class="page layout training" style="${colorVars(t)}">
     ${nav("训练馆","PRACTICE",tools(a))}
     <div class="locker">
-      <div class="giant">${t.id}</div>
+      <div class="giant" aria-hidden="true">${t.id}</div>
       <div class="kit-pick panel-dark">
         <div class="section-tag">LOCKER　/　选择队服</div>
-        <div class="kit-toggle">${ico("kit-prev","left","上一队")}<strong>${t.city}${t.name}</strong>${ico("kit-next","right","下一队")}</div>
-        <div class="kit-colors">${CLUBS.map((x,i)=>click("kit:"+i,x.id,i===a.look.team?"active":"",`title="${profileName(x.id)}" style="${colorVars(x)}"`)).join("")}</div>
+        <div class="kit-toggle">${ico("kit-prev","left","上一队")}<strong>${crest(t)} ${t.city}${t.name}</strong>${ico("kit-next","right","下一队")}</div>
+        <div class="kit-colors">${CLUBS.map((x,i)=>click("kit:"+i,crest(x),i===a.look.team?"active":"",`title="${profileName(x.id)}" aria-label="${profileName(x.id)}" aria-pressed="${i===a.look.team}" style="${colorVars(x)}"`)).join("")}</div>
         <p class="fine">每队有五种独立的位置造型。可在展示间拖动旋转，滚轮查看造型细节。</p>
         ${click("studio",icon("rotate")+"　进入 3D 展示间","outline")}
       </div>
@@ -232,7 +235,7 @@ export function training(a){
         ${click("challenge",`${icon("cup",26)}<span><b>三分挑战赛</b><small>75 秒 · 五个投篮点 · 每组最后一球双倍</small></span><strong>${a.bestThree}<i> / 30</i><small>本机最佳</small></strong>${icon("right",18)}`,"contest-go")}
       </div>
     </div>
-    <footer class="game-foot"><div>${hint("Esc","返回")+hint("Enter","开始训练")}</div><div>场上造型按球队和位置独立设计</div></footer>
+    <footer class="game-foot"><div>${a.input.padActive?padHint("B","返回")+padHint("LB / RB","换队")+padHint("A","进入"):hint("Esc","返回")+hint("Enter","开始训练")}</div><div>场上造型按球队和位置独立设计</div></footer>
   </div>`;
 }
 export function showroom(a){
@@ -242,7 +245,7 @@ export function showroom(a){
     <div class="studio-copy">
       <span>COURTLINE　/　POSITION ${pad(a.look.role+1)}</span>
       <h2>${p.pos}</h2><h3>${p.name}　·　${Math.round(p.height*100)} cm</h3>
-      <div class="kit-toggle">${ico("kit-prev","left","上一队")}<strong>${t.city}${t.name}</strong>${ico("kit-next","right","下一队")}</div>
+      <div class="kit-toggle">${ico("kit-prev","left","上一队")}<strong>${crest(t)} ${t.city}${t.name}</strong>${ico("kit-next","right","下一队")}</div>
     </div>
     <div class="studio-role">${["PG","SG","SF","PF","C"].map((name,i)=>click("role:"+i,name,i===a.look.role?"current":"")).join("")}</div>
     <div class="studio-tools">${ico("spin","rotate",a.studio.spin?"停止旋转":"自动旋转",a.studio.spin?"selected":"")}${click("zoom:0","全身","outline")}${click("zoom:0.53","半身","outline")}${click("zoom:1","特写","outline")}</div>

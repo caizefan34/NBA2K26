@@ -32,7 +32,7 @@ export class Controls {
       if(document.hidden){this.clear();if(this.mode==="game")this.commands("pause")}
     });
   }
-  clear(){this.held.clear();this.buffer.clear();this.virtual.x=this.virtual.z=0}
+  clear(){this.padRepeat=null;this.held.clear();this.buffer.clear();this.virtual.x=this.virtual.z=0}
   set(mode,players=1){this.mode=mode;this.clear();this.players=players}
   touchZone(root){
     const pad=root.querySelector(".stick");
@@ -90,6 +90,7 @@ export class Controls {
       }
     });
     this.padState.length=list.length;
+    if(!list.length)this.padRepeat=null;
   }
   read(){
     const down=k=>this.held.has(k)||this.buffer.has(k);

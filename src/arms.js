@@ -1,4 +1,5 @@
 import * as T from "three";
+import {mapSurface,finishSurface} from "./surface.js";
 import bytes from "./arms.bin";
 import {vec,standard} from "./graphics.js";
 import {clamp} from "./clubs.js";
@@ -42,14 +43,15 @@ export const orient=(a,b,c,d,width)=>{
   return out.multiply(new T.Matrix4().makeTranslation(-a.x,-a.y,-a.z));
 };
 export class UpperBody {
-  constructor(root,p,skin,kit,hi){
+  constructor(root,p,skin,kit,hi,maps){
     const g=new T.BufferGeometry();
     const vertices=coords.slice();
     // Keep the open seam inside the neck while the shoulders rotate.
     for(let i=0;i<nv;i++){
-      const k=i*3,h=clamp((coords[k+1]-.586)/.046)*clamp((.145-Math.abs(coords[k]))/.049);
-      vertices[k]*=1-.34*h;
-      vertices[k+2]+=(.019-vertices[k+2])*h*.4;
+      const k=i*3;
+      // Leave the collar ring exactly at the shared rest coordinates.
+      const underArm=clamp((Math.abs(coords[k])-.158)/.072)*clamp((.56-coords[k+1])/.035);
+      vertices[k+2]*=1+.034*underArm;
     }
     g.setAttribute("position",new T.BufferAttribute(vertices,3));
     g.setAttribute("skinIndex",new T.BufferAttribute(indices,4));
@@ -61,12 +63,15 @@ export class UpperBody {
     for(let i=0;i<nv;i++){
       const k=i*3,x=coords[k],y=coords[k+1];
       const under=clamp((0.665-y)*4)*clamp((.23-Math.abs(x))*7);
-      const ink=color.clone().multiplyScalar(1-.23*under);
+      const chin=clamp((y-.594)/.085)*clamp((.109-Math.abs(x))/.051)
+        *clamp((coords[k+2]+.027)/.08);
+      const base=clamp((.566-y)/.049)*clamp((.131-Math.abs(x))/.053);
+      const ink=color.clone().multiplyScalar(1-.13*under-.34*chin-.18*base);
 
       rgb.set(ink.toArray(),k);
     }
     g.setAttribute("color",new T.BufferAttribute(rgb,3));
-    const m=standard("#ffffff",{vertexColors:true,roughness:.64,side:T.DoubleSide});
+    const m=standard("#ffffff",{vertexColors:true,roughness:.465,side:T.DoubleSide});
     if(hasSleeve){
       // Use coordinates in the reference pose to make the cuff stay put as the elbow bends.
       m.onBeforeCompile=shader=>{
@@ -84,6 +89,8 @@ export class UpperBody {
       };
       m.customProgramCacheKey=()=>"courtline-sleeve";
     }
+    mapSurface(g,"arms");
+    finishSurface(m,maps,hi?.44:.34,.53);
     this.bones=Array.from({length:7},()=>new T.Bone());
     const rig=new T.Skeleton(this.bones);
     this.mesh=new T.SkinnedMesh(g,m);
@@ -91,11 +98,11 @@ export class UpperBody {
     this.mesh.castShadow=true;this.mesh.receiveShadow=true;this.mesh.frustumCulled=false;
     this.mesh.matrixAutoUpdate=false;
     root.add(this.mesh);
-    this.width=(1+(p.build??0)*.72)*p.frame;
+    this.width=(1.047+(p.build??0)*.72)*p.frame;
   }
   body(base,hip,q){
     this.mesh.matrix.copy(base);this.mesh.matrixWorldNeedsUpdate=true;
-    this.bones[0].matrixWorld.compose(hip,q,vec(this.width,1,this.width));
+    this.bones[0].matrixWorld.compose(hip,q,vec(1,1,1));
   }
   arm(side,shoulder,elbow,hand,contact){
     const off=side<0?1:4;

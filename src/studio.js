@@ -14,6 +14,10 @@ export class Studio {
   }
   refresh({club=CLUBS[0],role=0}){
     const view=this.view;
+    const stage=view.canvas.parentNode;
+    stage.dataset.club=club.id;
+    stage.style.setProperty("--home-kit",club.color);
+    stage.style.setProperty("--home-trim",club.trim);
     view.clear();view.quality=2;view.resize();
     view.renderer.shadowMap.enabled=false;
     this.scene.background=null;

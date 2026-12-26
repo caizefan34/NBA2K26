@@ -29,6 +29,8 @@ for k,pairs in json.loads((root/'rigs/default_weights.mhw').read_text())['weight
 ok=(weights.sum(1)>.13)&(v[:,1]<-.02)&(v[:,1]>-7.68)
 faces=np.array(groups['body'])
 faces=faces[ok[faces].all(axis=1)]
+from skin_uv import save_uv
+save_uv(root,faces,"src/legs-uv.bin")
 ids=np.unique(faces)
 weight=weights[ids]
 weight=weight[:,1]/weight.sum(1)
