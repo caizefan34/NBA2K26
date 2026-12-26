@@ -69,13 +69,24 @@ export class Controls {
       const pressed=(id)=>now[id]&&!old[id];
       this.padState[i]=now;
       if(this.mode==="game"){
-        if(pressed(9))this.commands("pause");
+        if(pressed(9))this.commands("pad-menu");
         else if(pressed(8))this.commands("camera");
         else if(pressed(5))this.commands("replay");
       }else if(i===0){
-        if(pressed(9)||pressed(0))this.commands("accept");
-        else if(pressed(1))this.commands("back");
-        else for(const k of [12,13,14,15])if(pressed(k))this.commands(["up","down","left","right"][k-12]);
+        const keys=[[9,"start"],[0,"accept"],[1,"back"],[2,"extra"],[3,"preferences"],
+          [4,"lb"],[5,"rb"],[6,"lt"],[7,"rt"],[12,"up"],[13,"down"],[14,"left"],[15,"right"]];
+        const edge=keys.find(([button])=>pressed(button));
+        const time=performance.now();
+        if(edge){
+          const [button,action]=edge;
+          this.padRepeat=button>=12?{button,action,next:time+365}:null;
+          this.commands(action);
+        }else if(this.padRepeat){
+          if(!now[this.padRepeat.button])this.padRepeat=null;
+          else if(time>=this.padRepeat.next){
+            this.padRepeat.next=time+136;this.commands(this.padRepeat.action);
+          }
+        }
       }
     });
     this.padState.length=list.length;

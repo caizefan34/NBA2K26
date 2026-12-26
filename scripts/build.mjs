@@ -10,7 +10,7 @@ for(const [family,name,weight] of [["anton","anton",400],["barlow-condensed","ba
 }
 await copyFile("node_modules/three/LICENSE","licenses/three.txt");
 await build({entryPoints:["main.js"],bundle:true,minify:!process.argv.includes("--debug"),format:"iife",
-  loader:{".bin":"binary"},target:["chrome110","firefox115","safari17"],charset:"utf8",
+  loader:{".bin":"binary",".webp":"dataurl"},target:["chrome110","firefox115","safari17"],charset:"utf8",
   outfile:"game.bundle.js",legalComments:"inline",banner:{js:"/*! Courtline 27 - compiled from main.js and src. See ASSETS.md for licenses. */"}});
 const html=await readFile("index.html","utf8");
 const files=[...html.matchAll(/(?:src|href)="([^"]+)"/g)].map(m=>m[1]);

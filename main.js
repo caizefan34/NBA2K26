@@ -8,15 +8,16 @@ import {Replay,snap,sample,REPLAY_FRAMES} from "./src/replay.js";
 import {Studio} from "./src/studio.js";
 import {AudioCourt} from "./src/sound.js";
 import {Controls} from "./src/input.js";
+import {crest} from "./src/crest.js";
 import {directory,gallery,pool,starters,clubStrength,photo,label,localText} from "./src/league.js";
 import {el,esc,platform,go,click,ico} from "./src/kit.js";
 import * as menu from "./src/shell.js";
 import {MatchHud,results,paused,leavePrompt,replayHud} from "./src/hud.js";
 
-const defaults={volume:.53,quality:1,level:1,camera:"default",arena:"main",photos:true,assist:true,hints:true,touch:"auto"};
+const defaults={volume:.53,quality:1,level:1,camera:"default",arena:"main",photos:true,assist:true,hints:true,touch:"auto",meter:"arc",opening:true};
 const pages={home:menu.home,setup:menu.matchSetup,lineup:menu.lineupView,db:menu.database,
   practice:menu.training,studio:menu.showroom,coach:coaching};
-const optionIds=["level","quality","camera-mode","arena","photos","assist","hints","touch"];
+const optionIds=["level","quality","camera-mode","arena","photos","assist","hints","touch","meter","opening"];
 const system=window.UI;
 const read=(key,fallback)=>{try{return JSON.parse(localStorage.getItem("cl27-"+key))??fallback}catch{return fallback}};
 const write=(key,data)=>{try{localStorage.setItem("cl27-"+key,JSON.stringify(data));return true}catch{return false}};
@@ -40,12 +41,18 @@ export class Game {
     this.paused=false;this.resultTab="box";this.last=0;this.busy=false;
   }
   init(){
+    document.documentElement.style.setProperty("--dry-brush",`url("${menu.brushURL}")`);
     this.bind();
     system.init();
     this.home();
     requestAnimationFrame(t=>this.loop(t));
   }
   bind(){
+    window.addEventListener("keydown",e=>{
+      if(e.code==="Enter"&&this.hasIntro()&&!e.repeat){
+        e.preventDefault();e.stopImmediatePropagation();this.skipIntro();
+      }
+    },true);
     document.addEventListener("error",e=>{
       if(e.target.matches?.(".portrait img")){e.target.parentNode.classList.add("no-photo");e.target.remove()}
     },true);
@@ -90,7 +97,13 @@ export class Game {
         if(id){e.preventDefault();if(!e.repeat||id==="left"||id==="right")this.replayAction(id);return}
       }
       if(e.target.matches("input,select,textarea"))return;
-      if(e.key==="Enter"&&e.target.closest("button"))return;
+      const hot=this.shortcut(e.code);
+      if(hot){
+        e.preventDefault();
+        if(!e.repeat)this.command(hot);
+        return;
+      }
+      if((e.key==="Enter"||e.code==="Space")&&e.target.closest("button"))return;
       const cmd={ArrowUp:"up",ArrowDown:"down",ArrowLeft:"left",ArrowRight:"right",Enter:"accept",Space:"accept"}[e.code];
       if(cmd){e.preventDefault();if(!e.repeat||cmd!=="accept")this.command(cmd)}
     });
@@ -134,8 +147,7 @@ export class Game {
   }
   highlight(i){
     this.sel=i;
-    for(const node of this.front.querySelectorAll("[data-mode]"))node.classList.toggle("active",+node.dataset.mode===i);
-    if(el("menu-detail"))el("menu-detail").textContent=menu.modeText(i);
+    menu.selectMode(this.front,i);
   }
   redraw(keepScroll=false){
     if(!pages[this.page])return;
@@ -155,7 +167,8 @@ export class Game {
     if(this.front.hidden)this.front.replaceChildren();else {this.front.scrollTop=0;this.redraw()}
   }
   home(){
-    this.clearPlay();this.desk=null;this.gmGame=null;this.showPage("home");
+    this.clearPlay();this.desk=null;this.gmGame=null;
+    this.savedDynasty=window.DynastySave?.getSlot(0)?.meta;this.showPage("home");
   }
   quick(){
     this.gmGame=null;
@@ -182,6 +195,7 @@ export class Game {
     if(p)this.card({...p,teamId:engine.state.userTeamId});
   }
   club(id){return CLUB[id]}
+  crest(id){return crest(CLUB[id])}
   gmHead(p){return photo(p,this.cfg.photos)}
   gmLabel(p){return esc(label(p))}
   localText(text){return localText(text)}
@@ -271,7 +285,11 @@ export class Game {
       if(k==="quality")this.rebuild=true;
     }
     if(this.modal==="settings")this.prefs();
-    else this.redraw(true);
+    else if(this.modal==="pause"&&k==="camera"){
+      this.view.first=true;
+      this.view.render(this.match,1/60);this.hud.update();
+      this.showModal("pause",paused(this),"camera-mode:"+value);
+    }else this.redraw(true);
   }
   close(){
     const settings=this.modal==="settings";
@@ -307,27 +325,95 @@ export class Game {
       else await document.documentElement.requestFullscreen();
     }catch{this.toast("当前窗口不支持全屏。")}
   }
+  hasIntro(){
+    return !this.busy&&this.match&&!this.match.cfg.practice&&this.ready>0&&
+      this.cfg.opening&&!this.replay&&!this.paused;
+  }
+  skipIntro(){
+    this.ready=0;this.acc=0;this.input.clear();this.hud?.update();
+  }
+  shortcut(code){
+    if(this.modal||this.busy)return;
+    if(this.page==="home")return {KeyQ:"lt",KeyE:"rt",KeyX:"extra",KeyY:"preferences"}[code];
+    if(this.page==="setup"&&!this.gmGame)
+      return {KeyA:"lb",KeyD:"rb",KeyJ:"lt",KeyL:"rt",KeyX:"extra",KeyY:"preferences"}[code];
+    if(this.page==="practice"||this.page==="studio")return {KeyQ:"lb",KeyE:"rb"}[code];
+  }
+  changeMode(dir){
+    this.highlight(wrap(this.sel+dir,menu.modes.length));
+    this.audio.start();this.audio.emit("tick");
+    this.front.querySelector(".mode.active")?.focus({preventScroll:true});
+  }
+  special(id){
+    const shoulders=["lb","rb","lt","rt"],sign=id==="lb"||id==="lt"?-1:1;
+    if(this.replay){
+      if(id==="extra"||id==="rb")this.replayAction("camera");
+      else if(id==="lb")this.replayAction("up");
+      else if(id==="start")this.replayAction("back");
+      return;
+    }
+    if(this.modal){
+      if(this.modal==="pause"){
+        if(id==="start")this.resume();
+        if(id==="extra")this.act("stats");
+        if(id==="preferences")this.prefs();
+      }else if(this.modal==="results"&&["lb","rb"].includes(id)){
+        const order=["box","chart","runs"];
+        this.act("result:"+order[wrap(order.indexOf(this.resultTab)+sign,3)]);
+      }else if(id==="start")this.command("accept");
+      return;
+    }
+    if(id==="preferences"&&["home","setup","practice","db"].includes(this.page))return this.prefs();
+    if(id==="start"){
+      if(this.page==="setup")return this.act("tip");
+      if(this.page==="lineup")return this.act("apply-lineup");
+      return this.command("accept");
+    }
+    if(this.page==="home"){
+      if(id==="extra")this.act("featured");
+      else if(id==="lb"||id==="rb")this.changeMode(sign);
+      else if(id==="lt"||id==="rt")this.act(sign<0?"prev-star":"next-star");
+    }else if(this.page==="setup"&&!this.gmGame){
+      if(id==="extra")this.act("random");
+      else if(shoulders.includes(id))this.changeTeam(+(id==="lt"||id==="rt"),sign);
+    }else if(["practice","studio"].includes(this.page)){
+      if(id==="lb"||id==="rb")this.act(sign<0?"kit-prev":"kit-next");
+      else if(this.page==="studio"){
+        if(id==="lt"||id==="rt")this.act("role:"+wrap(this.look.role+sign,5));
+        else if(id==="extra")this.toggleSpin();
+      }
+    }
+  }
   command(id){
     if(id==="device"){
       this.toast(this.input.padActive?"手柄已连接":"手柄已断开");
-      if(this.page==="home"&&!this.modal)this.redraw();
+      if(["home","setup","practice"].includes(this.page)&&!this.modal)this.redraw(true);
       if(this.match&&!this.replay)this.hud?.refresh();
       return;
     }
     if(this.busy)return;
     if(id==="full")return this.fullscreen();
+    if(id==="pad-menu"){
+      if(this.hasIntro())return this.skipIntro();
+      id="pause";
+    }
     if(this.input.mode==="game")return this.act(id);
+    if(["lb","rb","lt","rt","extra","preferences","start"].includes(id))return this.special(id);
     if(this.replay)return this.replayAction(id);
     if(id==="back")return this.back();
     const accept=id==="accept",sign=["up","left"].includes(id)?-1:1;
     const b=document.activeElement;
-    if(!this.modal&&this.page==="home"&&!b.closest?.(".tools,.spotlight")){
-      if(accept){this.audio.start();this.audio.emit("open");return this.act(menu.modes[this.sel])}
-      if(id==="up"||id==="down"){
-        this.highlight(wrap(this.sel+sign,menu.modes.length));this.audio.emit("tick");
-        this.front.querySelector(".mode.active")?.focus({preventScroll:true});return;
+    if(!this.modal&&this.page==="home"){
+      if(accept){
+        if(b.closest?.(".tools,.featured,.resume-save"))return b.click();
+        this.audio.start();this.audio.emit("open");return this.act(menu.modes[this.sel]);
       }
-      return this.act(sign===1?"next-star":"prev-star");
+      if(id==="up"&&b.matches?.(".mode")&&this.front.querySelector(".resume-save")&&this.sel===0){
+        this.front.querySelector(".resume-save").focus();return;
+      }
+      if(b.matches?.(".resume-save")&&id==="down")return this.front.querySelector(".mode.active").focus();
+      const vertical=id==="up"||id==="down";
+      if(!vertical||!b.closest?.(".tools,.featured"))return this.changeMode(sign);
     }
     if(!this.modal&&this.page==="studio"&&!accept){
       if(id==="left"||id==="right")this.studio.turn+=sign*.25;
@@ -337,7 +423,7 @@ export class Game {
     const parent=this.modal?this.overlay:this.page==="gm"?this.manager:this.front;
     if(accept){
       if(visible(b)&&b.matches("button,.team-card"))return b.click();
-      const button=parent.querySelector(".go:not(:disabled),[data-do=close],.btn-primary:not(:disabled),button:not(:disabled)");
+      const button=parent.querySelector(".go:not(:disabled)")||parent.querySelector("[data-do=close],.btn-primary:not(:disabled),button:not(:disabled)");
       if(button)button.click();return;
     }
     // Directional navigation for keyboard and standard gamepads.
@@ -405,6 +491,16 @@ export class Game {
     if(optionIds.includes(id))return this.options(id,x);
     if(this.desk&&!["back","close","full"].includes(id))return this.coachCommand(id,x);
     switch(id){
+      case "launch":this.audio.emit("open");return this.act(menu.modes[this.sel]);
+      case "spot":this.spot=+x;this.redraw(true);break;
+      case "continue-save":{
+        try{
+          const save=window.DynastySave.getSlot(0);
+          const state=window.DynastySave.importJson(JSON.stringify(save));
+          this.sel=1;this.showPage("gm");system.loadGameState(state);
+        }catch{this.home();this.toast("无法读取自动档，请在王朝经理中选择其他存档。")}
+        break;
+      }
       case "quick":this.sel=0;this.quick();break;
       case "gm":this.sel=1;this.gm(true);break;
       case "book":
@@ -430,13 +526,16 @@ export class Game {
       case "athlete":{
         const teamId=this.sides[+x];this.card({...this.starting(teamId)[+y],teamId});break;
       }
+      case "swap-teams":if(!this.gmGame){this.sides.reverse();this.redraw(true)}break;
       case "random":{
         const i=Math.floor(Math.random()*CLUBS.length),j=wrap(i+1+Math.floor(Math.random()*(CLUBS.length-1)),CLUBS.length);
         this.sides=[CLUBS[i].id,CLUBS[j].id];this.redraw(true);break;
       }
       case "team-prev":case "team-next":this.changeTeam(+x,id==="team-prev"?-1:1);break;
       case "choose":this.showModal("teams",menu.teamSelect(this,+x),"team:"+x+":"+this.sides[+x]);break;
-      case "team":this.sides[+x]=y;this.hideModal();this.redraw(true);break;
+      case "team":
+        if(this.gmGame||!CLUB[y]||this.sides[1-x]===y)break;
+        this.sides[+x]=y;this.hideModal();this.redraw(true);break;
       case "playstyle":
         this.setup.versus=x==="1";this.setup.coach=x==="2";this.redraw(true);break;
       case "size":case "period":case "versus":case "to":
@@ -449,6 +548,7 @@ export class Game {
         this.editing.selected=starters(this.editing.roster,[],this.editing.n).map(p=>p.id);
         this.editing.slot=0;this.redraw(true);break;
       case "apply-lineup":this.closeEdit(true);break;
+      case "skip-intro":if(this.hasIntro())this.skipIntro();break;
       case "tip":if(this.setup.coach&&this.setup.n===5)this.beginDesk();else this.load3D("game");break;
       case "again":this.load3D(this.match?.cfg.challenge?"challenge":"game");break;
       case "drill":case "challenge":this.load3D(id);break;
@@ -513,7 +613,7 @@ export class Game {
           players:!practice&&this.setup.versus?2:1,difficulty:this.cfg.level,practice,challenge,
           assist:this.cfg.assist,homeSide:this.gmGame&&!this.gmGame.userHome?1:0});
         this.view.prepare(m,this.renderOptions());
-        this.showPage("court");this.ready=practice&&!challenge?.55:1.25;this.personalBest=false;
+        this.showPage("court");this.ready=practice?(challenge?1.25:.55):(this.cfg.opening?2.15:.34);this.personalBest=false;
         this.frames=[snap(m)];this.resultTab="box";
         this.hud=new MatchHud(this);
         this.resume();

@@ -2,6 +2,7 @@
 *.bin binary
 *.woff2 binary
 *.png binary
+*.webp binary
 *.ico binary
 *.exe binary
 licenses/* -text -whitespace

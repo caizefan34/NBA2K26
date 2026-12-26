@@ -1,4 +1,5 @@
 import {offenses,defenses} from "./coach.js";
+import {crest} from "./crest.js";
 import {label,photo,localText} from "./league.js";
 import {esc,click,ico,go,nav,percent,choice,colorVars,icon} from "./kit.js";
 import {clock} from "./simulation.js";
@@ -15,7 +16,7 @@ const activeRow=(p,i,focus,preferred,a)=>{
 function tally(m){
   const club=(t)=>{
     const c=m.clubs[t];
-    return `<div class="coach-abbr" style="${colorVars(c)}"><b>${c.id}</b><span>${c.name}　·　${m.home===t?"主":"客"}</span></div>`;
+    return `<div class="coach-abbr" style="${colorVars(c)}">${crest(c)}<b>${c.id}</b><span>${c.name}　·　${m.home===t?"主":"客"}</span></div>`;
   };
   return `<div class="coach-line">
     ${club(0)}

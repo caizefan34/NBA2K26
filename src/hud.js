@@ -1,4 +1,6 @@
 import {clamp} from "./clubs.js";
+import {crest} from "./crest.js";
+import {faceoff,broadcastScore,shootingMeter,paintMeter,released,breakMenu} from "./broadcast-ui.js";
 import {clock,range,RACKS,RACK_SIZE,SHOTS} from "./simulation.js";
 import {el,ico,click,go,hint,percent,colorVars,icon} from "./kit.js";
 
@@ -27,16 +29,9 @@ function scorebar(a){
     <div><span>命中率</span><b id="shoot-pct"></b></div>
     <div><span>连续命中</span><b id="shoot-streak">0</b></div>
   </section>`;
-  const team=(club,t)=>`<div class="score-team" style="${colorVars(club)}" id="score-team-${t}">
-    <div class="score-abbr">${club.id}<i></i></div>
-    <b id="score-${t}">${m.score[t]}</b></div>`;
-  return `<section class="scorebar">
-    <div class="score-head"><b>CL<span>27</span></b>　<span>${m.cfg.n} V ${m.cfg.n}　/　${a.gmGame?a.gmGame.game.roundLabel:"快速比赛"}</span></div>
-    <div class="score-body">${team(m.cfg.clubs[0],0)}${team(m.cfg.clubs[1],1)}
-      <div class="clocks"><div><span id="game-period">${m.label}</span><b id="game-clock"></b></div><strong id="shot-clock"></strong></div>
-    </div>
-  </section>`;
+  return broadcastScore(a);
 }
+
 export class MatchHud {
   constructor(a){
     this.a=a;this.root=container();this.nodes=new Map();this.refresh();
@@ -50,13 +45,15 @@ export class MatchHud {
     this.nodes.clear();
     const meter=t=>`<div class="control-id who-${t}" id="control-${t}" hidden>
       <span class="number" id="number-${t}"></span><b id="pos-${t}"></b><span class="dir">${t?"◀":"▶"}</span></div>
-      <div class="meter meter-${t}" id="meter-${t}" hidden><i id="green-${t}"></i><b id="needle-${t}"></b></div>`;
+      ${shootingMeter(a,t)}`;
+    this.released=null;this.pointsUntil=[-1,-1];
     this.root.innerHTML=`<div class="play-ui ${this.touch?"touch-screen":""}">
       <div class="in-game">
         <div class="situation"><b id="situation"></b><span id="location"></span></div>
         <div class="tools">${ico("camera","camera","镜头 C")}${ico("replay","replay","即时回放 R")}${ico("pause","pause","暂停 Esc")}</div>
       </div>
       <div class="event-box" id="event-box" hidden><b id="event-lead"></b><span id="event-sub"></span></div>
+      ${!c.practice&&a.cfg.opening?faceoff(a):""}
       <div class="hud-banner" id="hud-banner" hidden><span id="banner-small"></span><strong id="banner-title"></strong></div>
       ${[0,1].slice(0,c.players).map(meter).join("")}
       <div class="live-hints" id="live-hints" ${!a.cfg.hints||this.touch?"hidden":""}></div>
@@ -81,6 +78,7 @@ export class MatchHud {
       case "foul":set("投篮犯规",e.player+"　·　"+(e.attempts===1?"加罚 1 球":e.attempts+" 次罚球"),"red",1.9);break;
       case "line":set("罚球 "+e.current+" / "+e.total,club+"　·　"+e.player);break;
       case "shot":
+        released(this,e);
         if(e.human){
           const timing=e.finish?"":(e.error<0?"早 ":"晚 ")+Math.round(Math.abs(e.error)*1000)+" ms　·　";
           const cover=e.free?"罚球":e.pressure<.10?"大空位":"干扰 "+Math.round(e.pressure*100)+"%";
@@ -88,6 +86,11 @@ export class MatchHud {
         }
         break;
       case "score":
+        if(!m.cfg.practice){
+          const add=this.node("score-add-"+e.team);
+          add.hidden=false;txt(add,"+"+e.points);
+          this.pointsUntil[e.team]=m.elapsed+1.04;
+        }
         if(m.cfg.challenge){set(e.points===2?"双倍球　+2":"命中　+1",RACKS[m.rack][2],"green",.65);break}
         set(`${club}　+${e.points}`,(e.free?"罚球命中":e.dunk?"暴扣":e.great?"完美出手":e.points===3?"三分命中":"进球")+
           (e.assist?"　·　"+e.assist+"助攻":m.run[e.team]>=6&&!m.cfg.practice?"　·　连得 "+m.run[e.team]+" 分":""),"green",1.58);break;
@@ -141,7 +144,11 @@ export class MatchHud {
       for(let i=m.shots.length-1-(m.ball.type==="shot"?1:0);i>=0&&m.shots[i].made;i--)streak++;
       txt(get("shoot-streak"),streak);
     }else{
-      for(let t=0;t<2;t++)txt(get("score-"+t),m.score[t]);
+      for(let t=0;t<2;t++){
+        txt(get("score-"+t),m.score[t]);
+        const pop=get("score-add-"+t);
+        if(!pop.hidden&&m.elapsed>this.pointsUntil[t])pop.hidden=true;
+      }
       txt(get("game-period"),m.label);
       txt(get("game-clock"),m.timed?timeLabel(m.time):"抢分");
       const shot=get("shot-clock"),s=m.clock;
@@ -150,7 +157,15 @@ export class MatchHud {
     }
     if(m.elapsed>this.until)get("event-box").hidden=true;
     const banner=get("hud-banner");
-    banner.hidden=m.phase!=="period"&&!(a.ready>0);
+    const intro=!c.practice&&a.cfg.opening;
+    if(intro){
+      const slate=get("match-intro");
+      if(slate.hidden===(a.ready>0)){
+        slate.hidden=a.ready<=0;
+        this.ui.classList.toggle("pre-tip",!slate.hidden);
+      }
+    }
+    banner.hidden=m.phase!=="period"&&(!(a.ready>0)||intro);
     if(!banner.hidden){
       txt(get("banner-small"),a.ready>0?`${c.clubs[0].id}　/　${c.practice?"TRAINING":c.clubs[1].id}`:m.score.join("　—　"));
       txt(get("banner-title"),a.ready>0?(c.challenge?"三分挑战":c.practice?"自由训练":"准备开球"):m.period>=c.periods?"加时赛":m.label+" 结束");
@@ -171,37 +186,12 @@ export class MatchHud {
         id.style.transform=`translate3d(${Math.round(clamp(pos.x,46,innerWidth-46))}px,${Math.round(Math.min(pos.y,innerHeight-32))}px,0) translateX(-50%)`;
         txt(get("number-"+t),c.players===2?"P"+(t+1):p.index+1);txt(get("pos-"+t),p.name);
       }
-      const gauge=get("meter-"+t);
-      gauge.hidden=!p.charging;
-      if(!gauge.hidden){
-        const head=v.project(p.x,p.height+(free?.93:1.05),p.z);
-        gauge.style.transform=`translate3d(${clamp(head.x,85,innerWidth-85)}px,${Math.max(35,head.y)}px,0) translateX(-50%)`;
-        const ratio=100/(p.window.optimal*1.54),green=get("green-"+t);
-        green.style.left=(p.window.optimal-p.window.tolerance)*ratio+"%";
-        green.style.width=2*p.window.tolerance*ratio+"%";
-        get("needle-"+t).style.left=clamp(p.charge*ratio,0,100)+"%";
-      }
+      paintMeter(this,t,p,free);
     }
   }
 }
 
-export function paused(a){
-  const m=a.match,practice=m.cfg.practice;
-  const title=practice?"训练暂停":"比赛暂停";
-  return `<div class="modal-box paused">
-    <div class="section-tag">PAUSED　/　${m.label} ${m.timed?"　"+timeLabel(m.time):""}</div>
-    <h2>${title}</h2>
-    <p>${practice?`命中 ${m.summary(0).fgm} 球　/　${m.summary(0).fga} 次出手`:`${m.cfg.clubs[0].id}　${m.score[0]}　—　${m.score[1]}　${m.cfg.clubs[1].id}`}</p>
-    ${go("resume","继续"+(practice?"训练":"比赛"))}
-    <div class="pause-menu">
-      ${click("stats",icon("stats")+"比赛数据","outline")}
-      ${click("replay",icon("replay")+"即时回放","outline",a.frames.length<4?"disabled":"")}
-      ${click("settings",icon("settings")+"游戏设置","outline")}
-      ${click("help",icon("pad")+"操作指南","outline")}
-    </div>
-    ${click("leave",a.gmGame?"放弃比赛并返回王朝":practice?"结束训练":"退出本场","quit-game")}
-  </div>`;
-}
+export const paused=a=>breakMenu(a,shotPlot);
 export function leavePrompt(a){
   return `<div class="modal-box prompt"><h2>结束本场比赛？</h2><p>${a.gmGame?"当前比分不会写入王朝战绩，赛程保持不变。":"本场比赛进度会丢失。"}</p>
     <div>${click("pause","继续暂停","outline")}${go("confirm-leave","确认退出")}</div></div>`;
@@ -284,9 +274,9 @@ export function results(a){
     <div class="result-title"><span>${done?"FINAL":"STATS"}　 /　 ${m.label}</span><h2>${top}</h2>
       <span>${m.cfg.challenge?"本机最佳　"+a.bestThree+" / 30":done?a.gmGame?(a.gmError?"赛程写入失败":"王朝战绩已更新"):"快速比赛":m.timed?timeLabel(m.time):""}</span></div>
     <div class="final-line">${m.cfg.challenge?`<b>${m.score[0]} / 30 分　·　命中 ${m.summary(0).fgm} / ${m.summary(0).fga}</b>`:practice?`<b>${club[0].name}　·　命中 ${m.summary(0).fgm} / ${m.summary(0).fga}</b>`:
-      `<span style="${colorVars(club[0])}">${club[0].id}　${club[0].name}</span>
+      `<span style="${colorVars(club[0])}">${crest(club[0])}${club[0].name}</span>
       <b>${m.score[0]} <i>—</i> ${m.score[1]}</b>
-      <span style="${colorVars(club[1])}">${club[1].name}　${club[1].id}</span>`}</div>
+      <span style="${colorVars(club[1])}">${club[1].name}${crest(club[1])}</span>`}</div>
     ${m.splits.length?`<div class="splits">${m.splits.map(g=>`<span>${g.label}　<b>${g.pts.join(" - ")}</b></span>`).join("")}</div>`:""}
     <div class="result-tabs">${[["box",m.cfg.challenge?"各点得分":"技术统计"],["chart","出手分布"],["runs","得分记录"]].map(button).join("")}</div>
     <div class="result-scroll">${resultBody(a)}</div>

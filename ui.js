@@ -65,7 +65,7 @@ const UI = {
       const club=window.Courtline.club(t.id);
       div.style.setProperty("--team",club.color);
       div.style.setProperty("--trim",club.trim);
-      div.innerHTML = `<div class="abbr">${t.id}</div><div class="name">${club.city}${club.name}</div>`;
+      div.innerHTML = `${window.Courtline.crest(t.id)}<div class="abbr">${t.id}</div><div class="name">${club.city}${club.name}</div>`;
       div.onclick = () => {
         this.selectedTeam = t.id;
         document.querySelectorAll(".team-card").forEach(c => c.classList.remove("selected"));

@@ -1,77 +1,36 @@
 import {CLUBS,CLUB,clamp} from "./clubs.js";
-import {click,ico,icon,nav,key,hint,logo,go,bar,esc,pad,choice,colorVars,money,platform} from "./kit.js";
+import {click,ico,icon,nav,key,hint,go,bar,esc,pad,choice,colorVars,money} from "./kit.js";
 import {aliases,label,starters,clubStrength,rosterDate,profileName,pool,directory,photo,gallery,positionNames} from "./league.js";
 
-const homeModes=[
-  ["quick","快速比赛","PLAY NOW","挑选主客队与首发，单人或同屏对战。"],
-  ["gm","王朝经理","DYNASTY","掌控阵容、交易与薪资，冲击总冠军。"],
-  ["rosters","球员档案","ROSTERS","查询 30 队名单和本季球员数据。"],
-  ["practice","训练馆","PRACTICE","参加三分挑战，练习投篮和突破，或查看 3D 造型。"],
-];
-export const modes=homeModes.map(m=>m[0]);
-export const modeText=i=>homeModes[i]?.[3]||"";
-function tools(a){
-  return ico("sound",a.cfg.volume>0?"audio":"muted",a.cfg.volume>0?"静音":"打开声音")+
-    ico("help","pad","操作指南")+ico("settings","settings","设置")+ico("full","full","全屏 · F11")+(platform?ico("quit","exit","退出游戏"):"");
-}
+import {tools,padHint} from "./lobby.js";
+import {crest} from "./crest.js";
+export {home,modes,selectMode,brushURL} from "./lobby.js";
 
-export function home(a){
-  const p=gallery[a.spot],t=CLUB[p.teamId];
-  return `<div class="home page" style="${colorVars(t)}">
-    <div class="poster" aria-label="${esc(p.name)} 静态球员资料照">
-      <div class="wash"></div><div class="spin-lines"></div>
-      <div class="cover-number">${p.jersey}</div>
-      <div class="halftone"></div><div class="poster-bands"></div>
-      <div class="cover-ball"><i></i><i></i><i></i></div>
-      ${photo(p,a.cfg.photos,true)}
-      <div class="ink-shade"></div><div class="poster-grain"></div>
-    </div>
-    <header class="top"><div class="lockup">${logo}<span class="brand-cn">巅峰球场</span></div>
-      <div class="tools">${tools(a)}</div></header>
-    <div class="home-content">
-      <div class="kicker"><i></i>2026 — 27　 /　赛季主场</div>
-      <div class="hero-title"><b>COURTLINE</b><em>27</em></div>
-      <nav class="modes" aria-label="游戏模式">${homeModes.map(([id,txt,eng],i)=>click(id,
-        `<span class="sequence">${pad(i+1)}</span><strong>${txt}</strong><small>${eng}</small>${icon("next",26)}`,
-        "mode "+(i===a.sel?"active":""),`data-mode="${i}"`)).join("")}</nav>
-      <p id="menu-detail">${modeText(a.sel)}</p>
-    </div>
-    <aside class="spotlight">
-      <div class="cover-club"><span>${t.id}</span>　${t.city}${t.name}　 /　#${p.jersey}</div>
-      ${click("featured",esc(p.name.toUpperCase()),"spot-name")}
-      <div class="cover-sub"><span>${esc(label(p))}</span><i></i>${p.ovr} <b>OVR</b></div>
-      <div class="cover-pager">${ico("prev-star","left","上一位球员")}<div><b>${pad(a.spot+1)}</b> / ${pad(gallery.length)}</div>${ico("next-star","right","下一位球员")}</div>
-    </aside>
-    <div class="grit"></div>
-    <footer class="game-foot">
-      <div>${a.input.padActive?hint("十字键","选择")+hint("A","确认"):hint("↑ ↓","选择")+hint("Enter","确认")+hint("F11","全屏")}</div>
-      <div class="session">${a.record.games?`<b>${a.record.wins} 胜　${a.record.games-a.record.wins} 负</b>　/　`:""}名单 ${rosterDate}　 <i></i> 本地存档</div>
-    </footer>
-  </div>`;
-}
 function playerStrip(p,a,disabled=false){
   return `<div class="strip-player">${photo(p,a.cfg.photos)}
     <div><b>${esc(label(p))}</b><span>${esc(p.pos)} · #${esc(p.jersey||"—")}</span></div><strong>${p.ovr}</strong></div>`;
 }
 export function sidePanel(a,t){
   const club=CLUB[a.sides[t]], roster=a.roster(club.id), picks=a.starting(club.id), team=a.strength(club.id);
-  const main=picks[0]||roster[0];
+  const main=picks.slice().sort((a,b)=>b.ovr-a.ovr)[0]||roster[0];
   const name=club.name;
   const side=a.gmGame?(t===(a.gmGame.userHome?0:1)?"主场":"客场"):(t===0?"主场":"客场");
   return `<section class="side side-${t}" style="${colorVars(club)}">
    <div class="side-head">
-    <div>${t===0?"P1":a.setup.versus?"P2":"CPU"}　/　${side}</div>
+    <div><strong>${t===0?"P1":a.setup.versus?"P2":"CPU"}</strong>　${side}</div>
     <div class="muted">${club.id}　·　${window.NBA_SNAPSHOT.coaches[club.id]}</div>
    </div>
    <div class="team-art">
+     <div class="team-ink"></div>
      <div class="club-print">${club.id}</div>
+     <div class="club-stamp">${crest(club)}</div>
      ${photo(main,a.cfg.photos,true)}
      <div class="team-name"><span>${club.city}</span><h2>${name}</h2></div>
      <div class="overall"><strong>${team.ovr}</strong><small>OVR</small></div>
    </div>
    <div class="team-toggle">
     ${a.gmGame?`<b>${profileName(club.id)}</b>`:
-      ico("team-prev:"+t,"left","上一队")+click("choose:"+t,`${profileName(club.id)} ${icon("down",16)}`,"select-team")+ico("team-next:"+t,"right","下一队")}
+      ico("team-prev:"+t,"left",t?"上一支客队":"上一支主队")+click("choose:"+t,`${crest(club)}${profileName(club.id)} ${icon("down",16)}`,"select-team",`aria-label="选择${side}球队 · ${profileName(club.id)}"`)+ico("team-next:"+t,"right",t?"下一支客队":"下一支主队")}
    </div>
    <div class="side-rating">${bar("进攻",team.shoot)+bar("防守",team.def)+bar("速度",team.speed)}</div>
    <div class="first-line"><strong>出场阵容</strong>${(!a.gmGame||t===0)?click("lineup:"+t,`${icon("swap",16)} 调整阵容`,"text-btn"):""}</div>
@@ -80,11 +39,15 @@ export function sidePanel(a,t){
 }
 export function matchSetup(a){
   const s=a.setup, gm=a.gmGame,coach=s.n===5&&s.coach;
-  return `<div class="page setup layout">
+  const [left,right]=a.sides.map(id=>CLUB[id]);
+  const pad=a.input.padActive;
+  const controls=gm?"":pad?hint("LB / RB","切换左队")+hint("LT / RT","切换右队")+padHint("X","随机对阵"):
+    hint("A / D","切换主队")+hint("J / L","切换客队")+hint("X","随机对阵");
+  return `<div class="page setup layout" style="--left-team:${left.color};--right-team:${right.color}">
     ${nav(gm?"王朝比赛":"快速比赛",gm?gm.game.roundLabel+"  /  G"+gm.game.gameNum:"PLAY NOW",tools(a))}
     <div class="matchups">${sidePanel(a,0)}<div class="vs-block">
       <b class="versus">VS</b>
-      ${gm?`<span class="round-line">${gm.game.date}</span>`:click("random",icon("shuffle",17)+" 随机对阵","random")}
+      ${gm?`<span class="round-line">${gm.game.date}</span>`:`<div class="pair-control">${click("random",icon("shuffle",17)+" 随机对阵","random")}${click("swap-teams",icon("swap",16)+" 交换主客","random")}</div>`}
       <div class="match-options">
         ${gm?"":choice("比赛人数","size",s.n,[[5,"5V5"],[3,"3V3"],[1,"1V1"]])}
         ${choice("比赛方式","playstyle",coach?2:+s.versus,gm?[[0,"亲自上场"],[2,"战术执教"]]:
@@ -95,18 +58,22 @@ export function matchSetup(a){
         ${coach?"":choice("球场","arena",a.cfg.arena,[["main","主场馆"],["night","夜场"]])}
       </div>
       ${go("tip",coach?"开始执教":"开始比赛","main-action")}
-      <p class="fine">${coach?"以文字和技术统计呈现比赛。球员资料照为静态图片。":"首发决定全队攻防和速度。场上模型按球队与位置区分，不对应真人肖像。"}</p>
+      <p class="fine">${coach?"以文字和技术统计呈现比赛。球员资料照为静态图片。":"首发决定球队实力，3D 实战使用原创位置造型。"}</p>
     </div>${sidePanel(a,1)}</div>
-    <footer class="game-foot"><div>${hint("Esc","返回")+hint("Enter","开始比赛")}</div><div>${coach?"每回合均按球员能力、体力和战术计算":s.versus?"P1　WASD　/　P2　方向键　·　一只手柄默认控制 P2":"按住空格蓄力，在绿色区域松手投篮"}</div></footer>
+    <footer class="game-foot"><div>${(pad?padHint("B","返回"):hint("Esc","返回"))+controls+(pad?hint("菜单",coach?"开始执教":"开始比赛"):hint("Enter",coach?"开始执教":"开始比赛"))}</div><div>${coach?"每回合均按球员能力、体力和战术计算":s.versus?"P1　WASD　/　P2　方向键　·　一只手柄默认控制 P2":"按住空格蓄力，在绿色区域松手投篮"}</div></footer>
   </div>`;
 }
 
 export function teamSelect(a,side){
-  const list=CLUBS.filter(t=>t.id!==a.sides[1-side]);
-  return `<div class="modal-box broad">
-    <div class="dialog-title"><h2>选择${side?"客":"主"}队</h2>${ico("close","cross","关闭")}</div>
-    <div class="club-grid">${list.map(t=>click(`team:${side}:${t.id}`,`<b>${t.id}</b><span>${t.city}${t.name}</span>`,
-    "team-cell "+(t.id===a.sides[side]?"current":""),`style="${colorVars(t)}"`)).join("")}</div>
+  const other=a.sides[1-side];
+  return `<div class="modal-box broad choose-club">
+    <div class="dialog-title"><h2>选择${side?"客":"主"}队</h2><span>${side?"AWAY":"HOME"}　 /　30 TEAMS</span>${ico("close","cross","关闭")}</div>
+    <div class="club-grid">${CLUBS.map(t=>{
+      const selected=t.id===a.sides[side],locked=t.id===other;
+      return click(`team:${side}:${t.id}`,`${crest(t)}<span><em>${t.city}</em><strong>${t.name}</strong></span>${selected?icon("check",16):locked?icon("lock",16):""}`,
+        "team-cell "+(selected?"current":""),`style="${colorVars(t)}" aria-pressed="${selected}" title="${profileName(t.id)}${locked?' · 对手已选':''}" ${locked?"disabled":""}`);
+    }).join("")}</div>
+    <div class="choose-hints">${a.input.padActive?padHint("A","选择")+padHint("B","返回"):hint("↑ ↓ ← →","选择球队")+hint("Enter","确认")+hint("Esc","返回")}</div>
   </div>`;
 }
 
@@ -206,6 +173,8 @@ export function settings(a){
       ${choice("镜头","camera-mode",v.camera,cameras)}
       ${choice("画质","quality",v.quality,[[0,"流畅"],[1,"均衡"],[2,"精细"]])}
       ${choice("电脑难度","level",v.level,[[0,"新秀"],[1,"职业"],[2,"全明星"]])}
+      ${choice("投篮条","meter",v.meter,[["arc","弧线"],["bar","横条"],["off","关闭"]])}
+      ${choice("开场对阵","opening",+v.opening,[[1,"开启"],[0,"关闭"]])}
       ${choice("自动跟防","assist",+v.assist,[[1,"开启"],[0,"关闭"]])}
       ${choice("操作提示","hints",+v.hints,[[1,"开启"],[0,"隐藏"]])}
       ${choice("触屏按键","touch",v.touch,[["auto","自动"],["on","开启"],["off","隐藏"]])}
