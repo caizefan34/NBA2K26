@@ -6,6 +6,7 @@ const UI = {
   scheduleFilter: "all",
 
   init() {
+    window.Courtline.franchise.init(window.Courtline,this);
     this.renderTicker();
     document.getElementById("gm-back").onclick = () => window.Courtline.home();
     document.getElementById("gm-select").onclick = () => this.teamMenu();
@@ -25,6 +26,7 @@ const UI = {
   teamMenu() {
     document.getElementById("screen-game").classList.remove("active");
     document.getElementById("screen-start").classList.add("active");
+    this.renderTeamPicker(document.querySelector("[data-conf].active")?.dataset.conf||"all");
     this.renderSaveSlots("save-slots-start", true);
     document.getElementById("manager").scrollTop = 0;
   },
@@ -56,25 +58,8 @@ const UI = {
   },
 
   renderTeamPicker(conf = "all") {
-    const box = document.getElementById("team-picker");
-    box.innerHTML = "";
-    TEAMS.filter(t => conf === "all" || t.conf === conf).forEach(t => {
-      const div = document.createElement("button");
-      div.className = "team-card" + (this.selectedTeam === t.id ? " selected" : "");
-      div.dataset.id = t.id;
-      const club=window.Courtline.club(t.id);
-      div.style.setProperty("--team",club.color);
-      div.style.setProperty("--trim",club.trim);
-      div.innerHTML = `${window.Courtline.crest(t.id)}<div class="abbr">${t.id}</div><div class="name">${club.city}${club.name}</div>`;
-      div.onclick = () => {
-        this.selectedTeam = t.id;
-        document.querySelectorAll(".team-card").forEach(c => c.classList.remove("selected"));
-        div.classList.add("selected");
-        document.getElementById("btn-start-game").disabled = false;
-        document.getElementById("btn-start-game").textContent = club.name+"　·　开启新王朝　›";
-      };
-      box.appendChild(div);
-    });
+    const choices=TEAMS.filter(t=>conf==="all"||t.conf===conf);
+    window.Courtline.franchise.picker(window.Courtline,this,choices);
   },
 
   bindStart() {
@@ -89,6 +74,7 @@ const UI = {
       if (!this.selectedTeam) return;
       this.engine = new GameEngine();
       this.engine.newGame(this.selectedTeam);
+      this.poolKey="all";
       this.tradeSelection.mine.clear();this.tradeSelection.theirs.clear();
       document.querySelector('[data-tab="dashboard"]').click();
       document.getElementById("manager").scrollTop=0;
@@ -105,6 +91,9 @@ const UI = {
         document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
         tab.classList.add("active");
         document.getElementById(`tab-${tab.dataset.tab}`).classList.add("active");
+        document.querySelector("#manager .content").scrollTop=0;
+        document.getElementById("manager").scrollTop=0;
+        if(tab.closest(".sidebar").clientWidth<tab.closest(".sidebar").scrollWidth)tab.scrollIntoView({block:"nearest",inline:"nearest"});
       };
     });
   },
@@ -179,6 +168,7 @@ const UI = {
   loadGameState(state) {
     this.engine = new GameEngine();
     this.engine.loadState(state);
+    this.poolKey="all";
     this.tradeSelection.mine.clear();this.tradeSelection.theirs.clear();
     document.querySelector('[data-tab="dashboard"]').click();
     document.getElementById("manager").scrollTop=0;
@@ -200,9 +190,9 @@ const UI = {
       if (data) {
         const m = data.meta;
         div.innerHTML = `
-          <strong>${i===0?"自动存档":"槽位 "+i}</strong>
+          <div class="gm-slot-tag">${window.Courtline.crest(m.teamId)}<strong>${i===0?"自动存档":"槽位 "+i}</strong></div>
           <span>${m.teamName} · ${m.record}</span>
-          <span class="save-meta">${m.season} 赛季 第${m.week}周 · 🏆${m.championships} · ${new Date(m.savedAt).toLocaleString("zh-CN")}</span>
+          <span class="save-meta">${m.season} 赛季 · 第 ${m.week} 周 · ${new Date(m.savedAt).toLocaleString("zh-CN")}</span>
           <div class="save-btns">
             <button class="btn-secondary btn-sm" data-action="load" data-slot="${i}">读档</button>
             ${onStartScreen || !i ? "" : `<button class="btn-secondary btn-sm" data-action="save" data-slot="${i}">覆盖</button>`}
@@ -344,7 +334,7 @@ const UI = {
     }));
     grid.innerHTML = allAchievements.map(a => `
       <span class="ach-badge ${a.unlocked ? "unlocked" : "locked"}" title="${a.name}: ${a.desc}">
-        ${a.icon} ${a.unlocked ? a.name : "???"}
+        ${a.unlocked ? a.name : a.desc}
       </span>
     `).join("");
 
@@ -370,8 +360,7 @@ const UI = {
     } else poCard.style.display = "none";
 
     const game=this.engine.nextGame();
-    const opponent=game ? s.league[game.home===s.userTeamId?game.away:game.home] : null;
-    document.getElementById("gm-next").textContent=game ? `${game.roundLabel} · 第 ${game.gameNum} 场  /  ${game.home===s.userTeamId?"主场":"客场"} vs ${opponent.name} · ${window.Courtline.venue(game.home)}` : "本轮暂无比赛，可推进至下个比赛日。";
+    window.Courtline.franchise.dashboard(window.Courtline,this);
     const previous=s.previousGame;
     document.getElementById("gm-recent").textContent=previous?
       `上场  ·  ${previous.awayId}  ${previous.awayScore} – ${previous.homeScore}  ${previous.homeId}`:"记录球队每场表现，查看球员场均数据。";
@@ -404,7 +393,8 @@ const UI = {
     const t = this.engine.userTeam();
     const tbody = document.querySelector("#roster-table tbody");
     const rotation = window.Courtline.rotationIds(t);
-    tbody.innerHTML = [...t.roster].sort((a, b) => b.ovr - a.ovr).map(p => `
+    const available=window.Courtline.franchise.recordHead(this,rotation);
+    tbody.innerHTML = available.map(p => `
       <tr>
         <td><div class="player-cell">${window.Courtline.gmHead(p)}<button class="gm-player" data-card="${p.id}">${window.Courtline.gmLabel(p)}${rotation.includes(p.id)?" <small>首发</small>":""}</button></div></td>
         <td>${p.pos}</td><td>${p.age}</td><td><strong>${p.ovr}</strong></td>
@@ -415,6 +405,7 @@ const UI = {
         <td><button class="btn-secondary btn-sm release-btn" data-id="${p.id}">裁掉</button></td>
       </tr>`).join("");
 
+    if(!available.length)tbody.innerHTML='<tr><td colspan="12" class="roster-empty">当前筛选没有球员</td></tr>';
     tbody.querySelectorAll("[data-card]").forEach(btn=>btn.onclick=()=>window.Courtline.gmCard(this.engine,btn.dataset.card));
     tbody.querySelectorAll(".release-btn").forEach(btn => {
       btn.onclick = () => {
@@ -430,6 +421,7 @@ const UI = {
     const cap = this.engine.capStatus(this.engine.state.userTeamId);
     const t = this.engine.userTeam();
     document.getElementById("finance-panel").innerHTML = `
+      ${window.Courtline.franchise.finances(window.Courtline,t)}
       <div class="finance-item">
         <h4>2026–27 CBA 阈值</h4>
         <p>薪资帽：$${CBA.salaryCap}M</p>
@@ -486,6 +478,23 @@ const UI = {
     for(const [key,team] of [["mine",me],["theirs",them]]){
       for(const id of this.tradeSelection[key])if(!team.roster.some(p=>p.id===id))this.tradeSelection[key].delete(id);
     }
+    for(const [slot,team,type] of [[myBox,me,"我方送出"],[theirBox,them,"对方送出"]]){
+      const head=slot.previousElementSibling, club=window.Courtline.club(team.id);
+      head.innerHTML=`${window.Courtline.crest(team.id)}<b>${club.city}${club.name}</b><small>${type}</small>`;
+      head.style.setProperty("--banner",club.color);
+    }
+    const evaluateOffer=()=>{
+      const mine=[...this.tradeSelection.mine],theirs=[...this.tradeSelection.theirs];
+      const total=(t,ids)=>t.roster.filter(p=>ids.includes(p.id)).reduce((sum,p)=>sum+p.salary,0);
+      const send=total(me,mine),take=total(them,theirs),delta=take-send;
+      const check=this.engine.checkTrade(partnerId,mine,theirs);
+      document.getElementById("trade-check").innerHTML=`<div><span>送出　${mine.length} 人</span><b>$${send.toFixed(1)}M</b></div>
+        <div><span>得到　${theirs.length} 人</span><b>$${take.toFixed(1)}M</b></div>
+        <div><span>年薪变化</span><b>${delta>0?"+":""}${delta.toFixed(1)}M</b></div>
+        <p class="${check.ok?"matched":""}">${check.ok?"条件匹配，等待对方决定":check.msg}</p>`;
+      document.getElementById("btn-propose-trade").disabled=!check.ok;
+    };
+    evaluateOffer();
     myBox.innerHTML = me.roster.map(p => this.tradeChip(p, "mine")).join("");
     theirBox.innerHTML = them.roster.map(p => this.tradeChip(p, "theirs")).join("");
 
@@ -493,21 +502,25 @@ const UI = {
       el.onclick = () => {
         const id = el.dataset.id;
         this.tradeSelection.mine.has(id) ? this.tradeSelection.mine.delete(id) : this.tradeSelection.mine.add(id);
-        el.classList.toggle("selected");
+        el.setAttribute("aria-pressed",String(el.classList.toggle("selected")));
+        evaluateOffer();
       };
     });
     theirBox.querySelectorAll(".trade-chip").forEach(el => {
       el.onclick = () => {
         const id = el.dataset.id;
         this.tradeSelection.theirs.has(id) ? this.tradeSelection.theirs.delete(id) : this.tradeSelection.theirs.add(id);
-        el.classList.toggle("selected");
+        el.setAttribute("aria-pressed",String(el.classList.toggle("selected")));
+        evaluateOffer();
       };
     });
   },
 
   tradeChip(p, side) {
     const sel = this.tradeSelection[side].has(p.id) ? " selected" : "";
-    return `<div class="trade-chip${sel}" data-id="${p.id}"><span>${window.Courtline.gmLabel(p)} (${p.ovr})</span><span title="${p.realSalary?'公开年薪':'游戏估算年薪'}">$${p.salary.toFixed(1)}M${p.realSalary?"":"*"}</span></div>`;
+    return `<button class="trade-chip${sel}" aria-pressed="${!!sel}" data-id="${p.id}">
+      <strong>${p.ovr}</strong><span><b>${window.Courtline.gmLabel(p)}</b><small>${p.pos}　/　${p.age} 岁　·　${p.yearsLeft} 年</small></span>
+      <span title="${p.realSalary?'公开年薪':'游戏估算年薪'}">$${p.salary.toFixed(1)}M${p.realSalary?"":"*"}</span></button>`;
   },
 
   doTrade() {
@@ -523,7 +536,7 @@ const UI = {
     const box = document.getElementById("fa-list");
     box.innerHTML = this.engine.state.freeAgents.map(fa => `
       <div class="fa-card">
-        <h4>${fa.name}</h4>
+        <h4>${window.Courtline.gmLabel(fa)}</h4>
         <p>${fa.pos} · ${fa.age}岁 · OVR ${fa.ovr}</p>
         <p>期望：$${fa.ask}M/年起</p>
         <div class="slider-row">
@@ -576,7 +589,7 @@ const UI = {
     const t = this.engine.userTeam();
     document.getElementById("arena-panel").innerHTML = `
       <div class="finance-item">
-        <h4>${TEAMS.find(x => x.id === this.engine.state.userTeamId).city} 球馆</h4>
+        <header class="gm-building">${window.Courtline.crest(t.id)}<h4>${window.Courtline.venue(t.id)}</h4></header>
         <p>容量：${t.arena.capacity.toLocaleString()} 座</p>
         <p>平均票价：$${t.arena.ticketPrice}</p>
         <p>升级次数：${t.arena.upgrades}</p>
@@ -585,12 +598,12 @@ const UI = {
       <div class="finance-item">
         <h4>商业投资</h4>
         <button class="btn-secondary arena-up" data-type="seats">扩容 (+1500座) $15M</button><br><br>
-        <button class="btn-secondary arena-up" data-type="luxury">Luxury Suite (+票价) $25M</button><br><br>
+        <button class="btn-secondary arena-up" data-type="luxury">升级包厢 (+票价) $25M</button><br><br>
         <button class="btn-secondary arena-up" data-type="jumbotron">中心大屏 (+球迷) $10M</button>
       </div>
       <div class="finance-item">
         <h4>品牌与媒体</h4>
-        <p>球迷满意度影响上座与 merch</p>
+        <p>球迷满意度影响上座率与周边销售</p>
         <p>当前球迷：${Math.round(t.fans)}% · 媒体：${Math.round(t.media)}</p>
       </div>`;
 
@@ -605,19 +618,10 @@ const UI = {
 
   renderStaff() {
     const t = this.engine.userTeam();
+    const show=window.Courtline.franchise.staffCard;
     document.getElementById("staff-panel").innerHTML = `
-      <div class="finance-item">
-        <h4>现任主教练</h4>
-        <p><strong>${t.coach.name}</strong> — ${t.coach.style}体系</p>
-        <p>加成：进攻+${t.coach.bonus.off || 0} / 防守+${t.coach.bonus.def || 0}</p>
-        <p>年薪：$${t.coach.salary}M</p>
-      </div>
-      <div class="finance-item">
-        <h4>可聘请名帅</h4>
-        ${COACHES.filter(c => c.name !== t.coach.name).map(c => `
-          <p>${c.name} (${c.style}) — $${c.salary}M
-          <button class="btn-secondary hire-coach" data-name="${c.name}">聘请</button></p>`).join("")}
-      </div>`;
+      ${show(t.coach,t,true)}<div class="gm-toolbar"><h3>候选主教练</h3><small>可用现金　$${t.cash.toFixed(1)}M</small></div>
+      ${COACHES.filter(c=>c.name!==t.coach.name).map(c=>show(c,t,false)).join("")}`;
 
     document.querySelectorAll(".hire-coach").forEach(btn => {
       btn.onclick = () => {
@@ -648,9 +652,9 @@ const UI = {
           const hot = c.level >= 80 ? " chem-hot" : "";
           return `<div class="chem-card${hot}">
             <h4>${c.label}</h4>
-            <p>${window.Courtline.gmLabel(a)} + ${window.Courtline.gmLabel(b)}</p>
+            ${window.Courtline.franchise.chemistry(window.Courtline,t,a,b)}
             <div class="bar-row"><div class="bar"><div class="fill" style="width:${c.level}%"></div></div><span>${c.level}</span></div>
-            <p style="font-size:0.75rem;color:var(--muted)">默契≥70时 +${c.bonus} 战力</p>
+            <p style="font-size:0.75rem;color:var(--muted)">默契高于 70 时 +${c.bonus} 战力</p>
           </div>`;
         }).join("")}
       </div>`;
@@ -827,11 +831,12 @@ const UI = {
     const st = this.engine.getStandings();
     const uid = this.engine.state.userTeamId;
     const renderTable = (list, title) => `
-      <div><h4>${title}</h4>
-      <table class="standings-table"><tbody>
+      <div><h4>${title} <span>${title==="东部"?"EAST":"WEST"}</span></h4>
+      <table class="standings-table"><thead><tr><th>名次</th><th>球队</th><th>胜负</th><th>胜率</th><th>综合</th></tr></thead><tbody>
         ${list.map((t, i) => `
           <tr class="${t.id === uid ? "user-team" : ""}">
-            <td>${i + 1}</td><td class="match-icons">${window.Courtline.crest(t.id)} ${t.id}</td><td>${t.wins}-${t.losses}</td>
+            <td>${i + 1}</td><td class="match-icons">${window.Courtline.crest(t.id)} ${window.Courtline.club(t.id).name}</td><td>${t.wins}-${t.losses}</td>
+            <td>${t.wins+t.losses?Math.round(100*t.wins/(t.wins+t.losses))+"%":"—"}</td>
             <td>${this.engine.teamRating(t.id).ovr}</td>
           </tr>`).join("")}
       </tbody></table></div>`;

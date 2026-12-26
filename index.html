@@ -11,6 +11,8 @@
   <link rel="stylesheet" href="game.css">
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="courtside.css">
+  <link rel="stylesheet" href="exhibition.css">
+  <link rel="stylesheet" href="franchise.css">
 </head>
 <body>
   <div id="stage" hidden><canvas id="court"></canvas></div>
@@ -27,36 +29,37 @@
   <div id="app">
     <!-- 启动 / 选队 -->
     <section id="screen-start" class="screen active">
-      <header class="hero">
-        <p class="tag">DYNASTY　/　2026–27</p>
-        <h1>王朝经理</h1>
-        <p class="subtitle">从 30 支球队中选择一支，亲自上阵或模拟赛季。</p>
+      <header class="draft-heading">
+        <div><h1>王朝经理</h1><b>DYNASTY　/　2026–27</b></div>
+        <button class="gm-minor" id="show-slots">本地存档　↓</button>
       </header>
       <div class="news-ticker" id="start-ticker"></div>
-      <div class="start-grid">
-        <div class="panel">
-          <h2>选择你的球队</h2>
-          <div class="filters">
-            <button class="filter-btn active" data-conf="all">全部</button>
-            <button class="filter-btn" data-conf="East">东部</button>
-            <button class="filter-btn" data-conf="West">西部</button>
+      <div class="gm-draft">
+        <section class="gm-clubs">
+          <div class="gm-toolbar">
+            <h2>选择球队</h2>
+            <div class="filters">
+              <button class="filter-btn active" data-conf="all">全部</button>
+              <button class="filter-btn" data-conf="East">东部</button>
+              <button class="filter-btn" data-conf="West">西部</button>
+            </div>
           </div>
           <div id="team-picker" class="team-picker"></div>
-        </div>
-        <div class="panel panel-info">
-          <h2>赛季与名单</h2>
-          <ul class="snapshot-list" id="league-snapshot"></ul>
-          <details><summary>游戏规则</summary>
-          <ul class="rules-list">
-            <li>管理轮换、合同、交易、选秀、球馆与教练组。</li>
-            <li>常规赛每队 82 场，季后赛七场四胜。</li>
-            <li>开新档会更新自动存档，手动槽位独立保留。</li>
-          </ul></details>
+        </section>
+        <section class="club-sheet">
+          <div id="team-brief"></div>
           <button id="btn-start-game" class="btn-primary" disabled>开启新王朝</button>
-          <h3 class="slots-title">王朝存档</h3>
-          <label class="btn-secondary import-label">导入王朝 JSON<input type="file" id="start-import" accept=".json" hidden></label>
-          <div id="save-slots-start" class="save-slots"></div>
+          <span class="start-note">新赛季会更新自动档，手动存档将保留</span>
+        </section>
+      </div>
+      <div id="slot-index">
+        <div class="gm-toolbar">
+          <h2>本地存档</h2>
+          <button class="gm-minor" id="gm-import">导入王朝 JSON　↗</button>
+          <input type="file" id="start-import" accept=".json" hidden>
         </div>
+        <div id="save-slots-start" class="save-slots"></div>
+        <details><summary>名单与赛季说明</summary><ul class="snapshot-list" id="league-snapshot"></ul></details>
       </div>
     </section>
 
@@ -66,10 +69,10 @@
         <div class="team-badge" id="nav-team"></div>
         <div class="season-info" id="nav-season"></div>
         <div class="resources">
-          <span title="总冠军">🏆 <span id="res-rings">0</span></span>
-          <span title="球队现金">💰 <span id="res-cash">0</span>M</span>
-          <span title="球迷满意度">👥 <span id="res-fans">0</span>%</span>
-          <span title="媒体声望">📺 <span id="res-media">0</span></span>
+          <span title="总冠军"><small>冠军</small> <span id="res-rings">0</span></span>
+          <span title="球队现金"><small>现金</small> $<span id="res-cash">0</span>M</span>
+          <span title="球迷满意度"><small>球迷</small> <span id="res-fans">0</span>%</span>
+          <span title="媒体声望"><small>声望</small> <span id="res-media">0</span></span>
           <button class="btn-secondary btn-sm" id="btn-save-game">存档</button>
           <button class="btn-secondary btn-sm" id="btn-load-menu">读档</button>
         </div>
@@ -93,42 +96,45 @@
         </aside>
 
         <main class="content">
-          <!-- 总览 -->
           <div class="tab-panel active" id="tab-dashboard">
-            <div class="dash-grid">
-              <div class="card">
-                <h3>战绩</h3>
-                <div class="record-big" id="dash-record">0-0</div>
-                <p id="dash-standing">—</p>
-                <p id="gm-next" class="gm-next"></p>
-                <button class="btn-action" id="btn-play-match">亲自上场　5 对 5　›</button>
-                <button class="btn-secondary" id="btn-coach-match">战术执教　·　实名阵容</button>
-                <button class="btn-secondary" id="btn-sim-week">模拟下一周</button>
-                <button class="btn-secondary" id="btn-broadcast-game">文字解说 · 下一场</button>
-                <button class="btn-secondary" id="btn-sim-playoffs" style="display:none">模拟下个比赛日</button>
-              </div>
-              <div class="card">
-                <h3>球队战力</h3>
-                <div class="stat-bars" id="dash-ratings"></div>
-                <button class="btn-secondary" id="gm-report" data-do="book:season">赛季数据与战报　›</button>
-                <p id="gm-recent"></p>
-              </div>
-              <div class="card">
-                <h3>薪资状况</h3>
+            <div class="office-grid">
+              <section class="gm-feature">
+                <div id="gm-match"></div>
+                <div class="gm-controls">
+                  <button class="btn-action" id="btn-play-match">亲自上场　5 对 5　›</button>
+                  <button class="btn-secondary" id="btn-coach-match">战术执教</button>
+                  <button class="btn-secondary" id="btn-broadcast-game">文字解说</button>
+                  <button class="btn-secondary" id="btn-sim-week">模拟下一周</button>
+                  <button class="btn-secondary" id="btn-sim-playoffs" style="display:none">模拟下个比赛日</button>
+                </div>
+              </section>
+              <aside class="gm-side">
+                <div class="office-record">
+                  <div><p id="dash-standing"></p><div id="dash-record"></div></div>
+                  <div id="gm-seed"></div>
+                </div>
+                <div id="dash-ratings"></div>
                 <div id="dash-cap"></div>
-              </div>
-              <div class="card card-wide">
-                <h3>近期战报</h3>
-                <div id="dash-log" class="event-log"></div>
-              </div>
-              <div class="card" id="card-playoff-next" style="display:none">
-                <h3>季后赛 · 下一场</h3>
-                <div id="dash-playoff-next"></div>
-              </div>
-              <div class="card card-wide">
-                <h3>待办决策</h3>
+                <button class="btn-secondary" id="gm-report" data-do="book:season">赛季数据与战报　›</button>
+              </aside>
+              <section class="gm-week">
+                <div class="gm-toolbar"><h3>近期赛程</h3><button class="gm-minor" data-do="book:fixtures">全部赛程　›</button></div>
+                <div id="gm-dates"></div>
+              </section>
+              <aside class="gm-squad">
+                <div class="gm-toolbar"><h3>首发阵容</h3><button class="gm-minor" id="gm-edit">调整首发　›</button></div>
+                <div id="gm-five"></div>
+              </aside>
+              <section class="inbox-area">
+                <div id="card-playoff-next" style="display:none"><h3>季后赛对阵</h3><div id="dash-playoff-next"></div></div>
+                <h3>管理层待办</h3>
                 <div id="dash-decisions"></div>
-              </div>
+              </section>
+              <section class="gm-ledger">
+                <h3>球队动态</h3>
+                <p id="gm-recent"></p>
+                <div id="dash-log" class="event-log"></div>
+              </section>
             </div>
           </div>
 
@@ -153,7 +159,15 @@
                 <button class="btn-secondary" id="btn-rest">轮休主力 (降低伤病)</button>
               </div>
             </div>
-            <table class="data-table" id="roster-table">
+            <div id="gm-line" class="play-five"></div>
+            <div class="players-filter">
+              <div id="gm-pool"></div>
+              <select id="gm-order" aria-label="阵容排序">
+                <option value="ovr">综合能力</option><option value="off">进攻能力</option><option value="def">防守能力</option>
+                <option value="age">年龄从小到大</option><option value="salary">年薪从高到低</option><option value="morale">士气</option>
+              </select>
+            </div>
+            <div class="gm-table-scroll"><table class="data-table" id="roster-table">
               <thead>
                 <tr>
                   <th>球员</th><th>位置</th><th>年龄</th><th>综合</th>
@@ -162,7 +176,7 @@
                 </tr>
               </thead>
               <tbody></tbody>
-            </table>
+            </table></div>
           </div>
 
           <!-- 财务 -->
@@ -183,6 +197,7 @@
               <div class="trade-mid">
                 <label>交易对象</label>
                 <select id="trade-partner"></select>
+                <div id="trade-check" aria-live="polite"></div>
                 <button class="btn-primary" id="btn-propose-trade">提出交易</button>
               </div>
               <div class="trade-side">

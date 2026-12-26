@@ -1,4 +1,5 @@
 import {CLUB,CLUBS,clamp} from "./src/clubs.js";
+import * as franchise from "./src/franchise.js";
 import {CoachGame} from "./src/coach.js";
 import {seasonBook,gameRecap} from "./src/report.js";
 import {coaching,bench,coachExit,coachFeed} from "./src/coach-ui.js";
@@ -32,12 +33,14 @@ const stepFrame=()=>new Promise(r=>requestAnimationFrame(r));
 const dataTeam=(active,t)=>active?.getTeam(t);
 export class Game {
   constructor(){
+    this.franchise=franchise;
     this.cfg={...defaults,...read("settings",{})};
     this.record=read("record",{games:0,wins:0});
     this.picks=read("picks",{});
     this.bestThree=read("best-three",0);
     this.restoreCover(read("cover",""));
     this.sel=0;this.spot=0;this.tour=null;this.dbClub="all";this.query="";this.sort="ovr";
+    this.dbGroup="all";this.dbIndex=0;this.dbList=[];this.compareId=null;
     this.look={team:2,role:0};this.frames=[];this.ready=0;
     this.sides=["GSW","LAL"];this.setup={n:5,period:60,to:11,versus:false};
     this.front=el("front");this.overlay=el("overlay");this.manager=el("manager");
@@ -77,19 +80,22 @@ export class Game {
     });
     document.addEventListener("pointermove",e=>{
       if(!e.movementX&&!e.movementY)return;
+      const row=e.target.closest(".athlete-row");
+      if(row&&this.page==="db"&&!this.modal&&e.pointerType==="mouse")this.selectRecord(+row.dataset.row);
       const node=e.target.closest("[data-mode]");
       if(node&&this.page==="home"&&!this.modal&&e.pointerType!=="touch"&&this.sel!==+node.dataset.mode)this.highlight(+node.dataset.mode);
     });
     document.addEventListener("focusin",e=>{
+      if(this.page==="db"&&!this.modal&&e.target.matches?.(".athlete-row"))this.selectRecord(+e.target.dataset.row);
       if(e.target.dataset?.mode&&this.page==="home"&&!this.modal)this.highlight(+e.target.dataset.mode);
     });
     document.addEventListener("change",e=>{
-      if(e.target.id==="db-club"){this.dbClub=e.target.value;el("db-q").value=this.query="";this.populate()}
+      if(e.target.id==="db-club"){this.dbClub=e.target.value;this.populate()}
       if(e.target.id==="db-sort"){this.sort=e.target.value;this.populate()}
     });
     document.addEventListener("input",e=>{
       if(e.target.id==="replay-slider"&&this.replay)this.replayAction("seek",+e.target.value);
-      if(e.target.id==="db-q"){this.query=e.target.value;if(this.query)el("db-club").value=this.dbClub="all";this.populate()}
+      if(e.target.id==="db-q"){this.query=e.target.value;this.populate()}
       if(e.target.id==="volume"){
         this.cfg.volume=e.target.value/100;this.audio.start();this.audio.volume(this.cfg.volume);
         el("vol-level").textContent=e.target.value;this.saveSettings();
@@ -105,7 +111,11 @@ export class Game {
         const id={ArrowLeft:"left",ArrowRight:"right",ArrowUp:"up",ArrowDown:"down",Space:"accept",KeyC:"camera",KeyH:"clean",KeyA:"pan-left",KeyD:"pan-right",KeyW:"tilt-up",KeyS:"tilt-down",KeyQ:"zoom-in",KeyE:"zoom-out"}[e.code];
         if(id){e.preventDefault();if(!e.repeat||id==="left"||id==="right"||id.includes("-"))this.replayAction(id);return}
       }
+      if(e.target.id==="db-q"&&!e.isComposing&&["Enter","ArrowDown"].includes(e.key)&&this.dbList.length){
+        e.preventDefault();this.selectRecord(0,true);if(e.key==="Enter")this.card(this.dbList[0]);return;
+      }
       if(e.target.matches("input,select,textarea"))return;
+      if(this.page==="db"&&!this.modal&&e.code==="KeyX"){e.preventDefault();if(!e.repeat)this.act("db-compare");return}
       if(!this.modal&&this.page==="setup"&&e.code==="KeyV"){
         e.preventDefault();if(!e.repeat)this.venues();return;
       }
@@ -188,7 +198,7 @@ export class Game {
     const focus=document.activeElement?.dataset?.do;
     this.front.innerHTML=pages[this.page](this);
     if(this.page==="setup")paintPreviews(this.front);
-    if(this.page==="db")this.populate();
+    if(this.page==="db")this.populate(keepScroll);
     for(const [id,v] of scroll)if(el(id))el(id).scrollTop=v;
     if(keepScroll&&focus)this.front.querySelector('[data-do="'+CSS.escape(focus)+'"]')?.focus({preventScroll:true});
   }
@@ -226,7 +236,7 @@ export class Game {
   rotation(engine){this.openEdit(0,engine)}
   gmCard(engine,id){
     const p=engine.userTeam().roster.find(x=>x.id===id);
-    if(p)this.card({...p,teamId:engine.state.userTeamId});
+    if(p)this.card({...p,teamId:engine.state.userTeamId,evolving:true});
   }
   club(id){return CLUB[id]}
   venue(id){return VENUES[id]?.name||""}
@@ -294,10 +304,44 @@ export class Game {
     do{index=wrap(index+dir,CLUBS.length)}while(CLUBS[index].id===this.sides[1-side]);
     this.sides[side]=CLUBS[index].id;this.redraw(true);
   }
-  populate(){
-    const result=menu.filtered(this);
-    el("db-total").textContent=result.total+" 人";
-    el("db-list").innerHTML=result.html;el("db-scroll").scrollTop=0;
+  populate(keep=false){
+    const {list,html,title}=menu.filtered(this);
+    const prev=keep?this.dbList[this.dbIndex]:null;
+    this.dbList=list;
+    this.dbIndex=-1;
+    el("db-total").textContent=list.length+" 人";
+    el("db-sorthead").textContent=title;
+    el("db-list").innerHTML=html;el("db-scroll").scrollTop=0;
+    this.selectRecord(Math.max(0,list.indexOf(prev)),false,true);
+    if(this.dbIndex>0)this.scrollRecord();
+  }
+  scrollRecord(){
+    el("db-list").children[this.dbIndex]?.scrollIntoView({block:"nearest"});
+  }
+  selectRecord(i,focus=false,refresh=false){
+    if(!el("db-list")||this.page!=="db")return;
+    const p=this.dbList[i],rows=el("db-list").children;
+    if(this.dbIndex!==i||refresh){
+      rows[this.dbIndex]?.removeAttribute("aria-current");
+      this.dbIndex=i;
+      if(p)rows[i].setAttribute("aria-current","true");
+      el("db-focus").innerHTML=menu.recordStage(this,p);
+    }
+    if(focus&&p){rows[i].focus({preventScroll:true});this.scrollRecord()}
+  }
+  toggleCompare(flip=false){
+    if(this.page!=="db")return;
+    const p=this.dbList[this.dbIndex];
+    if(!this.compareId&&!p)return;
+    if(this.compareId&&!flip){
+      this.compareId=null;this.selectRecord(this.dbIndex,true,true);return;
+    }
+    if(!p)return;
+    const fixed=this.dbList.findIndex(q=>String(q.espn)===this.compareId);
+    this.compareId=String(p.espn);
+    const i=flip&&fixed>=0?fixed:wrap(this.dbIndex+1,this.dbList.length);
+    this.selectRecord(i,true,true);
+    if(this.dbList.length<2){el("db-q").focus();el("db-q").select()}
   }
   restoreCover(id){
     const pinned=directory.find(p=>p.espn&&String(p.espn)===String(id));
@@ -407,6 +451,7 @@ export class Game {
   }
   shortcut(code){
     if(this.modal||this.busy)return;
+    if(this.page==="gm")return {KeyQ:"lb",KeyE:"rb"}[code];
     if(this.page==="home")return {KeyQ:"lt",KeyE:"rt",KeyX:"extra",KeyY:"preferences"}[code];
     if(this.page==="setup"&&!this.gmGame)
       return {KeyA:"lb",KeyD:"rb",KeyJ:"lt",KeyL:"rt",KeyX:"extra",KeyY:"preferences"}[code];
@@ -451,6 +496,24 @@ export class Game {
         this.act("result:"+order[wrap(order.indexOf(this.resultTab)+sign,3)]);
       }else if(id==="start")this.command("accept");
       return;
+    }
+    if(this.page==="gm"&&!this.manager.querySelector("dialog[open]")){
+      const pick=el("screen-start").classList.contains("active");
+      if(id==="lb"||id==="rb"){
+        const tabs=[...this.manager.querySelectorAll(pick?"[data-conf]":"[data-tab]")];
+        const tab=tabs[wrap(tabs.findIndex(t=>t.classList.contains("active"))+sign,tabs.length)];
+        tab.click();
+        (pick?el("team-picker").querySelector(".selected"):tab).focus();
+        return;
+      }
+      if(id==="start"){
+        const action=pick?el("btn-start-game"):el("tab-dashboard").classList.contains("active")?el("btn-play-match"):null;
+        if(action&&!action.disabled){action.focus();return}
+      }
+    }
+    if(this.page==="db"){
+      if(id==="extra")return this.act("db-compare");
+      if(shoulders.includes(id)&&this.dbList.length)return this.selectRecord(wrap(this.dbIndex+sign*(id==="lt"||id==="rt"?10:1),this.dbList.length),true);
     }
     if(id==="preferences"&&["home","setup","practice","db"].includes(this.page))return this.prefs();
     if(id==="start"){
@@ -517,7 +580,18 @@ export class Game {
       else this.studio.zoom=clamp(this.studio.zoom-sign*.1);
       return;
     }
-    const parent=this.modal?this.overlay:this.page==="gm"?this.manager:this.front;
+    if(this.page==="db"&&!this.modal&&this.dbList.length){
+      const inList=b.matches?.(".athlete-row")||!this.front.contains(b);
+      if(inList&&["up","down"].includes(id))return this.selectRecord(wrap(this.dbIndex+sign,this.dbList.length),true);
+      if(inList&&accept)return this.card(this.dbList[this.dbIndex]);
+      if(inList&&id==="right"){el("db-focus").querySelector("button")?.focus();return}
+      if(id==="left"&&el("db-focus").contains(b))return this.selectRecord(this.dbIndex,true);
+    }
+    const parent=this.modal?this.overlay:this.page==="gm"?(this.manager.querySelector("dialog[open]")||this.manager):this.front;
+    if(this.page==="gm"&&!this.modal&&parent===this.manager&&!parent.contains(b)){
+      const initial=el("screen-start").classList.contains("active")?el("team-picker").querySelector(".selected"):this.manager.querySelector(".nav-tab.active");
+      if(initial){initial.focus();return}
+    }
     if(accept){
       if(visible(b)&&b.matches("button,.team-card"))return b.click();
       const button=parent.querySelector(".go:not(:disabled)")||parent.querySelector("[data-do=close],.btn-primary:not(:disabled),button:not(:disabled)");
@@ -601,10 +675,17 @@ export class Game {
       }
       case "quick":this.sel=0;this.quick();break;
       case "gm":this.sel=1;this.gm(true);break;
+      case "scout-rotate":this.hideModal();this.rotation(system.engine);break;
       case "book":
         if(this.page==="gm"&&system.engine)this.showModal("book",seasonBook(this,system.engine,x,+y),raw);
         break;
       case "rosters":this.sel=2;this.showPage("db");break;
+      case "db-group":
+        this.dbGroup=x;
+        for(const btn of this.front.querySelectorAll(".db-tags button"))btn.setAttribute("aria-pressed",btn.dataset.do===raw);
+        this.populate();break;
+      case "db-reset":this.dbClub="all";this.dbGroup="all";this.query="";this.redraw();break;
+      case "db-compare":case "db-flip":this.toggleCompare(id==="db-flip");break;
       case "practice":this.sel=3;this.showPage("practice");break;
       case "back":this.back();break;
       case "close":this.close();break;
@@ -620,7 +701,15 @@ export class Game {
       case "prev-star":case "next-star":
         this.spot=wrap(this.spot+(id==="prev-star"?-1:1),this.gallery.length);this.redraw(true);break;
       case "featured":this.card(this.gallery[this.spot]);break;
-      case "card":this.card(directory.find(p=>String(p.espn)===x));break;
+      case "card":{
+        const p=directory.find(q=>String(q.espn)===x);
+        if(this.page==="db"){
+          const i=this.dbList.indexOf(p);
+          if(i>=0)this.selectRecord(i);
+          if(this.compareId&&document.activeElement?.matches?.(".athlete-row"))break;
+        }
+        this.card(p);break;
+      }
       case "athlete":{
         const teamId=this.sides[+x];this.card({...this.starting(teamId)[+y],teamId});break;
       }

@@ -168,3 +168,18 @@ test("a mismatched recap is rejected before the fixture can be consumed",()=>{
  assert.equal(e.state.book[0].players[0].length,8);
  assert.equal(e.state.book[0].players[1].length,8);
 });
+
+test("trade preview uses proposal eligibility without altering the season",()=>{
+ const e=season("GSW"),a=e.userTeam(),b=e.getTeam("BOS");
+ a.roster[1].salary=3;b.roster[1].salary=8;
+ const snapshot=JSON.stringify(e.state),x=a.roster[1].id,y=b.roster[1].id;
+ assert.equal(e.checkTrade("BOS",[x],[y]).ok,true);
+ for(const [mine,theirs] of [[[x],[]],[[x,x],[y]],[[x],["gone"]],[["gone"],[y]]]){
+   const result=e.checkTrade("BOS",mine,theirs);
+   assert.equal(result.ok,false);
+   assert.equal(e.proposeTrade("BOS",mine,theirs).msg,result.msg);
+ }
+ assert.equal(JSON.stringify(e.state),snapshot);
+ b.roster[1].salary=8.01;
+ assert.equal(e.checkTrade("BOS",[x],[y]).ok,false);
+});

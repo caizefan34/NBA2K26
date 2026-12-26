@@ -1,0 +1,163 @@
+/* Courtline • player index and individual scouting report */
+.archive{--gut:clamp(26px,4.7vw,118px);padding:0 var(--gut);height:100dvh;min-height:565px;display:flex;flex-direction:column;gap:clamp(12px,2vh,26px);isolation:isolate;position:relative;background:#0b0f16;color:#f8f7f3;font:clamp(14px,1.025vw,20px) var(--sans)}
+.archive:before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(110deg,#0d121c 2%,#111823e6 29%,#0c101cec 66%,#1f1c22ed),var(--hall) center/cover}
+.archive:after{content:"";position:absolute;z-index:-1;inset:0;background:var(--grain);opacity:.14}
+.archive .heading{margin:0;height:clamp(59px,9vh,105px)}
+.archive-line,.archive-foot,.db-tags,.index-search,.archive-foot>div,.fp-trim,.folio-club,.folio-ops,.folio-measure,.folio-stat-title,.compare-pair-title,.compare-pair-more,.compare-pair-row,.compare-tip{display:flex;align-items:center}
+.archive-line{gap:.48em;font-weight:700}
+.archive-line select,.index-search{height:3.15em;background:#1d2532;border:1px solid #dadcfc23;padding:0 1em;border-radius:0;min-width:0}
+.archive-line select{min-width:13.5em;font-size:.95em}.index-search{gap:1em;flex:1;max-width:42%;font-size:.95em}
+.index-search svg{color:var(--fire)}.index-search input{outline:none;flex:1;width:0;border:0;background:none;font-weight:500}
+.index-search input::placeholder{color:#a4acb9}.index-search:focus-within{border-color:var(--fire)}
+.db-tags{margin-left:auto;gap:3px}
+.archive .db-tags button{background:#202737;font-size:.92em;padding:.91em 1.18em;font-weight:800;white-space:nowrap}
+.archive .db-tags button[aria-pressed=true],.archive .db-tags button:hover{background:#fff9ef;color:#101624}
+#db-total{min-width:5.6em;text-align:right;color:#bec4cc;font:800 1.13em var(--score)}
+.archive-main{display:grid;grid-template-columns:minmax(320px,33%) minmax(0,1fr);gap:clamp(15px,1.7vw,50px);min-height:0;flex:1}
+.archive-rail{display:flex;flex-direction:column;min-height:0;min-width:0;background:#1219237d}
+.archive-rail>header{display:flex;align-items:center;gap:1.9em;font-weight:700;color:#a3acbc;padding:.6em 1.56em;background:#080c14;font-size:.87em}
+.archive-rail>header>span:last-child{margin-left:auto}
+#db-scroll{flex:1;overflow:auto;scrollbar-width:thin;overscroll-behavior:contain;scrollbar-color:#7c838e #11151c}
+#db-list{display:block;padding:0}
+.archive .athlete-row{width:100%;display:grid;text-align:left;grid-template-columns:2.3em 18% minmax(0,1fr) auto;background:#1b2230;color:var(--chalk);align-items:center;height:clamp(72px,9.65vh,115px);min-height:5.45em;padding:0 .85em 0 .18em;gap:.6em;position:relative;overflow:hidden;border:none;border-bottom:1px solid #ffffff0e;letter-spacing:0;font-size:.94em}
+.archive .athlete-row:nth-child(2n){background:#161d29}
+.archive .athlete-row[aria-current]{background:#fff8ec;color:#131720}
+.archive .athlete-row[aria-current]:before{content:"";position:absolute;background:#ff5127;inset:0 auto 0 0;width:5px}
+.archive .athlete-row:focus-visible{outline:3px solid var(--fire);outline-offset:-3px;z-index:1}
+.ath-rank{font:800 1.1em var(--score);text-align:center;opacity:.64}
+.ath-face{display:grid;position:relative;align-self:stretch;align-items:center;justify-content:center;background:linear-gradient(135deg,#fff1,transparent 50%,#0004),var(--team);clip-path:polygon(13% 0,100% 0,90% 100%,0 100%);overflow:hidden}
+.ath-face:before{content:"";position:absolute;inset:0;background:linear-gradient(160deg,transparent 58%,var(--trim) 58% 64%,transparent 64% 68%,var(--trim) 68% 76%,transparent 76%);opacity:.52}
+.ath-face strong{font:400 1.74em var(--tall);color:white;transform:skew(-7deg);text-shadow:0 2px 7px #13151f70}
+.ath-face .portrait{position:absolute;height:99%;inset:auto -40% 0}
+.ath-face .portrait>span,.ath-face:has(.ready) strong{display:none}
+.ath-data{min-width:0;display:grid;gap:.08em}.ath-data>*{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ath-data b{font-size:1.08em;line-height:1.45}.ath-data>span{font:600 1em var(--score);opacity:.78}.ath-data small{opacity:.79;font-size:.84em;margin-top:.18em}.ath-rate{font:400 1.9em var(--tall)}
+.archive-rail:has(.athlete-row .ath-rate) .athlete-row .ath-rate{font-size:clamp(18px,1.7vw,36px)}
+.archive-foot{justify-content:space-between;border-top:1px solid #ffffff14;padding:1.3em 0 1.7em;color:#b5bdcb;font-size:.87em}.archive-foot>div{gap:1.37em}.archive-foot .hint-key{color:var(--chalk)}
+.archive-focus,.folio-body,.folio-compare-pair,.folio-art{min-height:0;position:relative;min-width:0}
+.archive-focus{overflow-y:auto;overscroll-behavior:contain;background:linear-gradient(123deg,#212836,#11161f);box-shadow:0 18px 50px #0003}
+.folio-body{display:grid;grid-template-columns:minmax(0,43fr) minmax(0,57fr);min-height:100%;isolation:isolate}
+.folio-art{position:relative;isolation:isolate;overflow:hidden;padding:0;display:flex;flex-direction:column;justify-content:end;background:var(--team)}
+.folio-art .arena-print,.folio-art .arena-ink,.folio-art:before,.folio-art:after{position:absolute;content:"";inset:0;pointer-events:none}
+.folio-art .arena-print{background:var(--venue) 49% 60%/cover;opacity:.78;mix-blend-mode:luminosity}
+.folio-art .arena-ink{background:linear-gradient(155deg,#070f23c4,transparent 47%),linear-gradient(transparent 16%,color-mix(in srgb,var(--team),transparent 4%) 72%,#141925 100%)}
+.folio-art:before{inset:18% -46% 36%;background:linear-gradient(178deg,var(--trim) 0 20%,var(--team) 21% 68%,var(--trim) 69% 88%,white 89%);transform:rotate(-21deg);mask:var(--dry-brush) center/100% 94% no-repeat;z-index:1}
+.folio-art:after{z-index:3;background:linear-gradient(0deg,#0d111ddb 3%,#0e142673 16%,transparent 42%),linear-gradient(-88deg,#080c1860,transparent 31%),var(--grain);opacity:.54}
+.folio-mark{position:absolute;inset:1% -18% 12%;opacity:.27;display:grid;place-items:center;mix-blend-mode:screen}
+.folio-mark .crest{width:100%;height:100%;min-height:0;object-fit:contain;transform:rotate(-13deg)}
+.folio-id{position:absolute;top:-.04em;left:-.05em;color:#e5f1ff25;font:400 clamp(106px,13.5vw,274px)/1 var(--tall);letter-spacing:-.034em;transform:skewX(-9deg);-webkit-text-stroke:1.2px #fff6;white-space:nowrap}
+.collector{position:absolute;inset:9% 0 12%;width:100%;height:79%;transform:rotate(-9deg);filter:drop-shadow(4px 17px 14px #050a1391);z-index:2}
+.folio-art .portrait{position:absolute;z-index:2;inset:0 -40% 3% -40%;filter:drop-shadow(2px 6px 24px #0207168c)}
+.folio-art:has(.ready) .collector,.folio-art .portrait>span,.compare-pair-cover .portrait>span,.compare-pair-cover:has(.ready) .collector{display:none}
+.folio-number{position:absolute;top:2%;right:6%;text-align:right;z-index:4;color:#fffbf2;font:400 clamp(44px,4.65vw,100px)/1.26 var(--tall);text-shadow:0 .025em 0 #0004,0 .08em .21em #0005;transform:skewX(-8deg)}
+.folio-number i,.league-place i{font:400 .55em var(--tall);margin-right:.12em;opacity:.69}
+.folio-club{padding:.7em 1em;width:100%;z-index:5;gap:.8em;background:linear-gradient(102deg,#0a0e18ee 54%,#0a0e1878);backdrop-filter:blur(6px);font-weight:800;font-size:1.15em;line-height:1.4}
+.folio-club .crest{width:3.2em;height:3.2em;object-fit:contain;filter:drop-shadow(0 3px 5px #0007)}
+.folio-club small{display:block;color:#c8ccd4;font:600 .95em var(--score)}
+.folio-info{grid-column:2;display:flex;flex-direction:column;justify-content:center;gap:clamp(13px,2.6vh,34px);padding:clamp(19px,2.21vw,48px);border-top:4px solid var(--trim);min-width:0;background:linear-gradient(146deg,color-mix(in srgb,var(--team) 22%,#161e2c),#131a26 62%,#101620 91%)}
+.folio-identity{display:flex;align-items:center;justify-content:space-between;gap:.8em}.folio-identity>div:first-child{min-width:0}.folio-kicker{font:800 1.03em var(--score);color:#ff976e;letter-spacing:.05em}
+.folio-info h2{font-weight:900;line-height:1.23;font-size:clamp(22px,2.37vw,49px);margin:.24em 0 .11em;letter-spacing:-.04em;overflow-wrap:anywhere;text-wrap:balance}
+.folio-info h2.compact{font-size:clamp(18px,1.86vw,42px)}
+.folio-identity p{font:600 1.37em/1.08 var(--score);color:#c9cedb;margin:0;overflow-wrap:anywhere}
+.folio-ovr,.league-place{text-align:center;display:grid;gap:.2em;flex:none}.folio-ovr b{font:400 clamp(52px,5.1vw,112px)/1.2 var(--tall);color:#ffe3ae;letter-spacing:-.018em;filter:drop-shadow(0 .08em 8px #f8923540)}
+.folio-ovr span{font:800 1em var(--score);letter-spacing:.24em;color:#f1dfbf}
+.folio-measure{column-gap:1.37em;row-gap:.42em;flex-wrap:wrap;font-size:.93em;padding:.87em 0;border-block:1px solid #fff2;font-weight:bold;color:#e4e5ed}
+.folio-stat-title{gap:.8em;margin-bottom:-.47em}.folio-stat-title i{height:1px;background:#ffffff24;flex:1}.folio-stat-title span{font:800 1.2em var(--score);color:#b4bdcd}
+.folio-figures{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));text-align:center;align-items:center}
+.folio-figures div{font-size:.87em;color:#c6cbda;line-height:1.52;border-right:1px solid #fff2;white-space:nowrap}
+.folio-figures div:last-child{border-right:none}.folio-figures div b{display:block;color:#fff9ef;font:400 clamp(26px,2.51vw,60px)/1.5 var(--tall)}
+.folio-ranks{display:flex;align-items:center;gap:1em}
+.folio-ranks>div:first-child{flex:1;display:grid;gap:.69em}.folio-ranks .rating{grid-template-columns:2.4em 1fr 1.9em;gap:.6em;align-items:center}.folio-ranks .rating strong{color:white}.folio-ranks .rating label{font-size:.95em}.folio-ranks .rating>i{grid-row:auto;grid-column:auto;height:.56em;background:#ffffff22;transform:skewX(-15deg)}
+.folio-ranks .rating>i>b{background:linear-gradient(90deg,#ff4c25,#ff9761);mask:repeating-linear-gradient(90deg,#000 0 calc(10% - 2px),transparent calc(10% - 2px) 10%)}
+.league-place{min-width:5em;color:#bec8d4}.league-place strong{font:400 1.95em/1.15 var(--tall);color:var(--chalk)}
+.folio-ops{gap:.5em}.cl .folio-ops .go,.cl .compare-pair-more .go{flex:1;font-size:1.02em;min-height:3.2em}
+.cl .compare-button{background:#ffffff0c;min-height:3.2em;padding:.5em 1.17em;font-weight:800;border:1px solid #ffffff44}
+.cl .compare-button:hover,.cl .compare-button:focus-visible{background:#ffffff2e}
+.player-file.modal-box{width:min(1170px,92vw);padding:0;border:1px solid #ffffff2b;box-shadow:0 30px 90px #000c;background:#131822;overflow:auto;max-height:92dvh;font:clamp(14px,1.1vw,21px) var(--sans)}
+.player-file .folio-body{min-height:min(67vh,690px)}
+.player-file .folio-info{border-top:0}
+.fp-trim{background:#070d15;padding:.35em 1.2em .35em 1.55em;gap:1em;border-bottom:3px solid var(--trim);font-weight:bold}
+.fp-trim b{font:800 1.22em var(--score);color:var(--fire);letter-spacing:.1em}.fp-trim .ico{margin-left:auto}
+.source-note{margin:-.3em 0 0;color:#b1b7c5;line-height:1.61}
+.folio-compare-pair{display:flex;flex-direction:column;justify-content:space-evenly;min-height:100%;gap:1em;padding:1.25em 2em}
+.compare-pair-title{gap:1em}.compare-pair-title strong{font-size:1.35em}.compare-pair-title span{font:700 .95em var(--score);color:#c3c9d2}
+.compare-pair-title .compare-button{margin-left:auto;min-height:2.45em}
+.compare-pair-vs{display:grid;grid-template-columns:1fr 1fr;gap:.5em;position:relative;text-align:center}
+.compare-pair-vs>i{position:absolute;top:36%;left:50%;transform:translate(-50%,-50%) skewX(-11deg);z-index:5;font:400 2.32em/1 var(--tall);text-shadow:0 2px 9px #000}
+.compare-pair{min-width:0}.compare-pair h3{font-weight:900;font-size:1.19em;margin:.45em 0 .06em;overflow-wrap:anywhere}.compare-pair>span{font-size:.86em;color:#b5bfca}
+.compare-pair-cover{height:clamp(92px,18vh,245px);position:relative;overflow:hidden;background:linear-gradient(122deg,#0f152277,var(--team) 98%),var(--venue) center/cover;border-bottom:3px solid var(--trim)}
+.compare-pair-cover .crest{width:57%;height:140%;object-fit:contain;opacity:.65;position:absolute;left:-9%;top:-20%;transform:rotate(-10deg)}
+.compare-pair-cover .collector{inset:0 6% auto auto;width:80%;height:128%}.compare-pair-cover .portrait{position:absolute;inset:1% 0 0 5%;filter:drop-shadow(0 2px 14px #0005)}
+.compare-pair-cover>b{font:400 3.7em/1.1 var(--tall);position:absolute;top:12%;right:8%;z-index:3;text-shadow:0 5px 8px #0007}
+.compare-pair-row{gap:.89em;justify-content:center}.compare-pair-row>span{width:3.3em;text-align:center;font-weight:700;color:#c7ccd4;font-size:.94em}
+.compare-pair-val{display:flex;align-items:center;gap:.92em;flex:1}.compare-pair-val b{min-width:2.7em;font:800 1.39em var(--score);text-align:center}
+.compare-pair-val i{flex:1;height:5px;background:#ffffff16}.compare-pair-val span{display:block;height:100%;background:#68778e}.compare-pair-val.leading span{background:#ff6b42}.compare-pair-val.leading b{color:#ff9a70}
+.compare-pair-val:first-child span{margin-left:auto}.compare-pair-val:last-child{flex-direction:row-reverse}.compare-pair-more{gap:1em}.compare-pair-more .go{max-width:54%;margin-left:auto}
+.db-none,.compare-tip,.empty-stage{display:flex;justify-content:center;gap:1em;align-items:center;padding:2em 1em;text-align:center}
+.compare-tip{position:sticky;bottom:0;z-index:5;background:#171c27;border-top:1px solid #fff3;padding:.32em}.compare-tip .compare-button{min-height:2.5em}
+.empty-stage{height:100%;flex-direction:column;gap:0}.empty-stage b{color:#ffffff65;font:400 4.2em var(--tall)}
+
+@media(max-width:1190px){
+ .archive{--gut:3vw}.archive .db-tags button{padding-inline:.75em}.archive-line select{min-width:10.25em;padding-inline:.64em}.archive-main{gap:1.2vw;grid-template-columns:minmax(298px,32%) minmax(0,1fr)}
+ .folio-body{grid-template-columns:38% 62%}.archive .folio-info{padding:1.25em;gap:2.35vh}.folio-measure{column-gap:1em}.folio-club{font-size:1.01em;padding-inline:.62em}
+ .folio-id{font-size:11.4vw}.compare-pair-more .go{max-width:none}.archive .folio-ops .go{padding-inline:1em}
+ .folio-mark .crest{max-width:100%;max-height:100%}
+}
+@media(max-height:780px){
+ .archive .folio-info{gap:1.95vh;padding-block:1.3em}
+ .folio-identity p{font-size:1.15em}.archive .folio-identity h2{font-size:min(2.13vw,4vh)}
+ .archive .folio-ovr b{font-size:clamp(36px,min(4.46vw,7.7vh),80px)}
+ .folio-measure{padding:.62em 0}.folio-figures div b{font-size:clamp(24px,min(4.4vh,2.5vw),42px)}
+ .folio-duel,.folio-compare-pair{gap:.55em;padding:1em 1.55em}.compare-pair-cover{height:16.4vh}
+ .archive-foot{padding:.85em 0 1.1em}
+ .archive{gap:1.7vh}
+ .player-file .folio-info{gap:1.8vh;padding-block:1.35em}
+}
+@media(max-width:965px){
+ .archive{font-size:13px}.archive .heading{min-height:51px}
+ .archive-main{grid-template-columns:minmax(241px,32%) minmax(0,1fr)}
+ .archive-line{flex-wrap:wrap}.archive .db-tags button{padding-inline:.64em}
+ .archive-line select{min-width:9em;width:9.7em}#db-total{min-width:4em}
+ .archive .athlete-row{grid-template-columns:1.64em 18% minmax(0,1fr) auto;padding-inline:.23em .55em;gap:.4em;font-size:12px}
+ .ath-face strong{font-size:1.28em}.ath-data>*{font-size:1em}
+ .archive .folio-info{padding:1em;gap:1em}.archive .folio-club{font-size:.9em}.folio-info h2,.archive .folio-identity h2{font-size:22px}
+ .archive .folio-body{grid-template-columns:36% 64%}.folio-measure{column-gap:.74em}
+ .archive .folio-ops .go{font-size:1em;gap:.4em}
+ .folio-club small{font-size:12px}.archive .folio-ranks{gap:.47em}.league-place{min-width:4em}
+ .folio-compare-pair{padding:1em}
+ .compare-pair-cover>b{font-size:2.37em}.compare-pair-more,.compare-pair-row{gap:.5em}
+ .compare-pair-more .go,.compare-pair-more .compare-button{min-height:3.35em;font-size:13px}
+}
+@media(min-width:751px) and (max-height:604px){
+ .archive{min-height:510px;gap:8px}.archive .heading{height:51px}.archive-foot{display:none}.archive-main{margin-bottom:12px}.archive-rail>header{padding-block:.34em}
+ .archive .folio-info{gap:8px;padding:1em}.folio-compare-pair{gap:.54em;padding:9px 19px}
+ .compare-pair-cover{height:73px}.compare-pair-more .compare-button,.cl .compare-pair-more .go,.compare-pair-title .compare-button{min-height:2.35em;font-size:12px}
+ .compare-pair-row{height:20px}.archive .folio-figures div b{font-size:23px}
+}
+@media(max-width:750px){
+ .archive{--gut:3vw;min-height:0;gap:9px;padding-bottom:max(9px,env(safe-area-inset-bottom));height:auto;min-height:100dvh}
+ .archive .heading{min-height:48px;max-height:55px}.archive .heading small{display:none}
+ .archive-line{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:5px}
+ .archive-line select{min-width:0;width:100%;height:35px}.index-search{grid-column:1/-1;max-width:none;height:36px}
+ .archive-line #db-total{grid-area:2/3}.db-tags{grid-column:1/-1;justify-self:stretch;margin:0}.archive .db-tags button{flex:1;padding:.6em}
+ .archive-main{display:flex;flex-direction:column-reverse;gap:10px;flex:1}
+ .archive #db-scroll{max-height:max(39vh,260px);min-height:164px}.archive .athlete-row{height:68px;grid-template-columns:2.23em 21% 1fr auto;padding-inline:.43em 1.1em;gap:.83em;font-size:13px}
+ .ath-data>span,.ath-data small{font-size:12px}.ath-face strong{font-size:1.7em}
+ .archive-rail>header{padding-block:.5em}.archive-focus{height:auto;overflow-y:visible}
+ .archive-foot{padding:6px 0;font-size:11px;text-align:center;justify-content:center}.archive-foot>div:first-child{display:none}
+ .archive .folio-body{grid-template-columns:34% 66%}.archive .folio-info{gap:9px;padding:10px;min-height:251px}
+ .archive .folio-identity{gap:.4em}.archive .folio-identity h2{font-size:17px;letter-spacing:-.045em}
+ .archive .folio-identity p{font-size:13px}.archive .folio-ovr b{font-size:33px}.archive .folio-ovr span{font-size:10px}
+ .archive .folio-measure{font-size:10px;padding:.53em 0}.archive .folio-stat-title,.archive .league-place,.archive .folio-number,.archive .folio-club small{display:none}
+ .archive .folio-ranks{font-size:11px}.archive .folio-ranks>div:first-child{gap:5px}.archive .folio-figures div{font-size:10px}
+ .archive .folio-figures div b{font-size:21px}.archive .folio-ops .compare-button,.archive .folio-ops .go{min-height:34px;font-size:12px;padding:.4em .7em}.archive .folio-ops svg{width:15px}
+ .archive .folio-club{padding:.4em;font-size:11px;gap:5px}.archive .folio-club .crest{width:2.4em;height:2.4em}
+ .archive .folio-id{font-size:17vw}.folio-compare-pair{gap:7px;padding:12px;font-size:12px}.compare-pair-cover{height:84px}.compare-pair-val{gap:.3em}.compare-pair-title{gap:8px}.compare-pair-title strong{font-size:1.2em}
+ .player-file .folio-body{display:flex;flex-direction:column}.player-file .folio-art{height:clamp(130px,27dvh,245px);flex-shrink:0}
+ .player-file .folio-info{gap:13px;padding:1.15em}.player-file .folio-info h2{font-size:23px}
+ .player-file .folio-ovr b{font-size:42px}.player-file .folio-club{font-size:12px;background:none;text-shadow:0 1px 5px #000}.player-file .folio-club .crest{width:3em;height:3em}
+ .player-file .folio-club>div{display:none}.player-file .collector{inset:2% auto auto 0;height:105%}
+ .player-file .folio-art .portrait{bottom:0}.player-file .folio-measure{font-size:12px}
+ .cl .compare-pair-more .go,.cl .compare-pair-more .compare-button{font-size:12px;gap:.17em;padding:.44em .75em}
+ .compare-tip{display:block;font-size:.9em}
+}

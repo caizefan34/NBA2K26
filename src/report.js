@@ -52,6 +52,19 @@ function section(a,book,team,post){
     ${leaders.length?table(["球员","出场","得分","篮板","助攻","三分命中","投篮","命中率"],leaders.map(row).join("")):
       `<div class="report-empty">暂无实名出场。执教或模拟一场比赛即可查看。${click("book:fixtures","查看赛程","outline")}</div>`}`;
 }
+export function upcoming(engine,team){
+  const s=engine.state,future=[];
+  if(s.phase==="regular"){
+    for(let j=s.gamesPlayed;j<Math.min(s.gamesPlayed+5,82);j++){
+      const g=engine.fixtures(j).find(g=>[g.home,g.away].includes(team));
+      const day=engine.addDays(`${s.season}-10-20`,Math.floor(j*2.2));
+      future.push({...g,date:day,roundLabel:"常规赛"});
+    }
+  }else{
+    const game=engine.nextGame();if(game)future.push(game);
+  }
+  return future;
+}
 function calendar(engine,team){
   const s=engine.state;
   const games=s.book.map((g,i)=>{
@@ -62,16 +75,7 @@ function calendar(engine,team){
       <span>${home?"主":"客"}　${club(opponent)}</span><em class="${w?"win":"loss"}">${w?"胜":"负"}</em>
       <strong>${score.join(" – ")}</strong><span>${esc(g.source)}</span>${icon("right",15)}`,"book-day");
   }).reverse();
-  const future=[];
-  if(s.phase==="regular"){
-    for(let j=s.gamesPlayed;j<Math.min(s.gamesPlayed+5,82);j++){
-      const g=engine.fixtures(j).find(g=>[g.home,g.away].includes(team));
-      const day=engine.addDays(`${s.season}-10-20`,Math.floor(j*2.2));
-      future.push({...g,date:day,roundLabel:"常规赛"});
-    }
-  }else{
-    const game=engine.nextGame();if(game)future.push(game);
-  }
+  const future=upcoming(engine,team);
   const tiles=future.map(g=>`<div style="${colorVars(CLUB[g.home===team?g.away:g.home])}">
     <small>${esc(g.date.slice(5))}　·　${g.home===team?"主场":"客场"}</small>
     <b>${club(g.home===team?g.away:g.home)}</b></div>`).join("");

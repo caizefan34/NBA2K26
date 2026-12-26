@@ -107,66 +107,7 @@ export function lineupView(a){
   </div>`;
 }
 
-export function playerView(a,p){
-  const team=CLUB[p.teamId]||CLUB.GSW;
-  const pin=p.espn&&directory.some(q=>String(q.espn)===String(p.espn));
-  const [pts,reb,ast,gp]=p.snapshotStats||[];
-  const stats=[["场均得分",pts],["篮板",reb],["助攻",ast],["出场",gp]];
-  return `<div class="modal-box dossier" style="${colorVars(team)}">
-    <div class="profile-cover">
-      <div class="club-print">${team.id}</div><div class="dossier-crest">${crest(team)}</div>${photo(p,a.cfg.photos,true)}
-      <div class="profile-no">#${esc(p.jersey||"—")}</div>
-    </div>
-    <div class="profile-copy">
-      <div class="dialog-title"><div class="section-tag">${team.city}${team.name} / ${esc(positionNames[p.pos]||p.pos)}</div>${ico("close","cross","关闭")}</div>
-      <h2>${esc(label(p))}</h2>
-      <span class="subline">${esc(p.name)}　 /　${p.age} 岁　 /　${p.cm||"—"} cm</span>
-      <div class="rating-rows">${bar("综合",p.ovr)+bar("进攻",p.off)+bar("防守",p.def)}</div>
-      <p class="section-tag">2026–27　 /　 常规赛快照</p>
-      <div class="numbers">${stats.map(([title,val])=>`<div><b>${val??"—"}</b><span>${title}</span></div>`).join("")}</div>
-      <div class="profile-note">年薪 ${money(p.salary)}${p.salary&&!p.realSalary?"（估算）":""}</div>
-      <p class="fine">数据源 ESPN　·　${rosterDate}。能力值按比赛数据折算，缺失统计以横线表示。${a.cfg.photos?"照片需联网加载。":""}</p>
-      ${pin?go("set-cover",a.coverId===String(p.espn)?"恢复默认封面":"设为首页球星","pin-cover"):""}
-    </div>
-  </div>`;
-}
-
-
-export function database(a){
-  const clubs=CLUBS.map(t=>`<option value="${t.id}" ${t.id===a.dbClub?"selected":""}>${t.id}　${t.city}${t.name}</option>`).join("");
-  return `<div class="page layout database">
-    ${nav("球员档案","ROSTERS",tools(a))}
-    <div class="db-filter">
-      <select id="db-club" aria-label="选择球队"><option value="all" ${a.dbClub==="all"?"selected":""}>全联盟 · 30 队</option>${clubs}</select>
-      <div class="search-wrap">${icon("search",19)}<input id="db-q" type="search" placeholder="全联盟搜索　姓名 / 球队 / 号码" aria-label="搜索球员" value="${esc(a.query)}" autocomplete="off" spellcheck="false"></div>
-      <select id="db-sort" aria-label="排序">${[["ovr","综合能力"],["pts","场均得分"],["reb","场均篮板"],["ast","场均助攻"],["cm","身高"],["salary","年薪"]].map(([id,name])=>`<option value="${id}" ${a.sort===id?"selected":""}>按${name}</option>`).join("")}</select>
-      <span id="db-total"></span>
-    </div>
-    <div class="db-scroll" id="db-scroll"><div id="db-list" class="db-list"></div></div>
-    <footer class="game-foot"><div>${hint("Esc","返回")} 选择球员查看详情</div><div>ESPN　/　${rosterDate}　·　能力值由游戏估算</div></footer>
-  </div>`;
-}
-export function filtered(a){
-  const fold=v=>String(v).toLowerCase().normalize("NFD").replace(/[\s.'’·\-\u0300-\u036f]/g,"");
-  const q=fold(a.query);
-  const sorted=directory.filter(p=>{
-    if(!q)return a.dbClub==="all"||p.teamId===a.dbClub;
-    if(/^#?\d+$/.test(q))return q.replace("#","")===String(p.jersey);
-    return [label(p),p.name,aliases(p),profileName(p.teamId),p.teamId].some(s=>fold(s).includes(q));
-  });
-  const idx=["pts","reb","ast"].indexOf(a.sort);
-  const read=p=>(idx>-1?p.snapshotStats?.[idx]:p[a.sort])??-1;
-  sorted.sort((x,y)=>read(y)-read(x)||y.ovr-x.ovr||x.name.localeCompare(y.name));
-  const title={pts:"场均分",reb:"篮板",ast:"助攻",cm:"身高",salary:"年薪",ovr:"综合"}[a.sort];
-  return {total:sorted.length,html:sorted.length?sorted.map(p=>{
-    const t=CLUB[p.teamId],val=read(p);
-    return click("card:"+p.espn,`<div class="db-face">${photo(p,a.cfg.photos)}<i>${t.id}</i></div>
-      <div class="db-copy"><small>${t.name}　/　${esc(p.pos)}　#${esc(p.jersey||"—")}</small>
-      <strong>${esc(label(p))}</strong><span>${esc(p.name)}</span></div>
-      <div class="db-score"><b>${val<0?"—":a.sort==="salary"?money(val):val}</b><small>${title}</small></div>`,
-      "db-card",`style="${colorVars(t)}"`);
-  }).join(""):`<div class="empty-list">没有找到球员。试试英文姓氏或球队简称。</div>`};
-}
+export {playerView,database,filtered,recordStage} from "./records.js";
 export {cameras};
 export function settings(a){
   const v=a.cfg;

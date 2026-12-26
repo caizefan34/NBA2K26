@@ -426,7 +426,7 @@ class GameEngine {
     this.log(`👋 裁掉 ${p.name}，承担50%死工资`);
   }
 
-  proposeTrade(partnerId, myIds, theirIds) {
+  checkTrade(partnerId, myIds, theirIds) {
     const me = this.userTeam();
     const them = this.getTeam(partnerId);
     if (!them || me === them || new Set(myIds).size !== myIds.length || new Set(theirIds).size !== theirIds.length)
@@ -440,6 +440,7 @@ class GameEngine {
     const theirPlayers = theirIds.map(id => them.roster.find(p => p.id === id)).filter(Boolean);
     if (!myPlayers.length || !theirPlayers.length) return { ok: false, msg: "请选择球员" };
 
+    if (myPlayers.length !== myIds.length || theirPlayers.length !== theirIds.length) return { ok:false, msg:"名单已更新，请重新选择球员" };
     const newMine = me.roster.filter(p => !myIds.includes(p.id)).concat(theirPlayers);
     const newTheirs = them.roster.filter(p => !theirIds.includes(p.id)).concat(myPlayers);
     if ([newMine,newTheirs].some(r => r.length > ROSTER_LIMIT || r.filter(p => !p.injury).length < 5))
@@ -448,6 +449,13 @@ class GameEngine {
     const theirSal = theirPlayers.reduce((s, p) => s + p.salary, 0);
     if (Math.abs(mySal - theirSal) > 5) return { ok: false, msg: "薪资不匹配（差额需在 $5M 内）" };
 
+    return {ok:true,me,them,myPlayers,theirPlayers,newMine,newTheirs};
+  }
+
+  proposeTrade(partnerId, myIds, theirIds) {
+    const offer = this.checkTrade(partnerId, myIds, theirIds);
+    if (!offer.ok) return offer;
+    const {me,them,myPlayers,theirPlayers,newMine,newTheirs}=offer;
     const myVal = myPlayers.reduce((s, p) => s + p.ovr, 0);
     const theirVal = theirPlayers.reduce((s, p) => s + p.ovr, 0);
     const accept = myVal - theirVal + rand(-4, 6) >= 0;
