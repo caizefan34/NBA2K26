@@ -396,6 +396,19 @@ function moments(a){
       ${ico("playback:next","right","下一个进球 · X")}
     </div>`;
 }
+export function showRange(r){
+ if(!r.timeline||!el("in-mark"))return;
+ const time=k=>k==null?"":videoTime(k*DT)+"."+Math.floor((k%60)/6);
+ const lo=r.inPoint,hi=r.outPoint;
+ txt(el("in-mark"),lo==null?"起点 I":"I "+time(lo));txt(el("out-mark"),hi==null?"终点 O":"O "+time(hi));
+ const btn=el("loop-switch");
+ btn.setAttribute("aria-pressed",String(r.repeat));btn.classList.toggle("looping",r.repeat);
+ txt(btn,r.repeat?"循环中 L":"循环 L");
+ el("loop-reset").disabled=lo==null&&hi==null;
+ const segment=el("loop-band");segment.hidden=lo==null&&hi==null;
+ segment.style.left=100*(lo??0)/r.end+"%";segment.style.width=100*((hi??r.end)-(lo??0))/r.end+"%";
+ segment.classList.toggle("looping",r.repeat);
+}
 function timeline(r){
  const tape=r.frames;
  return `<div class="film-chapters" id="replay-steps">
@@ -406,6 +419,12 @@ function timeline(r){
      ${click("playback:tail","近 30 秒","film-jump")}
    </div>
    <div class="chapter-list">${tape.periods.map((p,i)=>click("playback:chapter:"+i,p.label,"film-jump",`data-label="${p.label}" title="${videoTime(p.at*DT)}"`)).join("")}</div>
+   <div class="loop-tools">
+     ${click("playback:in","起点 I","film-jump",'id="in-mark" title="在当前时刻标记起点 I"')}
+     ${click("playback:out","终点 O","film-jump",'id="out-mark" title="标记终点并循环 O"')}
+     ${click("playback:repeat","循环 L","film-jump",'id="loop-switch" aria-pressed="false" title="循环片段或整场 L"')}
+     ${click("playback:clear","×","film-jump",'id="loop-reset" title="清除标记 Delete" aria-label="清除循环标记"')}
+   </div>
    ${tape.scores.length?`<div class="scoring">
      ${click("playback:previous","‹ 上一球","film-jump",'title="上次得分　Z"')}
      ${click("playback:next","下一球 ›","film-jump",'title="下次得分　X"')}
@@ -416,9 +435,10 @@ export function replayHud(a){
   const r=a.replay,full=r.timeline;
   const slider=`<input type="range" id="replay-slider" min="0" max="${r.end}" step="1" value="${Math.round(r.at)}" aria-label="回放进度">`;
   return `<div class="replay-hud ${full?"film-room":""}">
-    <header><b>${icon("replay")} ${r.clip?"精彩回放":"全场回放"}　<span>${r.clip?a.match.cfg.clubs[r.clip.event.team].id:"COURTLINE 27"}</span></b>
+    <header><b>${icon("replay")} ${r.clip?"精彩回放":a.films?.current?"本地录像":"全场回放"}　<span>${r.clip?a.match.cfg.clubs[r.clip.event.team].id:"COURTLINE 27"}</span></b>
       ${full?`<strong id="replay-status"></strong>`:`<span>${a.input.padActive?"A 暂停　 /　 RB 镜头　 /　 LT RT 缩放　 /　 Y 清屏":"空格 暂停　 /　 ← → 逐帧　 /　 ↑ ↓ 调速　 /　 C 镜头　 /　 拖动旋转，滚轮缩放"}</span>`}
       <div class="replay-actions">
+        ${!a.films?.current&&!r.clip?click("film-save",icon("film",16)+" 保存","outline",'title="保存到录像室 F2"'):""}
         ${r.clip?click("goal-film:"+r.clip.id,"看完整回合","outline"):""}
         ${click("playback:clean",icon("full",15)+" 清屏","outline",'title="H 清屏，点击画面或再按 H 恢复"')}
         ${click("stop-replay","结束回放 "+icon("cross",16),"outline")}
@@ -431,7 +451,7 @@ export function replayHud(a){
       ${click("playback:up",r.speed+"×","outline",'id="replay-rate" title="上下方向键调速"')}
       ${ico("playback:left","left","后退")}
       ${full?`<div class="film-track">${slider}
-        <div class="goal-ticks">${r.frames.scores.map(({at,event:s})=>`<i class="score-tick team-${s.team}" style="left:${100*at/r.end}%"></i>`).join("")}
+        <div class="goal-ticks"><span id="loop-band" hidden></span>${r.frames.scores.map(({at,event:s})=>`<i class="score-tick team-${s.team}" style="left:${100*at/r.end}%"></i>`).join("")}
           ${r.frames.periods.slice(1).map(p=>`<em style="left:${100*p.at/r.end}%"></em>`).join("")}</div>
       </div>`:slider}
       ${ico("playback:right","right","前进")}
@@ -531,6 +551,7 @@ export function results(a){
     <div class="result-scroll">${resultBody(a)}</div>
     <div class="after-actions">
       ${click("replay",icon("replay",18)+" 全场回放","outline",a.frames.length<4?"disabled":"")}
+      ${click("film-save",icon("film",16)+" 保存录像","outline film-save-action",a.tape?.length<4?"disabled":"")}
       ${a.highlights?.list.length?click("top-play","精彩回放","outline best-go",'title="按 G 回看进球，Z 和 X 切换片段"'):""}
       ${done&&!a.gmGame&&!m.cfg.career?click("again","再来一场","outline"):""}
       ${go(done?"confirm-leave":"pause",done?m.cfg.career?"返回生涯":a.gmGame?"返回王朝":practice?"返回训练馆":"返回选队":"返回暂停")}

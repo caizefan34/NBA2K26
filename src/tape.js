@@ -6,7 +6,7 @@ import {sample,snap} from "./replay.js";
 // All GPU resources, events and long-running box/shot logs stay out of the tape.
 // Each snapshot is one graph, including cyclic references between defenders,
 // the ball, the owner and the active squad. No pointers into live mutable state.
-const KEY_STEP=Math.round(2.5/DT);
+export const KEY_STEP=Math.round(2.5/DT);
 const idle=[{},{}];
 const changed=(a,b)=>!a||!b||a.x!==b.x||a.z!==b.z||a.shoot!==b.shoot||a.pass!==b.pass||
  a.move!==b.move||a.screen!==b.screen||a.sprint!==b.sprint||a.direct!==b.direct;
@@ -28,6 +28,9 @@ export class MatchTape{
    this.commit(m);
  }
  get length(){return this.inputs.length+1}
+ // A detached game supplies the lineup and arena for a stored replay.
+ // It must never be advanced by the live game loop or reported as a result.
+ stage(){return restore(this.keys[0])}
  // Paused substitutions, coaching and preferences can change the next
  // possession without advancing time. The last edit at a tick wins.
  commit(m){

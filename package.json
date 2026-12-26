@@ -23,6 +23,7 @@
     "courtside": "node tests/courtside.mjs",
     "uniforms": "node tests/uniforms.mjs",
     "career": "node tests/career.mjs",
+    "films": "node tests/film-room.mjs",
     "pro-art": "node scripts/pro-art.mjs"
   },
   "dependencies": {

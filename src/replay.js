@@ -72,7 +72,7 @@ export class Replay {
     if(this.timeline){
       this.at=Math.max(0,this.end-Math.round(30/DT));this.camera=1;this.speed=1;
     }
-    this.clean=false;
+    this.clean=false;this.inPoint=null;this.outPoint=null;this.repeat=false;
     this.orbit={yaw:-.31,elevation:.18,radius:4.7};
   }
   inspect(turn=0,tilt=0,zoom=0){
@@ -97,14 +97,51 @@ export class Replay {
       if(i!=null)this.seek(i);
     }
   }
-  seek(i){this.at=clamp(Math.round(i),0,this.end);this.playing=false;this.dirty=true}
-  toggle(){this.playing=!this.playing;if(this.at===this.end)this.at=0;this.dirty=true}
+  seek(i){
+    this.at=clamp(Math.round(i),0,this.end);this.playing=false;this.dirty=true;
+    if(this.repeat&&(this.at<this.inPoint||this.at>this.outPoint))this.repeat=false;
+  }
+  mark(key){
+    const at=Math.round(this.at);
+    if(key==="clear"){
+       this.inPoint=this.outPoint=null;this.repeat=false;
+    }else if(key==="in"){
+       if(at>=this.end)return false;
+       this.inPoint=at;
+       if(this.outPoint!==null&&this.outPoint<=at)this.outPoint=null;
+       this.repeat=false;
+    }else if(key==="out"){
+       if(at<=(this.inPoint??0))return false;
+       this.outPoint=at;this.inPoint??=0;this.repeat=true;
+       this.at=this.inPoint;this.playing=true;
+    }else if(key==="repeat"){
+       this.inPoint??=0;this.outPoint??=this.end;
+       this.repeat=!this.repeat;
+       if(this.repeat){
+          if(this.at<this.inPoint||this.at>=this.outPoint)this.at=this.inPoint;
+          this.playing=true;
+       }
+    }else return false;
+    this.dirty=true;return true;
+  }
+  toggle(){
+    this.playing=!this.playing;
+    if(this.repeat&&(this.at<this.inPoint||this.at>=this.outPoint))this.at=this.inPoint;
+    else if(this.at===this.end)this.at=0;
+    this.dirty=true;
+  }
   changeSpeed(dir=1){
     const speeds=[.25,.4,.6,1,1.5,2,4];
     this.speed=speeds[(speeds.indexOf(this.speed)+speeds.length+dir)%speeds.length];
   }
   step(dt){
-    if(this.playing)this.at=clamp(this.at+dt*this.speed/DT,0,this.end);
+    if(this.playing){
+      const next=this.at+dt*this.speed/DT;
+      if(this.repeat&&next>=this.outPoint){
+        this.at=this.inPoint+(next-this.inPoint)%(this.outPoint-this.inPoint);
+        this.dirty=true;
+      }else this.at=clamp(next,0,this.end);
+    }
     return this.playing&&this.at>=this.end;
   }
 }

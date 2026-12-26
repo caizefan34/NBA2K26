@@ -81,7 +81,7 @@ export function home(a){
       <div class="hub-brand">${logo}<span>巅峰球场</span></div>
       <div class="hub-separator"></div>
       <div class="hub-identity">${icon(gamepad?"pad":"key",21)}<b>P1</b><i></i><span>${r.games?`${r.wins} 胜　${r.games-r.wins} 负`:"本地玩家"}</span></div>
-      <div class="tools">${tools(a)}</div>
+      <div class="tools">${click("films",icon("film",20)+"<span>录像室</span>","film-link",'title="本地录像室 F2" aria-label="本地录像室"')}${tools(a)}</div>
     </header>
     <main class="hub-body">
       ${hero(a)}

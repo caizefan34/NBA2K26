@@ -1,4 +1,6 @@
 const paths={
+  film:"M3 4h18v16H3z M7 4v16m10-16v16M3 9h4M3 15h4M17 9h4m-4 6h4M10 9l4 3-4 3z",
+  bin:"M3 6h18M6 6l1 15h10l1-15M9 6V3h6v3m-5 4v7m4-7v7",
   left:"M15 5l-7 7 7 7",right:"M9 5l7 7-7 7",down:"M5 9l7 7 7-7",back:"M20 12H4M11 5l-7 7 7 7",
   arrow:"M3 12h17M13 5l7 7-7 7",next:"M4 5l7 7-7 7 M13 5l7 7-7 7",cross:"M5 5l14 14M19 5L5 19",
   full:"M3 9V3h6M15 3h6v6M21 15v6h-6M9 21H3v-6",muted:"M3 9h4l5-5v16l-5-5H3zM16 9l6 6M16 15l6-6",
