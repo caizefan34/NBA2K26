@@ -1,11 +1,13 @@
 import {CLUBS,clamp,mix,lineup,randomStream} from './clubs.js';
 
-export const DT=1/60, RIM=12.65, HEIGHT=3.05, ARC=7.23, LENGTH=14.32, WIDTH=7.62;
+import {RIM,HEIGHT,ARC,LENGTH,WIDTH,outsideThree,FOUL} from "./court.js";
+export {RIM,HEIGHT,ARC,LENGTH,WIDTH};
+export const DT=1/60;
 export const ATTACK=t=>t===0?1:-1;
 export const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 export const basket=t=>({x:ATTACK(t)*RIM,z:0});
 export const range=p=>Math.hypot(p.x-ATTACK(p.team)*RIM,p.z);
-export const deep=p=>range(p)>=ARC || Math.abs(p.z)>=6.7;
+export const deep=p=>outsideThree(p.x-ATTACK(p.team)*RIM,p.z);
 const zero=()=>({x:0,z:0});
 export const stats=()=>({pts:0,ast:0,reb:0,stl:0,blk:0,fgm:0,fga:0,tpm:0,tpa:0,tov:0,dunk:0,ftm:0,fta:0,pf:0});
 const dt=DT;
@@ -249,7 +251,7 @@ export class Match {
         q.charge=q.vx=q.vz=0;q.charging=q.run=false;q.gather=null;
         q.defending=q.team!==t;
         if(q===p){
-          q.x=dir*8.28;q.z=0;q.angle=q.facing=dir*Math.PI/2;
+          q.x=dir*(FOUL-.25);q.z=0;q.angle=q.facing=dir*Math.PI/2;
         }else{
           const spot=(q.team===t?[[10.23,-2.91],[10.23,2.91],[4.5,-2.7],[4.5,2.7]]:
             [[11.67,-2.91],[11.67,2.91],[8.9,-2.91],[8.9,2.91],[3.25,0]])[i++];

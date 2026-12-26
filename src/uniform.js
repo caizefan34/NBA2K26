@@ -1,5 +1,6 @@
 import * as T from "three";
 import {vec,canvas,texture,standard,mark2d,TAU} from "./graphics.js";
+import {drawMark} from "./crest.js";
 import {clamp,mix} from "./clubs.js";
 
 // A split garment. Its open hip sections share the same seams at the front and
@@ -57,7 +58,7 @@ function pattern(hi){
   }
   return geom;
 }
-const art=(kit,accent,trim)=>texture(canvas(512,384,c=>{
+const art=(kit,accent,trim,team)=>texture(canvas(512,384,c=>{
   c.fillStyle=kit;c.fillRect(0,0,512,384);
   c.fillStyle=trim;c.fillRect(225,0,62,384);c.fillRect(0,354,512,29);
   c.fillStyle=accent;c.fillRect(230,0,6,384);c.fillRect(276,0,6,384);
@@ -67,15 +68,15 @@ const art=(kit,accent,trim)=>texture(canvas(512,384,c=>{
   c.fillStyle=kit;c.fillRect(0,6,512,33);
   c.fillStyle=accent;c.fillRect(0,11,512,5);
   c.fillRect(0,31,512,4);
-  mark2d(c,313,298,22,accent,kit);
+  if(!team||!drawMark(c,team.id,322,288,77,71))mark2d(c,313,298,22,accent,kit);
   c.globalAlpha=.1;c.fillStyle="#0d0e1a";
   for(let y=0;y<384;y+=5)for(let x=y%10;x<512;x+=5)c.fillRect(x,y,1,2);
   c.globalAlpha=.11;c.fillRect(0,0,512,51);
 }));
 const down=vec(0,-1,0);
 export class Shorts{
-  constructor(root,kit,accent,trim,hi){
-    const g=pattern(hi),mat=standard("#fff",{map:art(kit,accent,trim),roughness:.86,side:T.DoubleSide});
+  constructor(root,kit,accent,trim,hi,team){
+    const g=pattern(hi),mat=standard("#fff",{map:art(kit,accent,trim,team),roughness:.86,side:T.DoubleSide});
     this.bones=[new T.Bone(),new T.Bone(),new T.Bone()];
     this.mesh=new T.SkinnedMesh(g,mat);
     this.mesh.bind(new T.Skeleton(this.bones),new T.Matrix4());

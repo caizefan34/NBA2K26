@@ -1,6 +1,7 @@
 import {clamp} from "./clubs.js";
 import {crest} from "./crest.js";
 import {faceoff,broadcastScore,shootingMeter,paintMeter,released,breakMenu} from "./broadcast-ui.js";
+import {diagram,LENGTH} from "./court.js";
 import {clock,range,RACKS,RACK_SIZE,SHOTS} from "./simulation.js";
 import {el,ico,click,go,hint,percent,colorVars,icon} from "./kit.js";
 
@@ -229,7 +230,7 @@ export function shotPlot(m,t){
   const team=m.cfg.clubs[t],shots=m.shots.filter(e=>e.team===t&&!e.free);
   const deep=shots.filter(e=>e.pts===3);
   const marks=shots.map(e=>{
-    const x=80+e.z*10*(t?1:-1),y=143.2-e.x*10*(t?-1:1);
+    const x=80+e.z*10*(t?1:-1),y=(LENGTH-e.x*(t?-1:1))*10;
     const title=`<title>${e.made?"命中":"未中"}　${e.pts} 分</title>`;
     return e.made?`<circle cx="${x}" cy="${y}" r="2.38" fill="#bcff62" stroke="#16230e" stroke-width=".52">${title}</circle>`:
       `<path transform="translate(${x},${y})" d="M-2 -2L2 2M-2 2L2 -2" stroke="#ff674a" stroke-width="1.25">${title}</path>`;
@@ -239,12 +240,7 @@ export function shotPlot(m,t){
   return `<div class="shot-chart" style="${colorVars(team)}">
     <div class="box-caption"><b>${team.id}　${team.name}</b><span>三分　${stat(deep)}</span></div>
     <svg viewBox="0 -4 160 ${length+8}" fill="none" aria-label="${team.name} 出手图">
-      <g stroke="#747984" stroke-width=".65">
-        <path d="M4 0h152v286H4zM4 143h152M55 0v58h50V0M13 0v44A72.3 72.3 0 0 0 147 44V0M71 12h18"/>
-        <circle cx="80" cy="16.7" r="2.3" stroke="#f5f0de" stroke-width=".9"/>
-        <circle cx="80" cy="58" r="18.3"/><circle cx="80" cy="143" r="18"/>
-        <path d="M68 15v2a12 12 0 0 0 24 0v-2"/>
-      </g>${marks}
+      <g stroke="#747984">${diagram()}</g>${marks}
     </svg>
     <div class="plot-legend"><b>● 命中</b><i>× 未中</i><span>投篮　${stat(shots)}</span></div>
   </div>`;

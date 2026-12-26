@@ -1,3 +1,4 @@
+import {VENUES} from "./venues.js";
 import {crest} from "./crest.js";
 import {click,icon,go,colorVars,hint,percent,choice} from "./kit.js";
 import {padHint} from "./lobby.js";
@@ -17,7 +18,7 @@ export function faceoff(a){
  return `<section id="match-intro" class="match-intro" hidden aria-label="本场对阵">
    <div class="intro-row"><div class="intro-now"><span>COURTLINE <em>27</em></span>${a.gmGame?a.gmGame.game.roundLabel:"快速比赛"}</div>
     <div class="intro-teams">${club(c.clubs[0],0)}<b class="intro-vs">VS</b>${club(c.clubs[1],1)}</div>
-    <div class="intro-rule">${c.n} V ${c.n}　 /　${label(m)}　 /　${a.cfg.arena==="night"?"夜场":"主场馆"}</div>
+    <div class="intro-rule">${c.n} V ${c.n}　 /　${label(m)}　 /　${a.cfg.arena==="night"?"夜场":VENUES[c.clubs[c.homeSide||0].id].name}</div>
    </div>
    ${click("skip-intro",a.input.padActive?hint("菜单","跳过"):a.input.touch?`跳过 ${icon("next",15)}`:hint("Enter","跳过"),"skip-intro")}
  </section>`;
@@ -159,7 +160,7 @@ export function breakMenu(a,plot){
     </nav>
     <div class="timeout-data">
       ${practice?trainingSummary(a,plot):comparison(m)}
-      ${choice("比赛镜头","camera-mode",a.cfg.camera,[["default","转播"],["wide","全场"],["close","跟随"],["floor","场边"]],"instant-camera")}
+      ${choice("比赛镜头","camera-mode",a.cfg.camera,[["default","转播"],["wide","全场"],["close","跟随"],["floor","场边"],["aerial","俯瞰"]],"instant-camera")}
     </div>
    </div>
    <div class="timeout-hints">${pad?padHint("A","确认")+padHint("B","返回")+padHint("X","数据")+padHint("Y","设置"):hint("↑ ↓","选择")+hint("Enter","确认")+hint("Esc","继续")}</div>

@@ -35,7 +35,7 @@ try{
     return {phase:m.phase,period:m.period,time:m.time,elapsed:m.elapsed,score:m.score,shot:m.shots.length,
       x:p.x,z:p.z,owner:p===o,defending:m.poss===1,
       guard:!!o&&Math.hypot(o.x-p.x,o.z-p.z)<1.2,opponentShot:o?.charging,charge:p.charge,green:p.window?.optimal,
-      goal:Math.hypot(p.x-12.65,p.z),posTime:m.posTime,paused:a.paused,modal:a.modal};
+      goal:Math.hypot(p.x-41.75*.3048,p.z),posTime:m.posTime,paused:a.paused,modal:a.modal};
   });
   if(errors.length)throw Error(errors[0]);
   if(s.phase==="final")break;

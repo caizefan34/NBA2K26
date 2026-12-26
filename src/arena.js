@@ -1,12 +1,16 @@
 import * as T from "three";
-import {PI,TAU,mesh,box,tube,vec,loft,quat,standard,flat,billboard,displayFont,texture,canvas,mark2d} from "./graphics.js";
-import {art} from "./crest.js";
+import {PI,TAU,mesh,box,tube,vec,loft,quat,standard,flat,billboard,displayFont,texture,canvas} from "./graphics.js";
+import {leather} from "./leather.js";
+import {sections} from "./rafters.js";
+import {VENUES} from "./venues.js";
+import {fanBoard,mediaColor,stanchionMark,pennant,scoreDisplays} from "./displays.js";
 import {netting} from "./net.js";
-import {architecture,courtside} from "./architecture.js";
+import {architecture,courtside,seating} from "./architecture.js";
 import {grandstand} from "./spectators.js";
 import {buildFloor} from "./floor.js";
 import {randomStream} from "./clubs.js";
-import {RIM,HEIGHT,clock} from "./simulation.js";
+import {RIM,HEIGHT,IN,FT} from "./court.js";
+import {clock} from "./simulation.js";
 
 const blue="#0c1424";
 function sign(text,bg,fg,sub=""){
@@ -35,7 +39,7 @@ function buildHoop(root,side,team,quality){
     tube(group,metal,0.053,vec(x,2.93,-2.7),vec(x,3.57,-0.48));
   }
   m(white,0.64,0.2,0.18,0,3.15,-0.52);
-  m(glass,1.84,1.1,0.047,0,3.45,-0.41);
+  m(glass,6*FT,3.5*FT,0.047,0,3.45,-.405);
   for(const s of [-1,1]){
     m(white,0.044,1.11,0.065,s*0.92,3.45,-0.41);
     m(white,1.88,0.047,0.075,0,3.45+s*0.55,-0.41);
@@ -44,7 +48,7 @@ function buildHoop(root,side,team,quality){
   }
   m(color,1.87,0.099,0.109,0,2.91,-0.41);
   m(red,0.13,0.09,0.21,0,3.02,-0.291);
-  const hoop=mesh(group,new T.TorusGeometry(.23,.0132,9,56),red,0,HEIGHT,0,true);
+  const hoop=mesh(group,new T.TorusGeometry(9*IN+.012,.012,10,64),red,0,HEIGHT-.012,0,true);
   hoop.rotation.x=PI/2;
   // Articulated spring plate and support stays below the ring.
   m(red,.204,.129,.064,0,2.995,-.346);
@@ -57,6 +61,8 @@ function buildHoop(root,side,team,quality){
   }
   const updateNet=netting(group,side,red);
   const led=flat("#ff3424");
+  const amber=flat("#ffb31b");
+  const amberStrip=m(amber,1.794,.021,.012,0,3.917,-.373);
   const horn=[];
   for(const s of [-1,1]){
     horn.push(m(led,.022,1.058,.011,s*.885,3.45,-.374));
@@ -65,16 +71,13 @@ function buildHoop(root,side,team,quality){
   m(dark,0.69,0.61,0.16,0,4.35,-0.5);
   const board=canvas(192,176,()=>{}),tex=texture(board);
   billboard(group,tex,0.67,0.6,0,4.35,-0.415);
-  const stanchion=texture(canvas(256,336,(c,w,h)=>{
-    c.fillStyle=team.color;c.fillRect(0,0,w,h);
-    mark2d(c,128,129,85,"#fff",team.color);
-    c.fillStyle="#fff";c.textAlign="center";c.font=displayFont(64);c.fillText("CL 27",128,296,221);
-  }));
+  const stanchion=stanchionMark(team);
   billboard(group,stanchion,1.01,1.33,0,1.18,-2.25,0,true);
   let last="";
   return (m)=>{
     updateNet(m);
-    const buzz=!m.cfg.practice&&((m.timed&&m.time<=0)||m.clock<=0);
+    const buzz=!m.cfg.practice&&m.timed&&m.time<=0;
+    amberStrip.visible=!m.cfg.practice&&m.clock<=0&&!buzz;
     for(const strip of horn)strip.visible=buzz;
     const count=m.cfg.practice||m.phase==="free"?"--":String(Math.ceil(m.clock));
     const game=m.timed||m.cfg.challenge?clock(m.time):m.cfg.practice?"GYM":m.score.join("-");
@@ -88,84 +91,24 @@ function buildHoop(root,side,team,quality){
   };
 }
 
-function videoBoard(root){
-  const surface=canvas(896,320,()=>{}),screen=texture(surface,4),dark=standard("#0d0f16");
-  for(const sign of [-1,1]){
-    const mount=new T.Group();
-    mount.position.set(sign*20.25,4.54,-11.66);mount.rotation.y=-sign*PI/4;
-    root.add(mount);
-    box(mount,dark,6.48,2.48,.32,0,0,-.16);
-    billboard(mount,screen,6.27,2.26,0,0,.016);
-  }
-  const c=surface.getContext("2d");
-  let prev="";
-  return m=>{
-    const time=m.timed?clock(m.time):m.label,stamp=[m.label,time,...m.score].join("/");
-    if(stamp===prev)return;prev=stamp;
-    c.fillStyle="#0a0d15";c.fillRect(0,0,896,320);c.textAlign="center";c.textBaseline="middle";
-    for(let t=0;t<2;t++){
-      const x=t?729:167,team=m.cfg.clubs[t];
-      c.fillStyle=team.color;c.fillRect(x-163,0,326,320);
-      c.fillStyle="#0006";c.fillRect(x-163,0,326,320);
-      c.fillStyle=team.trim;c.fillRect(x-163,296,326,24);
-      c.fillStyle="white";c.font=displayFont(64,true);c.fillText(team.id,x,61,280);
-      c.font=displayFont(158);c.fillText(m.score[t],x,186,284);
-    }
-    c.fillStyle="#ff6334";c.font=displayFont(54,true);c.fillText("CL 27",448,61,194);
-    c.fillStyle="#ffd059";c.font=displayFont(77);c.fillText(time,448,166,192);
-    c.fillStyle="#f0f3fb";c.font=displayFont(44);c.fillText(m.timed?m.label:"PLAY",448,258,193);
-    c.fillStyle="#1318252b";for(let i=0;i<320;i+=5)c.fillRect(0,i,896,1);
-    screen.needsUpdate=true;
-  };
-}
-// Original home colours in the upper concourse. The same club emblem is
-// used by the centre circle, the broadcast graphics and the two outer flags.
-function pennant(team,center){
-  return texture(canvas(320,640,(c,w,h)=>{
-    c.beginPath();c.moveTo(0,0);c.lineTo(w,0);c.lineTo(w,h-92);
-    c.lineTo(w/2,h);c.lineTo(0,h-92);c.closePath();c.clip();
-    c.fillStyle=center?team.trim:team.color;c.fillRect(0,0,w,h);
-    c.fillStyle=center?blue:"#fff";
-    c.fillRect(0,26,w,8);c.fillRect(0,43,w,3);
-    c.textAlign="center";c.font=displayFont(56);c.fillText(center?"CL  /  27":team.id,w/2,141);
-    if(center){
-      c.font=displayFont(232,true);c.fillText("27",142,425,250);
-    }else{
-      c.save();c.translate(-73,153);c.scale(4.67,5.96);
-      c.fill(new Path2D(art[team.id]),"evenodd");c.restore();
-    }
-    c.font=displayFont(36);c.fillText(center?"COURTLINE":team.market,w/2,511,276);
-    c.beginPath();c.moveTo(0,531);c.lineTo(w/2,615);c.lineTo(w,531);
-    c.strokeStyle=c.fillStyle;c.lineWidth=6;c.stroke();
-    const folds=c.createLinearGradient(0,0,w,0);
-    for(let i=0;i<13;i++)folds.addColorStop(i/12,i%3===1?"#050b2580":"#070b2324");
-    c.fillStyle=folds;c.fillRect(0,0,w,h);
-  }));
-}
 function stands(root,team,style,quality){
   const rand=randomStream(532);
   const night=style==="night", gym=style==="gym";
-  const bright=night?"#00cfb6":team.color;
-  const backing=standard("#182236"), seats=standard("#1b2741"),dark=standard("#0c1120"),
+  const bright=night?"#00ac9a":mediaColor(team);
+  const backing=standard("#182236"), seats=standard(VENUES[team.id].seat),dark=standard("#0c1120"),
     grey=standard("#667286"),glow=flat("#e1f7ff"),strip=flat(bright);
   const wall=flat(night?"#071224":"#0a101e");
   const lit=flat(night?"#81fbee":"#d9eeff");
   box(root,dark,49,0.44,36,0,-0.235,0);
-  const signs=[
-    sign("COURTLINE",bright,"#ffffff","27"),
-    sign("ALL   GAS     /    ALL   GAME",blue,"#ecefed"),
-    sign(team.word,"#ebedf1",blue,team.id),
-    sign("C O U R T L I N E     /    2 7","#151c28","#ffc86c"),
-  ];
-  const placard=sign("HOME    COURT",bright,"#fff",team.id);
-  const rosterSign=sign("BASKETBALL    CLUB","#10182a","#eee5d8",team.word);
+  const signs=[0,1,2,3].map(kind=>fanBoard(team,bright,kind));
+  const placard=signs[0],rosterSign=signs[1];
   const panels=[];
   const crowd=[];
   const maxRows=quality===0?7:14;
   const seatColors=["#26364b","#606577","#232635","#f4efec","#4c668b","#c39469","#f4f1e7",bright,"#202b37","#98514b","#b5c6d7","#586375",bright,bright,team.trim,"#181818","#c1c5cb","#b8a780","#242234","#fdfbf2"];
   const skin=["#c48867","#e2b086","#8c5a43","#6b4432","#ab7156"];
   const locations=[[0,0,-9.45,0,36],[-18.35,0,0,PI/2,19],[18.35,0,0,-PI/2,19]];
-  const updateBoard=gym?null:videoBoard(root);
+  const updateBoard=gym?null:scoreDisplays(root,team,signs,quality);
   const flags=gym?[]:[pennant(team,false),pennant(team,true)];
   let rear;
   locations.push([0,0,9.45,PI,36]);
@@ -205,20 +148,27 @@ function stands(root,team,style,quality){
       box(g,strip,width,0.07,0.09,0,2.67,-0.21);
       continue;
     }
-    for(let row=0;row<maxRows;row++){
-      const upper=row>=7;
-      const y=0.25+row*0.49+(upper?1.1:0),z=-1.42-row*0.91-(upper?0.9:0);
-      const span=width-1+row*1.68;
-      box(g,row%2?backing:dark,span,0.54,1,0,y-0.27,z);
+    const furniture=seating(g,VENUES[team.id].seat,quality);
+    const fanWall=team.id==="LAC"&&cx>0;
+    const rows=fanWall?quality===0?12:20:maxRows;
+    for(let row=0;row<rows;row++){
+      const upper=!fanWall&&row>=7;
+      const y=0.25+row*(fanWall?.592:.49)+(upper?1.1:0),z=-1.42-row*(fanWall?.704:.91)-(upper?.9:0);
+      const span=width-1+row*(fanWall?1.06:1.68);
+      box(g,row%2?seats:dark,span,fanWall?.61:.54,fanWall?.72:1,0,y-(fanWall?.30:.27),z);
+      if(!fanWall)furniture.aisle(y,z,span,upper);
       for(let i=0;i<span/0.64-1;i++){
         const x=-span/2+i*0.64+0.58;
-        if(Math.abs((x+1.2)%7)<0.61 || rand()<0.044)continue;
+        const aisle=(x+1.2)/7;
+        if(Math.abs(aisle-Math.round(aisle))<.062)continue;
+        furniture.chair(x,y,z);
+        if(rand()<(fanWall?.011:.045))continue;
         const seat=new T.Vector3(x,y,z).applyAxisAngle(vec(0,1,0),ry).add(g.position);
-        crowd.push({seat,ry,rear:cz>0,top:seatColors[Math.floor(rand()*seatColors.length)],face:skin[Math.floor(rand()*skin.length)],
-          height:0.881+rand()*.26,phase:rand()*TAU,fan:rand()<.41});
+        crowd.push({seat,ry,rear:cz>0,top:fanWall&&rand()>.19?(rand()<.12?"#bd1430":"#e4ecff"):seatColors[Math.floor(rand()*seatColors.length)],face:skin[Math.floor(rand()*skin.length)],
+          height:0.881+rand()*.26,phase:rand()*TAU,fan:fanWall||rand()<.41});
       }
     }
-    if(maxRows>7){
+    if(!fanWall&&maxRows>7){
       box(g,dark,width+11,1.15,1.1,0,4.19,-7.54);
       for(let x=0;x<Math.floor((width+10)/7);x++){
         const label=billboard(g,signs[(x+1)%4],7,0.81,-(width+10)/2+3.5+x*7,4.18,-6.978);
@@ -226,9 +176,15 @@ function stands(root,team,style,quality){
       }
       box(g,strip,width+11,0.065,0.08,0,4.7,-6.97);
     }
-    box(g,wall,width+19,2,1,0,8.69,-13.5);
-    for(let i=0;i<12;i++)box(g,glow,1.76,.084,.24,(i-5.5)*4.2,8.97,-12.93);
-    box(g,lit,width+18,0.072,0.15,0,8.25,-12.93);
+    if(fanWall){
+      box(g,backing,width+23,2.16,.4,0,13.27,-14.84);
+      for(let i=-2;i<=2;i++)billboard(g,sign(i===0?"THE  WALL":i%2?"L A   C L I P P E R S":"INTUIT  DOME",blue,"#eaf1ff"),7.21,1.13,i*7.25,13.62,-14.48);
+    }else{
+      box(g,wall,width+19,2,1,0,8.69,-13.5);
+      sections(g,8.58,width,cz<0?0:cx>0?6:cz>0?10:16,team);
+      for(let i=0;i<12;i++)box(g,glow,1.76,.084,.24,(i-5.5)*4.2,8.97,-12.93);
+      box(g,lit,width+18,0.072,0.15,0,8.25,-12.93);
+    }
     if(ry===0){
       for(const side of [-1,1]){
         for(let j=0;j<11;j++){
@@ -237,7 +193,7 @@ function stands(root,team,style,quality){
           box(g,backing,0.6,0.72,0.145,x,0.78,-0.1);
           if(j%4!==3){
             crowd.push({seat:vec(x,0.04,-9.25),ry:0,top:rand()<.25?"#141d29":side<0?bright:"#d0d5e9",
-              face:skin[j%skin.length],height:1.11,phase:rand()*TAU,fan:true,reserve:true});
+              face:skin[j%skin.length],height:1.11,phase:rand()*TAU,fan:true,reserve:true,visitor:side>0});
           }
         }
       }
@@ -252,20 +208,37 @@ function stands(root,team,style,quality){
           panels.push(board);
         }
       }
+    }else if(ry===PI){
+      // Front row on the camera side. A low break in the boards leaves room
+      // for the sideline slogan instead of covering it with a black slab.
+      box(g,dark,width-.18,.29,.219,0,.145,.219);
+      for(const s of [-1,1]){
+        for(let j=0;j<21;j++){
+          const u=s*(.57+j*.717+.3*Math.floor(j/6));
+          furniture.chair(u,.015,-.135,true);
+          if(rand()>.09)crowd.push({seat:vec(-u,.022,9.59),ry:PI,rear:true,top:seatColors[Math.floor(rand()*seatColors.length)],
+            face:skin[j%5],height:.92+rand()*.13,phase:rand()*TAU,fan:rand()<.48});
+        }
+        box(g,dark,5.9,.46,.19,s*12.41,.355,.363);
+        billboard(g,signs[1],5.84,.411,s*12.41,.359,.467);
+      }
     }else{
       box(g,dark,width-0.1,0.96,0.46,0,0.48,0.23);
       billboard(g,rosterSign,9,0.89,-4.56,0.5,0.469);
       billboard(g,placard,9,0.89,4.56,0.5,0.469);
-      if(ry===PI)for(const s of [-1,1])billboard(g,signs[1],8.74,.89,s*13.54,.5,.469);
     }
+    furniture.finish();
   }
   if(!crowd.length)return (m,camera)=>{rear.visible=camera.position.z<9.0};
   courtside(root,crowd,team,quality);
   const updateRoof=architecture(root,team,night,quality);
-  const updateFans=grandstand(root,crowd,quality);
+  // Keep the first few rows in the floor spill, then let the house lights
+  // set the exposure of the bowl independently of the playing surface.
+  const house=night?.78:({LAL:.43,BKN:.49,NYK:.65,MIN:.7,SAS:.66,BOS:1.07,CHI:.94}[team.id]??1);
+  const updateFans=grandstand(root,crowd,quality,house);
   return (m,camera)=>{
-    rear.visible=camera.position.z<8.87;
-    updateRoof(camera);updateBoard(m);updateFans(m,rear.visible);
+    rear.visible=camera.position.z<8.87||m.tour||camera.position.y>7.34&&camera.position.z>11.9&&camera.position.z<18.2;
+    updateRoof(camera);updateBoard(m,camera);updateFans(m,rear.visible);
     for(const panel of panels)panel.material.color.setScalar(.98+.27*m.led);
   };
 }
@@ -302,35 +275,8 @@ export function buildArena(scene,team,style,quality){
   return (m,camera)=>{crowd(m,camera);for(const update of updateClocks)update(m)};
 }
 export function basketball(parent,hero=false){
-  const map=texture(canvas(1024,512,(c,w,h)=>{
-    const rand=randomStream(43);
-    c.fillStyle="#de5617";c.fillRect(0,0,w,h);
-    for(let i=0;i<56000;i++){
-      c.fillStyle=rand()>0.5?"#fd7d29":"#b2390b";
-      c.globalAlpha=0.43;c.fillRect(rand()*w,rand()*h,1.6,1.7);
-    }
-    c.globalAlpha=1;
-    for(let i=0;i<2;i++){
-      c.save();c.translate(132+i*512,256);c.rotate(-0.16);
-      c.font=displayFont(46,true);c.textAlign="center";c.fillStyle="#281611";
-      c.fillText("COURTLINE",0,0,192);c.font=displayFont(19);c.fillText("C L    /    2 7",0,24,100);c.restore();
-    }
-  }));
   const root=new T.Group();parent.add(root);
   const radius=hero?.122:.126;
-  const ball=mesh(root,new T.SphereGeometry(radius,hero?54:28,hero?36:19),standard("#ffffff",{map,roughness:0.71}),0,0,0,true);
-  const seam=standard("#23160f");
-  const thickness=radius*(hero?0.016:0.024);
-  const circular=new T.TorusGeometry(radius*0.998,thickness,5,54);
-  mesh(root,circular,seam);
-  mesh(root,circular,seam).rotation.y=PI/2;
-  for(const side of [-1,1]){
-    const points=[];
-    for(let i=0;i<64;i++){
-      const a=i/64*TAU, v=vec(Math.cos(a),side*(0.48+0.65*Math.sin(a)**2),Math.sin(a)).normalize();
-      points.push(v.multiplyScalar(radius*0.998));
-    }
-    mesh(root,new T.TubeGeometry(new T.CatmullRomCurve3(points,true),68,thickness,5,true),seam);
-  }
+  mesh(root,new T.SphereGeometry(radius,hero?64:40,hero?44:28),standard("#ffffff",leather()),0,0,0,true);
   return root;
 }

@@ -87,6 +87,7 @@ export class CourtView{
   clear(){
     this.pass?.dispose();this.pass=null;
     disposeTree(this.scene);
+    this.camera.up.set(0,1,0);
     this.scene.background=null;this.scene.fog=null;
     this.updateCourt=null;this.drawShadow=null;this.rings=null;this.athletes=null;this.ball=null;
     this.renderer.info.autoReset=true;
@@ -159,6 +160,11 @@ export class CourtView{
       lens=35;
       dest.set(focus,clamp(b.y*0.52+0.87,1.4,3.26),b.z*0.63);
       from.set(focus-dir*(4.5+2.78*Math.sin(a)),3.18+1.55*spin,6.75*Math.cos(a)+2.05);
+    }else if(mode==="aerial"&&!replay){
+      lens=41;
+      dest.set(0,.03,.36);
+      const range=Math.max(10.6,17.47/aspect);
+      from.set(0,range/Math.tan(lens*Math.PI/360),4.17);
     }else if(m.cfg.challenge&&!replay&&!high){
       const p=m.all[0],q=Math.abs(p.z),s=Math.sign(p.z)||1;
       const factor=(tight?.89:1)*zoom;
@@ -197,9 +203,12 @@ export class CourtView{
     this.cam.lerp(from,ease);
     const intro=replay?0:this.opening||0;
     const lift=intro*intro*(3-2*intro);
-    this.camera.position.copy(this.cam).lerp(vec(b.x-dir*2.8,1.68,5.04*zoom+b.z),lift);
-    this.camera.lookAt(track.clone().lerp(vec(b.x+dir*.68,1.1,b.z),lift));
-    const targetFov=mix(lens,31,lift);
+    // Begin above the home sideline. A smooth crane moves from the far
+    // baseline toward the live camera while the clock is still stopped.
+    const establish=vec(-dir*6.22,9.33*zoom,17.1*zoom);
+    this.camera.position.copy(this.cam).lerp(establish,lift);
+    this.camera.lookAt(track.clone().lerp(vec(0,.22,1.26),lift));
+    const targetFov=mix(lens,54,lift);
     const fov=mix(this.camera.fov,targetFov,this.first?1:1-Math.exp(-delta*10));
     if(Math.abs(fov-this.camera.fov)>.0001){this.camera.fov=fov;this.camera.updateProjectionMatrix()}
     this.camera.updateMatrixWorld();

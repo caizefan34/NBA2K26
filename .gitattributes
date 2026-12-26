@@ -3,6 +3,7 @@
 *.woff2 binary
 *.png binary
 *.webp binary
+src/emblems/*.svg -text -whitespace
 *.ico binary
 *.exe binary
 licenses/* -text -whitespace

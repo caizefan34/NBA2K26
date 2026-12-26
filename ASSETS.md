@@ -4,8 +4,16 @@
 
 - 王朝经营模块基于 [caizefan34/NBA2K26 的 f71c43b](https://github.com/caizefan34/NBA2K26/tree/f71c43b3a5e5e0ec65c5e823f46d89d214101ed5)。沿用项目的数据、存档、赛程、解说和界面入口并作修改。
 - Courtline 标记、队色球衣、场地纹理、训练馆、球架、电子屏、比赛镜头、输入和动作逻辑由本项目生成。队名、简称与球员信息用于标识。未包含 NBA 2K 的球员模型、面部扫描、球衣、贴图、动作文件、音频或游戏代码。运行时不读取 Steam 游戏目录。
-- 首页的篮球、奖杯、球衣、篮筐、场馆与笔刷图案由 `scripts/art/` 与 `scripts/promo.mjs` 用 Canvas 绘制，随包提供 `assets/arena/` 中的 WebP 成图。30 个队徽的图形路径见 `src/crest.js`。场地、市名、看台、球网、裁判服与球鞋由本地代码绘制。
+- 首页的篮球、奖杯、球衣、篮筐、场馆与笔刷图案由 `scripts/art/` 与 `scripts/promo.mjs` 用 Canvas 绘制，随包提供 `assets/arena/` 中的 WebP 成图。队徽的离线载入和解码失败时的备用图形见 `src/crest.js`。场地、市名、看台、球网、裁判服与球鞋由本地代码绘制。
 - `src/sound.js` 使用 Web Audio 在本机合成球场环境、运球、哨声和碰撞声。没有采样音乐、配乐或电视解说录音。
+
+## 2026–27 主场与球队标志
+
+- **主标志**　[NBA 球队目录](https://www.nba.com/teams) 和联盟官网使用的 [NBA CDN](https://cdn.nba.com/logos/nba/1610612744/primary/L/logo.svg)。`src/emblems/` 内为 30 个球队 SVG 与一个联盟 SVG，文件来源和 SHA-256 见 [逐队清单](src/emblems/sources.json)。构建时校验原文件并内嵌图像，比赛、球馆巡礼和图鉴无须联网取队徽。标志、队名、场馆及赞助品牌归各自权利人，本项目未取得官方授权或商业使用许可。
+- **球场平面**　逐队对照 [NBA LockerVision](https://lockervision.nba.com/) 的 2026–27 常规主场图。清单每队的 `floorReference` 指向 NBA 场地图，例如 [勇士](https://appimages.nba.com/p/tr:n-slnfre/2026/Courts/Golden%20State%20Warriors/GSW_CT_1.jpg)、[湖人](https://appimages.nba.com/p/tr:n-slnfre/2026/Courts/Los%20Angeles%20Lakers/LAL_CT_1.jpg)。参考图不随包分发。程序从 `src/venues.js` 读取配色与构图，用 `src/parquet.js`、`src/hardwood.js`、`src/lettering.js`、`src/court-details.js` 绘制。图鉴的平面与 3D 实景均来自游戏。
+- **尺寸与判分**　[NBA 规则第 1 条](https://official.nba.com/rule-no-1-court-dimensions-equipment/) 和 [第 5 条](https://official.nba.com/rule-no-5-scoring-and-timing/)。`src/court.js` 中场地长宽 94 × 50 英尺，直线三分区距边线 3 英尺，三分弧半径 23 英尺 9 英寸。绘制两英寸白线时把笔画中线内收一英寸。出手图与三分判定使用同一规则边界。模拟只取出手时角色的地面坐标。
+- **馆名与装饰**　参考 [联盟球馆目录](https://www.nba.com/news/all-30-nba-arenas-by-team)、[76 人主场更名公告](https://www.nba.com/sixers/news/home-of-76ers-to-have-new-name-xfinity-mobile-arena)、[冠军队史](https://www.nba.com/news/most-championships-nba-history)、[凯尔特人 6 号纪念图案](https://www.nba.com/news/boston-celtics-add-no-6-to-home-court-in-celebration-of-bill-russell)、[纽约球馆结构资料](https://www.severud.com/icons/madison-square-garden/) 和 [快船场馆资料](https://www.nba.com/gamenotes/clippers.pdf#page=3)。年份按现存球队沿革统计，1948 年已解散的巴尔的摩子弹队不计入华盛顿。场馆使用共享结构、独立装饰与按画质调整的座位数。旗帜取部分年份，灯光亮度为游戏美术参数。
+- **球衣**　参考 LockerVision 所示 [金州](https://lockervision.nba.com/game-outfit/golden-state-warriors?gameid=0022600101)、[洛杉矶](https://lockervision.nba.com/game-outfit/los-angeles-lakers?gameid=0022600380)、[芝加哥](https://lockervision.nba.com/game-outfit/chicago-bulls?gameid=0022600443)、[波特兰](https://lockervision.nba.com/game-outfit/portland-trail-blazers?gameid=0022600413)、[奥兰多](https://lockervision.nba.com/game-outfit/orlando-magic?gameid=0022600096) 等队的配色和图案。`src/club-kit.js`、`src/jersey.js` 用本地绘图生成衣料、文字、条纹和号码。主客配色以游戏中易于区分为准，号码只代表球场位置。未接入真实赛程的逐场换装。
 
 ## 球员记录
 

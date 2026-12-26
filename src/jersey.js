@@ -1,6 +1,7 @@
 import * as T from "three";
 import {loft,canvas,texture,standard,mark2d,displayFont,TAU} from "./graphics.js";
-import {art} from "./crest.js";
+import {wordmark,jerseyDetails} from "./club-kit.js";
+import {art,drawMark} from "./crest.js";
 import {clamp,randomStream,mix} from "./clubs.js";
 
 const smooth=t=>{t=clamp(t);return t*t*(3-2*t)};
@@ -98,9 +99,9 @@ function weave(c,seed,hi){
   });
   c.save();c.scale(.45,.45);c.fillStyle=c.createPattern(patch,"repeat");c.fillRect(0,0,2276,1140);c.restore();
 }
-function jerseyMap(p,team,home,hi){
-  const paint=home?team.color:"#eeeef0", fg=home?"#fffbef":team.color;
-  const trim=home?team.trim:team.color,secondary=home?fg:team.trim,ink="#12192c";
+function jerseyMap(p,team,dress,hi){
+  const {kit:paint,trim,accent:fg,colored:home}=dress;
+  const secondary=dress.gold?"#fff":home?fg:team.trim,ink="#12192c";
   const w=hi?2048:768,h=w/2;
   return texture(canvas(w,h,c=>{
     c.scale(w/1024,h/512);c.fillStyle=paint;c.fillRect(0,0,1024,512);
@@ -120,6 +121,7 @@ function jerseyMap(p,team,home,hi){
       }
     }else for(let y=350;y<512;y+=11)c.fillRect(0,y,1024,3.5);
     c.restore();
+    jerseyDetails(c,team,dress);
     for(const x of [256,768]){
       const ribbon=(half,bend,color)=>{
         c.fillStyle=color;c.beginPath();c.moveTo(x-half,512);c.lineTo(x+half,512);
@@ -146,25 +148,19 @@ function jerseyMap(p,team,home,hi){
         c.closePath();c.fill();
       };
       rib(front?32:25,trim);rib(front?23:17,secondary);rib(front?16:12,paint);
-      c.save();c.translate(0,front?140:105);
-      lettering(c,front?team.market:team.id,239,front?47:40,fg,home?ink:"#fffbef");c.restore();
-      const n=String(p.number);
-      c.fillStyle=fg;c.font=displayFont(front?161:210);
-      const y=front?271:259;
-      c.lineWidth=13;c.strokeStyle=home?ink:trim;c.strokeText(n,0,y,190);
-      c.lineWidth=8;c.strokeStyle=team.trim;c.strokeText(n,0,y,190);
-      c.lineWidth=3;c.strokeStyle=home?ink:"#fff";c.strokeText(n,0,y,190);
-      c.fillText(n,0,y,190);
+      c.font=displayFont(front?161:210);
+      wordmark(c,p,team,dress,front,lettering);
       if(front){
         mark2d(c,101,84,15,fg,paint);
-        c.save();c.translate(-122,67);c.scale(.49,.49);
-        c.fillStyle=fg;c.fill(new Path2D(art[team.id]),"evenodd");c.restore();
+        if(!drawMark(c,team.id,-98,84,39,34)){
+          c.save();c.translate(-122,67);c.scale(.49,.49);
+          c.fillStyle=fg;c.fill(new Path2D(art[team.id]),"evenodd");c.restore();
+        }
         c.fillStyle="#111620";c.fillRect(106,396,64,31);
         c.fillStyle="#f3ecdd";c.fillRect(109,399,58,25);
         c.fillStyle=ink;c.font=displayFont(12);c.fillText("CL  /  27",138,413);
       }else{
-        c.fillStyle=fg;c.fillRect(-13,42,26,25);
-        c.fillStyle=paint;c.font=displayFont(16);c.fillText("27",0,55);
+        drawMark(c,"NBA",0,56,19,37);
       }
       c.restore();
     }
@@ -172,8 +168,8 @@ function jerseyMap(p,team,home,hi){
   }),hi?8:4);
 }
 
-export function jersey(p,team,home,hi){
-  const material=standard("#fff",{map:jerseyMap(p,team,home,hi),roughness:.83});
+export function jersey(p,team,dress,hi){
+  const material=standard("#fff",{map:jerseyMap(p,team,dress,hi),roughness:.83});
   material.onBeforeCompile=shader=>{
     shader.fragmentShader=shader.fragmentShader.replace("#include <map_fragment>",`
       #include <map_fragment>

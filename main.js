@@ -6,10 +6,13 @@ import {Match,DT} from "./src/simulation.js";
 import {warmSurfaces} from "./src/surface.js";
 import {CourtView} from "./src/camera.js";
 import {Replay,snap,sample,REPLAY_FRAMES} from "./src/replay.js";
+import {ArenaTour} from "./src/tour.js";
+import {VENUES,homeId} from "./src/venues.js";
+import {paintPreviews,venueBrowser,tourPanel} from "./src/venue-ui.js";
 import {Studio} from "./src/studio.js";
 import {AudioCourt} from "./src/sound.js";
 import {Controls} from "./src/input.js";
-import {crest} from "./src/crest.js";
+import {crest,prepareMarks} from "./src/crest.js";
 import {directory,gallery,pool,starters,clubStrength,photo,label,localText} from "./src/league.js";
 import {el,esc,platform,go,click,ico} from "./src/kit.js";
 import * as menu from "./src/shell.js";
@@ -17,7 +20,7 @@ import {MatchHud,results,paused,leavePrompt,replayHud} from "./src/hud.js";
 
 const defaults={volume:.53,quality:1,level:1,camera:"default",arena:"main",photos:true,assist:true,hints:true,touch:"auto",meter:"arc",opening:true};
 const pages={home:menu.home,setup:menu.matchSetup,lineup:menu.lineupView,db:menu.database,
-  practice:menu.training,studio:menu.showroom,coach:coaching};
+  practice:menu.training,studio:menu.showroom,tour:tourPanel,coach:coaching};
 const optionIds=["level","quality","camera-mode","arena","photos","assist","hints","touch","meter","opening"];
 const system=window.UI;
 const read=(key,fallback)=>{try{return JSON.parse(localStorage.getItem("cl27-"+key))??fallback}catch{return fallback}};
@@ -33,7 +36,7 @@ export class Game {
     this.picks=read("picks",{});
     this.bestThree=read("best-three",0);
     this.restoreCover(read("cover",""));
-    this.sel=0;this.spot=0;this.dbClub="all";this.query="";this.sort="ovr";
+    this.sel=0;this.spot=0;this.tour=null;this.dbClub="all";this.query="";this.sort="ovr";
     this.look={team:2,role:0};this.frames=[];this.ready=0;
     this.sides=["GSW","LAL"];this.setup={n:5,period:60,to:11,versus:false};
     this.front=el("front");this.overlay=el("overlay");this.manager=el("manager");
@@ -47,6 +50,8 @@ export class Game {
     this.bind();
     system.init();
     this.home();
+    const venueRoute=/^#arenas(?:-([A-Z]{3}))?$/.exec(location.hash);
+    if(venueRoute){this.quick();this.venues(CLUB[venueRoute[1]]?.id)}
     requestAnimationFrame(t=>this.loop(t));
   }
   bind(){
@@ -100,6 +105,17 @@ export class Game {
         if(id){e.preventDefault();if(!e.repeat||id==="left"||id==="right"||id.includes("-"))this.replayAction(id);return}
       }
       if(e.target.matches("input,select,textarea"))return;
+      if(!this.modal&&this.page==="setup"&&e.code==="KeyV"){
+        e.preventDefault();if(!e.repeat)this.venues();return;
+      }
+      if(this.modal==="venues"&&e.code==="Enter"&&e.target.matches(".venue-item.current")){
+        e.preventDefault();if(!e.repeat)this.act(this.gmGame?"close":"host-here");return;
+      }
+      if(this.tour||this.modal==="venues"){
+        const id=(this.tour?{KeyC:"rb",KeyH:"preferences",KeyQ:"lt",KeyE:"rt",KeyA:"left",KeyD:"right",KeyW:"up",KeyS:"down"}:
+          {KeyA:"lb",KeyD:"rb",KeyV:"extra"})[e.code];
+        if(id){e.preventDefault();if(!e.repeat||["left","right","up","down","lt","rt"].includes(id))this.command(id);return}
+      }
       const hot=this.shortcut(e.code);
       if(hot){
         e.preventDefault();
@@ -124,12 +140,14 @@ export class Game {
     canvas.addEventListener("webglcontextrestored",()=>{
       if(this.match)this.view.prepare(this.match,this.renderOptions());
       if(this.studio)this.updateLook();
+      if(this.tour)this.tour.prepare(this.cfg.quality);
       this.toast("画面设备已恢复");
     });
     canvas.onpointerdown=e=>{
-      if(!this.studio&&!this.replay||!e.isPrimary)return;
+      if(!this.studio&&!this.tour&&!this.replay||!e.isPrimary)return;
       canvas.setPointerCapture(e.pointerId);this.dragX=e.clientX;this.dragY=e.clientY;this.moved=false;
       if(this.studio?.spin)this.toggleSpin();
+      if(this.tour?.auto){this.tour.auto=false;this.redraw()}
     };
     canvas.onpointermove=e=>{
       if(!canvas.hasPointerCapture(e.pointerId))return;
@@ -138,11 +156,14 @@ export class Game {
       this.moved=true;this.dragX=e.clientX;this.dragY=e.clientY;
       if(this.studio)this.studio.turn+=dx*.012;
       else if(this.replay)this.orbit(-dx*.009,dy*.006,0);
+      else if(this.tour)this.tour.orbit(-dx*.006,dy*.006,0);
     };
     canvas.onpointerup=e=>{
+      if(canvas.hasPointerCapture(e.pointerId)&&this.tour?.clean&&!this.moved)this.act("tour-hud");
       if(canvas.hasPointerCapture(e.pointerId)&&this.replay?.clean&&!this.moved)this.replayAction("clean");
     };
     canvas.onwheel=e=>{
+      if(this.tour){e.preventDefault();this.tour.orbit(0,0,-e.deltaY*.0016);return}
       if(this.replay){e.preventDefault();this.orbit(0,0,e.deltaY*.0012);return}
       if(!this.studio)return;
       e.preventDefault();this.studio.zoom=clamp(this.studio.zoom-e.deltaY*.0015);
@@ -165,6 +186,7 @@ export class Game {
     const scroll=keepScroll?["pool-scroll","db-scroll","front"].map(id=>[id,el(id)?.scrollTop||0]):[];
     const focus=document.activeElement?.dataset?.do;
     this.front.innerHTML=pages[this.page](this);
+    if(this.page==="setup")paintPreviews(this.front);
     if(this.page==="db")this.populate();
     for(const [id,v] of scroll)if(el(id))el(id).scrollTop=v;
     if(keepScroll&&focus)this.front.querySelector('[data-do="'+CSS.escape(focus)+'"]')?.focus({preventScroll:true});
@@ -173,7 +195,7 @@ export class Game {
     this.hideModal();this.page=page;document.body.dataset.page=page;
     this.input.set("menus");this.front.hidden=page==="gm"||page==="court";
     this.manager.hidden=page!=="gm";
-    el("stage").hidden=page!=="court"&&page!=="studio";
+    el("stage").hidden=!["court","studio","tour"].includes(page);
     el("hud").hidden=page!=="court";
     if(this.front.hidden)this.front.replaceChildren();else {this.front.scrollTop=0;this.redraw()}
   }
@@ -206,7 +228,8 @@ export class Game {
     if(p)this.card({...p,teamId:engine.state.userTeamId});
   }
   club(id){return CLUB[id]}
-  crest(id){return crest(CLUB[id])}
+  venue(id){return VENUES[id]?.name||""}
+  crest(id){return CLUB[id]?crest(CLUB[id]):""}
   gmHead(p){return photo(p,this.cfg.photos)}
   gmLabel(p){return esc(label(p))}
   localText(text){return localText(text)}
@@ -251,6 +274,19 @@ export class Game {
     if(old>=0)e.selected[old]=e.selected[e.slot];
     e.selected[e.slot]=p.id;
     e.slot=(e.slot+1)%e.n;this.redraw(true);
+  }
+  venues(id=homeId(this),focus){
+    if(!CLUB[id]||this.page!=="setup")return;
+    this.venueId=id;
+    this.showModal("venues",venueBrowser(this),focus||"venue:"+id);
+    paintPreviews(this.overlay);
+  }
+  hostHere(){
+    if(this.modal!=="venues"||this.gmGame)return;
+    if(this.venueId===this.sides[1])this.sides.reverse();
+    else this.sides[0]=this.venueId;
+    if(this.cfg.arena!=="main"){this.cfg.arena="main";this.saveSettings()}
+    this.close();this.redraw(true);
   }
   changeTeam(side,dir){
     let index=CLUB[this.sides[side]].index;
@@ -344,6 +380,10 @@ export class Game {
       if(this.sheet>=0)return this.coachCommand("coach-stats");
       return this.showModal("coach-exit",coachExit(this),"close");
     }
+    if(this.tour){
+      if(this.tour.clean)return this.act("tour-hud");
+      this.clearPlay();this.showPage("setup");this.venues(this.venueId,"tour");return;
+    }
     if(this.page==="studio"){this.clearPlay();this.showPage("practice");return}
     if(this.page==="lineup")return this.closeEdit(false);
     if(this.gmGame)return this.gm();
@@ -386,7 +426,21 @@ export class Game {
       else if(id==="start")this.replayAction("back");
       return;
     }
+    if(this.tour){
+      if(id==="lb"||id==="rb")this.act("view:"+(this.tour.index+sign));
+      if(id==="lt"||id==="rt")this.tour.orbit(0,0,sign*.21);
+      if(id==="extra")this.act("tour-spin");
+      if(id==="preferences")this.act("tour-hud");
+      if(id==="start")this.back();
+      return;
+    }
     if(this.modal){
+      if(this.modal==="venues"){
+        if(shoulders.includes(id))this.act("venue-step:"+sign);
+        if(id==="extra")this.act("tour");
+        if(id==="start")this.act(this.gmGame?"close":"host-here");
+        return;
+      }
       if(this.modal==="pause"){
         if(id==="start")this.resume();
         if(id==="extra")this.act("stats");
@@ -449,6 +503,13 @@ export class Game {
       if(b.matches?.(".resume-save")&&id==="down")return this.front.querySelector(".mode.active").focus();
       const vertical=id==="up"||id==="down";
       if(!vertical||!b.closest?.(".tools,.featured"))return this.changeMode(sign);
+    }
+    if(this.modal==="venues"&&accept&&b.matches?.(".venue-item.current"))return this.act(this.gmGame?"close":"host-here");
+    if(this.tour){
+      if(accept)return this.act("tour-spin");
+      if(id==="left"||id==="right")this.tour.orbit(sign*.08,0,0);
+      else this.tour.orbit(0,sign*.093,0);
+      return;
     }
     if(!this.modal&&this.page==="studio"&&!accept){
       if(id==="left"||id==="right")this.studio.turn+=sign*.25;
@@ -562,6 +623,15 @@ export class Game {
       case "athlete":{
         const teamId=this.sides[+x];this.card({...this.starting(teamId)[+y],teamId});break;
       }
+      case "venues":this.venues();break;
+      case "venue":this.venues(x);break;
+      case "venue-step":this.venues(CLUBS[wrap(CLUB[this.venueId].index+Number(x),CLUBS.length)].id);break;
+      case "host-here":this.hostHere();break;
+      case "tour":if(this.modal==="venues")this.load3D("tour");break;
+      case "view":if(this.tour){this.tour.select(+x);this.redraw(true)}break;
+      case "tour-hud":if(this.tour){this.tour.clean=!this.tour.clean;this.redraw(true)}break;
+      case "tour-spin":if(this.tour){this.tour.auto=!this.tour.auto;this.redraw(true)}break;
+      case "zoom-tour":if(this.tour)this.tour.orbit(0,0,+x*.21);break;
       case "swap-teams":if(!this.gmGame){this.sides.reverse();this.redraw(true)}break;
       case "random":{
         const i=Math.floor(Math.random()*CLUBS.length),j=wrap(i+1+Math.floor(Math.random()*(CLUBS.length-1)),CLUBS.length);
@@ -627,7 +697,7 @@ export class Game {
   }
   async load3D(kind){
     if(this.busy)return;
-    const challenge=kind==="challenge",practice=kind==="drill"||challenge,studio=kind==="studio";
+    const tour=kind==="tour",challenge=kind==="challenge",practice=kind==="drill"||challenge,studio=kind==="studio";
     if(kind==="game"&&this.sides.some(id=>this.starting(id).length<this.setup.n))
       return this.toast("阵容不完整，请补充健康球员。");
     this.busy=true;
@@ -635,10 +705,14 @@ export class Game {
     this.audio.start();this.audio.emit("open");this.input.set("menus");
     await stepFrame();await stepFrame();
     try{
-      await warmSurfaces();
+      await Promise.all([tour?null:warmSurfaces(),prepareMarks(),document.fonts.load("150px Anton").catch(()=>[])]);
       el("stage").hidden=false;
       this.view??=new CourtView(el("court"));
-      if(studio){
+      if(tour){
+        const home=CLUB[this.venueId],away=CLUB[this.sides[this.sides[1]===this.venueId?0:1]];
+        this.tour=new ArenaTour(this.view,home,away,this.cfg.quality);
+        this.showPage("tour");
+      }else if(studio){
         this.studioTime=0;document.body.dataset.page="studio";
         this.studio=new Studio(this.view,{club:CLUBS[this.look.team],role:this.look.role,zoom:0});
         this.showPage("studio");
@@ -665,7 +739,8 @@ export class Game {
   }
   clearPlay(){
     this.input.set("menus");this.audio.bed(false);
-    if(this.match||this.studio)this.view?.clear();
+    if(this.match||this.studio||this.tour)this.view?.clear();
+    this.tour=null;
     this.match=this.hud=this.studio=this.replay=null;
     this.paused=false;this.frames=[];el("hud").replaceChildren();
   }
@@ -794,13 +869,14 @@ export class Game {
     requestAnimationFrame(t=>this.loop(t));
     // Avoid redundant GPU work on 165/240 Hz screens without changing fixed-step timing.
     if(this.last&&time<(this.nextDraw||0)-.5)return;
-    const limit=this.studio?60:120;
+    const limit=this.studio||this.tour?60:120;
     this.nextDraw=Math.max(time,(this.nextDraw||0)+1000/limit);
     const dt=this.last?clamp((time-this.last)/1000,0,.24):DT;
     this.last=time;
     if(this.busy)return;
     this.input.poll();
     if(this.match)this.tick(dt);
+    else if(this.tour)this.tour.draw(dt);
     else if(this.studio){this.studioTime+=dt;this.studio.draw(this.studioTime)}
   }
 }

@@ -1,18 +1,18 @@
 import * as T from "three";
 import {PI,TAU,vec,standard} from "./graphics.js";
-import {HEIGHT,RIM} from "./simulation.js";
+import {HEIGHT,RIM,IN} from "./court.js";
 
 // Both sides of a diamond meet at the same knot. Starting coordinates are
 // immutable so a seek or reverse step reproduces a swish without integration.
 export function netting(parent,side,rim){
-  const rows=[.227,.214,.185,.159,.141,.134,.129,.132];
+  const rows=[.239,.214,.185,.159,.141,.134,.129,.132];
   const knots=[],strands=[],dummy=new T.Object3D();
   const yarn=standard("#fffbee",{roughness:.84,emissive:"#342e24"});
   for(let j=0;j<rows.length;j++){
     for(let i=0;i<12;i++){
       const phase=(i+(j%2)*.5)*TAU/12;
       const r=rows[j],v=j/(rows.length-1);
-      knots.push(vec(Math.sin(phase)*r,HEIGHT-v*.478-.014,Math.cos(phase)*r));
+      knots.push(vec(Math.sin(phase)*r,HEIGHT-v*18*IN-.014,Math.cos(phase)*r));
       if(j){
         const up=(j-1)*12;
         strands.push([j*12+i,up+i],[j*12+i,up+(i+(j%2?1:11))%12]);

@@ -4,6 +4,7 @@ import {HEIGHT,RIM,ATTACK} from "./simulation.js";
 import {officials,positionOfficial,refereeKit,tailoring,uniformLeg,whistlePosture,whistleSleeve,belt} from "./officials.js";
 import {surfaces} from "./surface.js";
 import {makeShoes,sneakers} from "./footwear.js";
+import {kitColors} from "./club-kit.js";
 import {singlet,jersey} from "./jersey.js";
 import {UpperBody} from "./arms.js";
 import {createHead,drawHead,complexion as skins} from "./heads.js";
@@ -123,12 +124,12 @@ export class Athletes{
       if(p.official)return {head:createHead(p,false,maps),upper:new UpperBody(scene,p,skins[p.skin],INK,false,maps),
         accent:ONYX,trim:ONYX,shoe:ONYX,mat:refereeKit(p),uniform};
       const team=m.cfg.clubs[p.team];
-      const home=p.team===0;
-      const kit=home?team.color:IVORY,accent=home?IVORY:team.color;
-      const trim=home?team.trim:team.color;
+      const home=p.team===(m.cfg.homeSide||0);
+      const dress=kitColors(team,home,m.cfg.clubs[m.cfg.homeSide||0]);
+      const {kit,accent,trim}=dress;
       const shoe=[accent,trim,kit,IVORY,INK][p.shoe];
-      const mat=jersey(p,team,home,hi);
-      return {head:createHead(p,hi,maps),shorts:new Shorts(scene,kit,accent,trim,hi),legs:new Legs(scene,p,skins[p.skin],trim,maps),upper:new UpperBody(scene,p,skins[p.skin],kit,hi,maps),skin:skins[p.skin],kit,accent,trim,shoe,mat};
+      const mat=jersey(p,team,dress,hi);
+      return {head:createHead(p,hi,maps),shorts:new Shorts(scene,kit,accent,trim,hi,team),legs:new Legs(scene,p,skins[p.skin],trim,maps),upper:new UpperBody(scene,p,skins[p.skin],kit,hi,maps),skin:skins[p.skin],kit,accent,trim,shoe,mat};
     });
   }
   draw(m,hero=null){

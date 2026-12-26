@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark"><meta name="referrer" content="no-referrer">
+<title>30 队主场图鉴 · 巅峰球场 27</title>
+<style>
+@font-face{font-family:Anton;src:url("%%ANTON%%")}@font-face{font-family:Barlow;src:url("%%BARLOW%%");font-weight:800}
+:root{--ink:#080d16;--line:#ffffff23;--muted:#adb7c5;--hot:#ff6033;--team:#1d428a;--trim:#fdb927}
+*{box-sizing:border-box}html{scrollbar-color:#596073 #0e1621}
+body{margin:auto;background:radial-gradient(100% 85% at 30% -41%,color-mix(in srgb,var(--team),transparent 29%),transparent),#090e18;
+ color:#f6f6ef;min-height:100vh;font:15px "Microsoft YaHei UI",system-ui,sans-serif;padding:0 clamp(16px,3vw,70px) 20px;max-width:2024px}
+a,button,input{font:inherit;color:inherit}a{text-decoration:none}
+button{border:0;background:none;cursor:pointer;padding:0}
+a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid #ff844f;outline-offset:2px}
+header,main,.cluster,.mode,.bar,.venue,.caption,footer,.tabs{display:flex;align-items:center}
+header{border-bottom:1px solid var(--line);justify-content:space-between;height:clamp(62px,7.1vh,85px);gap:1em}
+.brand{letter-spacing:-.02em;font:400 clamp(21px,1.8vw,34px)/1 Anton;transform:skewX(-8deg);white-space:nowrap}
+.brand b{font-weight:400;color:var(--hot)}header .tag{margin-right:auto;font-weight:800;letter-spacing:.04em;border-left:1px solid var(--line);padding-left:1em}
+header a,.caption a{color:var(--muted);font-size:13px}
+header a:hover,.caption a:hover,footer a:hover{color:var(--hot)}
+main{align-items:stretch;gap:clamp(18px,2.5vw,48px);padding-top:clamp(16px,2.7vh,40px)}
+article{flex:1;min-width:0}.venue{gap:1.15em;padding-bottom:18px}
+.venue img{height:clamp(54px,5.66vw,104px);width:clamp(54px,6.2vw,109px);object-fit:contain;filter:drop-shadow(0 6px 6px #0009)}
+#info{min-width:0;flex:1}
+h1{font:800 clamp(26px,3.25vw,67px)/1 Barlow;text-transform:uppercase;margin:.1em 0 .03em;letter-spacing:-.019em}
+#location{color:var(--muted);font-size:clamp(12px,.96vw,18px);font-weight:700;line-height:1.15}
+#location b{color:var(--trim);margin-right:.4em;background:#0d1521;padding:0 .35em;font:800 1.16em Barlow}
+.actions{display:flex;gap:6px}.arrow{font:700 30px/1 Arial;width:1.44em;height:1.44em;background:#ffffff10;display:grid;place-items:center}
+.arrow:hover{background:#ffffff27}
+figure{margin:0;position:relative;background:#0b1019;aspect-ratio:16/9;overflow:hidden;border-bottom:3px solid var(--trim)}
+#hero{object-fit:contain;width:100%;height:100%;position:absolute;inset:0;cursor:zoom-in}
+figure.floor{background:linear-gradient(145deg,#162135,#050910)}
+figure.floor #hero{padding:2.1%}
+.mode{position:absolute;right:12px;top:12px;gap:.6em;padding:.54em .81em;background:#080d19d9;color:white;font-size:12px;pointer-events:none}
+.mode i{width:.56em;aspect-ratio:1;border-radius:50%;background:#ff5529}
+#expand{position:absolute;bottom:12px;right:12px;background:#080d18db;padding:.65em 1.2em;font-size:13px}
+#expand:hover{background:#f6f6ef;color:#101212}
+.bar{justify-content:space-between;gap:16px;background:#0d1420;margin-top:5px}
+.tabs{gap:3px;flex:1}.tabs button{padding:.82em 1.17em;font-weight:700;color:var(--muted);white-space:nowrap}
+.tabs button[aria-pressed=true]{background:#f4f5f1;color:#0a0d13}
+.tabs button:not([aria-pressed=true]):hover{color:white;background:#ffffff13}
+.launch{display:inline-flex;justify-content:center;align-items:center;background:var(--hot);padding:.87em 1.4em;color:#0a0d13;font-weight:900;white-space:nowrap}
+.launch:hover{background:#ff845d}.launch b{font:800 1.4em/.7 Barlow;margin-left:1em}
+.caption{padding:1.1em 0 .4em;gap:1em;flex-wrap:wrap;font-size:.95em}
+.caption .years{font-size:.91em;color:#bdc4d3;cursor:help}.caption a{margin-left:auto}
+aside{width:clamp(249px,21.24vw,389px);flex:none;display:flex;flex-direction:column;gap:10px}
+.cluster{justify-content:space-between;gap:12px}
+h2{font-size:clamp(17px,1.44vw,27px);margin:0;font-weight:900}
+.cluster small{font:800 1.41em Barlow;color:#98a4b8}
+.search{display:flex;align-items:center;gap:.6em;padding:0 .88em;background:#ffffff08;border:1px solid var(--line);color:#9caecb}
+.search input{width:100%;color:white;height:2.8em;background:none;border:0;font-size:14px}
+.search input::placeholder{color:#a1aab9}
+#clubs{display:grid;gap:4px;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:clamp(41px,3.81vw,76px)}
+.team{font:800 clamp(15px,1.22vw,23px) Barlow;display:flex;align-items:center;justify-content:center;gap:.4em;
+ border:1px solid #ffffff09;background:#ffffff09;box-shadow:inset 0 3px transparent}
+.team img{width:41%;height:72%;object-fit:contain;pointer-events:none}
+.team:hover{background:#ffffff20}.team[aria-pressed=true]{background:#f8f8f0;color:#10131d;box-shadow:inset 0 -4px var(--hot)}
+aside p{color:#9caecb;font-size:13px;line-height:1.72;margin:.1em 0}
+footer{justify-content:space-between;border-top:1px solid var(--line);margin-top:1.31em;padding:1.19em 0 .1em;color:#9eacbe;gap:2em;font-size:12px;line-height:1.72}
+footer a{color:#d1d6e1}
+body.zoomed figure{position:fixed;z-index:5;inset:0;width:100vw;height:100vh;height:100dvh;border:none;background:#04060a}
+body.zoomed #hero{cursor:zoom-out;padding:0}
+body.zoomed figure:after{content:attr(data-name);position:absolute;bottom:18px;left:18px;text-shadow:0 2px 5px #000c;
+ font:800 clamp(16px,2vw,33px) Barlow;pointer-events:none;background:#050912bc;padding:.11em .4em;text-transform:uppercase}
+body.zoomed{overflow:hidden}
+@media(max-width:1150px){
+ body{font-size:14px}main{gap:18px}.tabs button{padding:.85em .8em}
+ .launch{padding:.88em .87em}.bar{gap:3px}.caption{font-size:13px}.caption a{margin:0}
+ #clubs{grid-auto-rows:40px}aside{width:247px}
+}
+@media(max-width:950px){
+ main{flex-direction:column;gap:20px}aside{width:100%}#clubs{grid-template-columns:repeat(6,minmax(0,1fr));grid-auto-rows:54px}
+ #info h1{font-size:clamp(28px,5.17vw,47px)}.venue{gap:1em}.venue img{width:64px;height:58px}
+ .caption a{margin-left:auto}.team{font-size:17px}
+}
+@media(max-width:650px){
+ body{padding:0 13px 20px}header{height:56px;gap:.72em}header .tag{font-size:13px;padding-left:.69em}.brand{font-size:19px}
+ #hero{object-fit:contain}.mode{font-size:10px;top:5px;right:5px}
+ #expand{bottom:5px;right:5px;font-size:11px;padding:.47em .7em}
+ .venue{padding-bottom:12px;gap:8px}.venue img{height:43px;width:45px}
+ #info h1{font-size:clamp(19px,5.52vw,32px)}#location{font-size:11px}
+ .actions{gap:2px}.arrow{font-size:21px;width:1.44em;height:1.68em}
+ .bar{flex-wrap:wrap;row-gap:5px}.tabs{gap:1px;width:100%;flex-basis:100%}
+ .tabs button{flex:1;font-size:13px;padding:.85em .15em}
+ .launch{width:100%}.caption{font-size:12px;gap:6px}.caption a{margin-left:0}
+ #clubs{grid-template-columns:repeat(5,minmax(0,1fr));grid-auto-rows:50px}
+ .team{font-size:14px;gap:4px}.team img{width:44%;height:71%}
+ footer{flex-direction:column;gap:.46em;align-items:start}
+ body.zoomed figure:after{bottom:6px;left:7px;font-size:14px;max-width:65%}
+}
+@media(max-width:399px){#clubs{grid-template-columns:repeat(4,minmax(0,1fr))}.team{font-size:15px}.venue img{width:34px}.actions{gap:1px}.arrow{font-size:18px}}
+@media(max-width:359px){header a{font-size:11px}header .tag{font-size:12px}.brand{font-size:16px}}
+</style></head>
+<body>
+<header><div class="brand">COURTLINE <b>27</b></div><div class="tag">30 队主场图鉴</div><a href="开玩指南.html">开玩指南 ↗</a></header>
+<main>
+<article>
+ <div class="venue"><img id="logo" alt=""><div id="info" aria-live="polite"><div id="location"></div><h1></h1></div>
+ <div class="actions"><button id="prev" class="arrow" aria-label="上一队">‹</button><button id="next" class="arrow" aria-label="下一队">›</button></div></div>
+ <figure><img id="hero" alt=""><div class="mode"><i></i><span id="mode">实机看台</span></div><button id="expand">放大</button></figure>
+ <div class="bar"><div class="tabs" role="group" aria-label="视角">
+  <button>看台全景</button><button>地板细节</button><button>高空俯瞰</button><button>穹顶大屏</button>
+ </div><a class="launch" id="launch" href="Courtline27/index.html#arenas-GSW">进入球馆巡礼 <b>››</b></a></div>
+ <div class="caption"><strong></strong><span class="years"></span><a id="reference" target="_blank" rel="noopener noreferrer">NBA 官方场地图 ↗</a></div>
+</article>
+<aside>
+ <div class="cluster"><h2>选择球队</h2><small id="total">30 / 30</small></div>
+ <label class="search"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+ <input type="search" placeholder="搜球队、球馆或城市" aria-label="搜球队、球馆或城市"></label>
+ <div id="clubs"></div>
+ <p>← → 切换球队，↑ ↓ 切换视角。点击大图放大，按 Esc 返回。</p>
+</aside>
+</main>
+<footer><span>2026–27 赛季常规主场参考 · 3D 画面取自《巅峰球场 27》。建筑、文字与赞助标识为近似绘制。队史冠军含迁址前记录。</span>
+ <span>资料来自 <a href="https://lockervision.nba.com/" target="_blank" rel="noopener noreferrer">NBA LockerVision</a> 和 <a href="https://www.nba.com/news/most-championships-nba-history" target="_blank" rel="noopener noreferrer">NBA 历史统计</a></span></footer>
+<script>
+const clubs=%%RECORDS%%;
+const $=s=>document.querySelector(s),tabs=[...document.querySelectorAll(".tabs button")];
+const photo=$("#hero"),box=$("figure"),search=$("input");
+const first=location.hash.slice(1).split("-");
+let current=clubs.find(c=>c.id===first[0])||clubs.find(c=>c.id==="GSW");
+let view=tabs[Number(first[1])]?Number(first[1]):0,filtered=clubs;
+function draw(){
+ const t=current;
+ document.documentElement.style.setProperty("--team",t.color);
+ document.documentElement.style.setProperty("--trim",t.trim==="#191921"?"#fe8494":t.trim);
+ $("#logo").src=t.emblem;$("h1").textContent=t.name;box.dataset.name=t.name;
+ $("#location").innerHTML="<b>"+t.id+"</b> "+t.team+"　/　"+t.city;
+ tabs.forEach((b,i)=>b.setAttribute("aria-pressed",i===view));
+ const title=tabs[view].textContent;photo.alt=t.name+" · "+title;photo.src=t.photos[view];
+ box.classList.toggle("floor",view===1);
+ $("#mode").textContent=view===1?"游戏内场地图":"3D 实机 · "+title;
+ $(".caption strong").textContent=t.detail;
+ $(".years").textContent=t.years.length?"队史 "+t.years.length+" 冠":"";
+ $(".years").title=t.years.join(" · ");
+ $("#reference").href=t.reference;$("#launch").href="Courtline27/index.html#arenas-"+t.id;
+ for(const btn of $("#clubs").children)btn.setAttribute("aria-pressed",btn.dataset.team===t.id);
+ document.title=t.team+" · "+t.name+" | 30 队主场图鉴";
+ try{history.replaceState(null,"","#"+t.id+"-"+view)}catch{}
+}
+function list(){
+ const text=search.value.replace(/\s/g,"").toLowerCase(),grid=$("#clubs");
+ filtered=clubs.filter(t=>[t.id,t.name,t.city,t.team,t.en,t.keywords].join(" ").replace(/\s/g,"").toLowerCase().includes(text));
+ $("#total").textContent=String(filtered.length).padStart(2,"0")+" / 30";
+ grid.replaceChildren();
+ for(const t of filtered){
+  const btn=document.createElement("button");btn.className="team";btn.dataset.team=t.id;btn.title=t.team+" · "+t.name;
+  btn.setAttribute("aria-label",t.team);btn.innerHTML='<img alt="" src="'+t.emblem+'"><span>'+t.id+'</span>';
+  btn.onclick=()=>{current=t;draw();if(innerWidth<951)$("article").scrollIntoView({block:"start"})};grid.append(btn);
+ }
+ if(filtered.length&&!filtered.includes(current))current=filtered[0];
+ if(!filtered.length){const p=document.createElement("p");p.textContent="未找到球队";p.style.gridColumn="1/-1";grid.append(p)}
+ draw();
+}
+function cycle(n){
+ const set=filtered.length?filtered:clubs;
+ let i=set.indexOf(current);
+ if(i===-1)i=n===1?-1:0;
+ current=set[(i+n+set.length)%set.length];draw();
+}
+function zoom(){
+ const full=document.body.classList.toggle("zoomed");
+ $("#expand").textContent=full?"收起":"放大";
+}
+$("#next").onclick=()=>cycle(1);$("#prev").onclick=()=>cycle(-1);$("#expand").onclick=photo.onclick=zoom;
+search.oninput=list;
+tabs.forEach((btn,i)=>btn.onclick=()=>{view=i;draw()});
+document.addEventListener("keydown",e=>{
+ if(e.target===search||e.isComposing||e.altKey||e.ctrlKey||e.metaKey)return;
+ if(e.key==="Escape"&&document.body.classList.contains("zoomed"))zoom();
+ if(!e.key.startsWith("Arrow"))return;
+ e.preventDefault();
+ if(e.key==="ArrowLeft"||e.key==="ArrowRight")cycle(e.key==="ArrowLeft"?-1:1);
+ else{view=(view+(e.key==="ArrowUp"?3:1))%4;draw()}
+});
+list();
+</script></body></html>

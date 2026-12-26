@@ -1,5 +1,5 @@
-// Original internal club marks. One shape language at the selector, tip and score bug.
-// All motifs fit the same 54 × 31 safe area and use a shared two-colour shield.
+// Fallback for environments without an SVG decoder. The normal UI and court
+// use the official identifiers embedded at build time from src/emblems.
 export const art={
  NYK:"M25 43V32H31V25H38V35H42V25H47V17H53V25H58V34H62V21H69V29H75V43ZM48 13H52V19H48Z",
  LAL:"M25 42L51 15L66 30H56L51 25L36 42ZM44 42L56 31H74L63 42ZM20 42L32 29H39L27 42Z",
@@ -32,8 +32,45 @@ export const art={
  SAC:"M24 20L41 29L50 14L59 29L76 20L70 38H30ZM32 40H68V44H32Z",
  UTA:"M23 42L36 22H44L36 34H45L58 14H66L57 30H66L72 21L78 23L67 42Z"
 };
+const logos=typeof __COURTLINE_MARKS__==="undefined"?{}:__COURTLINE_MARKS__;
+const rendered=new Map();
+let ready;
+// Rasterise each primary mark once. Measure the nontransparent area rather
+// than assuming that the publisher's 400-unit view boxes have equal padding.
+export function prepareMarks(){
+  if(ready)return ready;
+  const sheet=document.createElement("canvas");
+  sheet.width=sheet.height=128;
+  const c=sheet.getContext("2d",{willReadFrequently:true});
+  ready=Promise.all(Object.entries(logos).map(async ([id,url])=>{
+    const image=new Image(1024,1024);
+    image.src=url;
+    try{
+      await image.decode();
+      c.clearRect(0,0,128,128);
+      c.drawImage(image,0,0,128,128);
+      const data=c.getImageData(0,0,128,128).data;
+      let x0=128,x1=0,y0=128,y1=0;
+      for(let i=0;i<128*128;i++)if(data[i*4+3]>20){
+        const x=i%128,y=i>>7;
+        x0=Math.min(x0,x);x1=Math.max(x1,x+1);y0=Math.min(y0,y);y1=Math.max(y1,y+1);
+      }
+      if(x1<=x0||y1<=y0)return;
+      rendered.set(id,{image,ax:(x0+x1)/256,ay:(y0+y1)/256,width:(x1-x0)/128,height:(y1-y0)/128});
+    }catch{ /* Retain the local geometric insignia if an SVG cannot decode. */ }
+  }));
+  return ready;
+}
+export function drawMark(c,id,x,y,w,h=w){
+  const mark=rendered.get(id);
+  if(!mark)return false;
+  const size=Math.min(w/mark.width,h/mark.height);
+  c.drawImage(mark.image,x-size*mark.ax,y-size*mark.ay,size,size);
+  return true;
+}
 export function crest(club){
  const id=club.id;
+ if(logos[id])return `<img aria-hidden="true" class="crest" alt="" draggable="false" src="${logos[id]}">`;
  return `<svg aria-hidden="true" focusable="false" viewBox="0 0 100 100" class="crest">
  <path fill="#090d17" d="M50 1L94 15V53Q90 81 50 99Q10 81 6 53V15Z"/>
  <path fill="var(--trim)" stroke="#fff" stroke-opacity=".76" stroke-width="2" d="M50 5L90 18V52Q86 78 50 94Q14 78 10 52V18Z"/>

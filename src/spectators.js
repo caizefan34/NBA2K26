@@ -177,18 +177,18 @@ function seated(kind,detail){
 
 const brown=["#25191a","#372019","#120e0d","#ac7041","#16141b","#41271e","#5b3927","#1c1312"];
 const pants=["#222936","#28334d","#353d50","#704c32","#6d7d8d","#2e3746","#181821","#191b20"];
-export function grandstand(root,people,quality){
+export function grandstand(root,people,quality,house=1){
   const rng=randomStream(17263);
   const crowd=new T.Group(),farSide=new T.Group();root.add(crowd,farSide);
-  const t={value:0},noise={value:0};
+  const t={value:0},noise={value:0},support={value:1};
   const material=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide});
   material.onBeforeCompile=shader=>{
-    shader.uniforms.reaction=noise;shader.uniforms.seconds=t;
+    shader.uniforms.reaction=noise;shader.uniforms.seconds=t;shader.uniforms.support=support;
     shader.vertexShader=`
       attribute vec3 cheer,topTint,skinTint,hairTint,pantsTint;
       attribute vec3 variation;
       attribute float thread;
-      uniform float reaction,seconds;
+      uniform float reaction,seconds,support;
     `+shader.vertexShader
       .replace("#include <color_vertex>",`
         vec3 channel=thread<.5? vec3(1.):thread<1.5?topTint:thread<2.5?skinTint:
@@ -198,7 +198,8 @@ export function grandstand(root,people,quality){
       .replace("#include <begin_vertex>",`
         float u=seconds*1.72+variation.x;
         float x=max(0.,sin(u));
-        float f=variation.z*smoothstep(.04,.43,reaction)*(1.-smoothstep(.76,.96,reaction));
+        float response=variation.z*support;
+        float f=(response<0.?-.13*response:response)*smoothstep(.04,.43,reaction)*(1.-smoothstep(.76,.96,reaction));
         vec3 transformed=mix(position,cheer,f);
         float bend=smoothstep(.64,1.23,position.y);
         transformed.x+=bend*(.025*sin(u+.87)+f*.063*sin(u*4.));
@@ -221,18 +222,25 @@ export function grandstand(root,people,quality){
     const rows=new T.InstancedMesh(geo,material,n);
     const tex=["topTint","skinTint","hairTint","pantsTint","variation"];
     for(const k of tex)geo.setAttribute(k,new T.InstancedBufferAttribute(new Float32Array(3*n),3));
-    group.forEach(({seat,ry,top,face,height,phase,fan,reserve},i)=>{
-      const exposure=(.13+.54*Math.exp(-seat.y*.51))*(.58+.57*rng())*(reserve?.89:1);
+    group.forEach(({seat,ry,top,face,height,phase,fan,reserve,press,visitor},i)=>{
+      const spill=house+(1-house)*.68*Math.exp(-seat.y*.98);
+      const exposure=(.13+.54*Math.exp(-seat.y*.51))*(.58+.57*rng())*(reserve?.89:press?1:spill);
       dummy.position.copy(seat);
       dummy.rotation.set(0,ry+(rng()-.5)*.43+(ry===0?-seat.x*.024:Math.sign(ry)*seat.z*.036),0,"YXZ");
       dummy.scale.set(.91+rng()*.14,height,.95+rng()*.15);dummy.updateMatrix();rows.setMatrixAt(i,dummy.matrix);
       const colors=[top,face,brown[Math.floor(rng()*brown.length)],pants[Math.floor(rng()*pants.length)]];
       colors.forEach((v,j)=>temp.set(v).toArray(geo.attributes[tex[j]].array,i*3));
-      geo.attributes.variation.setXYZ(i,phase,exposure,fan?1:.03+rng()*.16);
+      // Negative weights are visiting supporters and the road bench.
+      const road=visitor||(!reserve&&!press&&!fan&&phase<.55);
+      geo.attributes.variation.setXYZ(i,phase,exposure,road?-.97:fan?1:.03+rng()*.16);
     });
     // Keep the upper decks out of the sub-resolution floor reflection.
     if(id%64<32||quality===1)rows.layers.set(1);
     rows.computeBoundingSphere();(id>=64?farSide:crowd).add(rows);
   }
-  return (m,showFar)=>{farSide.visible=showFar;t.value=m.elapsed;noise.value=m.led};
+  return (m,showFar)=>{
+    farSide.visible=showFar;t.value=m.elapsed;noise.value=m.led;
+    const side=m.scoredBy??m.lastScore?.team;
+    support.value=side===(m.cfg.homeSide??0)?1:-1;
+  };
 }

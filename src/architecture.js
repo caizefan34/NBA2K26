@@ -1,5 +1,6 @@
 import * as T from "three";
 import {PI,vec,texture,canvas,flat,standard} from "./graphics.js";
+import {banners,garden,archLights} from "./rafters.js";
 import {randomStream} from "./clubs.js";
 
 const dark="#10131d",black="#070a10",brushed="#697687";
@@ -39,7 +40,10 @@ export function architecture(root,team,night,quality){
   const lights=[];
   rig.panel(black,78,.51,59,0,17.8,0);
   const white=night?"#cdf7ff":"#fff6e4";
-  for(let i=-6;i<=6;i++){
+  if(team.id==="NYK")garden(roof,rig);
+  else archLights(roof,team);
+  banners(upper,team);
+  if(team.id!=="NYK")for(let i=-6;i<=6;i++){
     const x=i*4.7;
     for(const h of [15.53,16.57])rig.panel("#303848",x,h,-2,.18,.18,39);
     for(let j=-8;j<=7;j++)
@@ -75,6 +79,7 @@ export function architecture(root,team,night,quality){
   for(const rot of [0,1,-1,2]){
     const angle=-rot*PI/2,side=Math.abs(rot)===1;
     const length=side?46:61;
+    if(team.id==="LAC"&&rot===1)continue;
     const deck=(col,u,y,z,w,h,d,lit=false)=>{
       const x=side?rot*(32.84-z):u;
       const depth=side?u*rot:(rot===2?-1:1)*(-23.09+z);
@@ -156,4 +161,33 @@ export function courtside(root,people,team,quality){
     kit.tube(team.color,x+.27,1.11,-8.63,.045,.063,.045);
   }
   kit.finish();
+}
+
+// Low profile seat backs and dim aisle lighting show up behind the animated
+// audience. Merge repeated pieces into one instanced batch per grandstand.
+export function seating(parent,color,quality){
+  const parts=fixtures(parent);
+  return {
+    chair(x,y,z,front=false){
+      if(!quality&&!front)return;
+      parts.panel(color,x,y+.729,z-.223,.506,.575,.116,-.112,0,0,.56);
+      if(front||y<.97)parts.panel(color,x,y+.414,z-.04,.53,.116,.484);
+    },
+    aisle(y,z,span,upper){
+      if(!quality)return;
+      const width=span*.5-.51;
+      for(let i=-4;i<=4;i++){
+        const x=i*7-1.2;
+        if(Math.abs(x)>width)continue;
+        parts.panel("#303749",x,y-.119,z+.485,.763,.252,.375);
+        parts.panel("#484f5d",x,y-.231,z+.68,.746,.031,.018);
+        parts.bulb(upper?"#747a83":"#928671",x-.22,y-.124,z+.68,.16,.044,.008);
+        if(y>.38){
+          parts.panel("#53585f",x+.347,y+.381,z,.038,.781,.039);
+          parts.panel("#575d62",x+.347,y+.736,z,.048,.048,1.053,.491);
+        }
+      }
+    },
+    finish:parts.finish
+  };
 }

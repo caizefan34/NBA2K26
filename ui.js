@@ -247,7 +247,7 @@ const UI = {
     const club=window.Courtline.club(meta.id);
     document.getElementById("manager").style.setProperty("--gm-team",club.color);
     document.getElementById("manager").style.setProperty("--gm-trim",club.trim);
-    document.getElementById("nav-team").textContent = `${meta.id} · ${club.city}${club.name}`;
+    document.getElementById("nav-team").innerHTML = `${window.Courtline.crest(meta.id)}<span>${meta.id} · ${club.city}${club.name}</span>`;
     document.getElementById("nav-season").textContent = `${s.season}-${String(s.season + 1).slice(2)} | ${s.phase === "playoffs" ? "季后赛" : "常规赛 "+s.gamesPlayed+"/82"} | ${s.day}`;
     document.getElementById("res-rings").textContent = s.championships || 0;
     document.getElementById("res-cash").textContent = t.cash.toFixed(1);
@@ -371,7 +371,7 @@ const UI = {
 
     const game=this.engine.nextGame();
     const opponent=game ? s.league[game.home===s.userTeamId?game.away:game.home] : null;
-    document.getElementById("gm-next").textContent=game ? `${game.roundLabel} · 第 ${game.gameNum} 场  /  ${game.home===s.userTeamId?"主场":"客场"} vs ${opponent.name}` : "本轮暂无比赛，可推进至下个比赛日。";
+    document.getElementById("gm-next").textContent=game ? `${game.roundLabel} · 第 ${game.gameNum} 场  /  ${game.home===s.userTeamId?"主场":"客场"} vs ${opponent.name} · ${window.Courtline.venue(game.home)}` : "本轮暂无比赛，可推进至下个比赛日。";
     const previous=s.previousGame;
     document.getElementById("gm-recent").textContent=previous?
       `上场  ·  ${previous.awayId}  ${previous.awayScore} – ${previous.homeScore}  ${previous.homeId}`:"记录球队每场表现，查看球员场均数据。";
@@ -737,7 +737,7 @@ const UI = {
         <td>${PlayoffSchedule.formatDateCN(g.date)}</td>
         <td>${g.roundLabel}</td>
         <td>G${g.gameNum}</td>
-        <td>${match}</td>
+        <td class="match-icons">${window.Courtline.crest(g.away)} ${match} ${window.Courtline.crest(g.home)}</td>
         <td>${isUser ? userLoc : ("—")}</td>
         <td>${g.tv || "—"}</td>
         <td>${g.score || "—"}</td>
@@ -831,7 +831,7 @@ const UI = {
       <table class="standings-table"><tbody>
         ${list.map((t, i) => `
           <tr class="${t.id === uid ? "user-team" : ""}">
-            <td>${i + 1}</td><td>${t.id}</td><td>${t.wins}-${t.losses}</td>
+            <td>${i + 1}</td><td class="match-icons">${window.Courtline.crest(t.id)} ${t.id}</td><td>${t.wins}-${t.losses}</td>
             <td>${this.engine.teamRating(t.id).ovr}</td>
           </tr>`).join("")}
       </tbody></table></div>`;
