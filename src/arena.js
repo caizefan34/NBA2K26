@@ -3,14 +3,15 @@ import {PI,TAU,mesh,box,tube,vec,loft,quat,standard,flat,billboard,displayFont,t
 import {leather} from "./leather.js";
 import {sections} from "./rafters.js";
 import {VENUES} from "./venues.js";
-import {fanBoard,mediaColor,stanchionMark,pennant,scoreDisplays} from "./displays.js";
+import {fanBoard,ribbonController,mediaColor,stanchionMark,pennant,scoreDisplays} from "./displays.js";
 import {netting} from "./net.js";
 import {architecture,courtside,seating} from "./architecture.js";
 import {grandstand} from "./spectators.js";
 import {buildFloor} from "./floor.js";
 import {randomStream} from "./clubs.js";
 import {RIM,HEIGHT,IN,FT} from "./court.js";
-import {clock} from "./simulation.js";
+import {concourse} from "./tunnels.js";
+import {clockFace} from "./baskets.js";
 
 const blue="#0c1424";
 function sign(text,bg,fg,sub=""){
@@ -68,30 +69,21 @@ function buildHoop(root,side,team,quality){
     horn.push(m(led,.022,1.058,.011,s*.885,3.45,-.374));
     horn.push(m(led,1.795,.022,.011,0,3.45+s*.514,-.374));
   }
-  m(dark,0.69,0.61,0.16,0,4.35,-0.5);
-  const board=canvas(192,176,()=>{}),tex=texture(board);
-  billboard(group,tex,0.67,0.6,0,4.35,-0.415);
+  const updateClock=clockFace(group,team,quality);
   const stanchion=stanchionMark(team);
   billboard(group,stanchion,1.01,1.33,0,1.18,-2.25,0,true);
-  let last="";
-  return (m)=>{
+  return (m,camera)=>{
+    // The back basket in the foreground would hide the ball during an inbound.
+    group.visible=side!==-camera.userData.endline||side*camera.position.x<RIM-2;
     updateNet(m);
     const buzz=!m.cfg.practice&&m.timed&&m.time<=0;
     amberStrip.visible=!m.cfg.practice&&m.clock<=0&&!buzz;
     for(const strip of horn)strip.visible=buzz;
-    const count=m.cfg.practice||m.phase==="free"?"--":String(Math.ceil(m.clock));
-    const game=m.timed||m.cfg.challenge?clock(m.time):m.cfg.practice?"GYM":m.score.join("-");
-    if(last===count+game)return;
-    last=count+game;
-    const c=board.getContext("2d");
-    c.fillStyle="#080b10";c.fillRect(0,0,192,176);c.textAlign="center";
-    c.fillStyle="#f9cb59";c.font=displayFont(53);c.fillText(game,96,58,180);
-    c.fillStyle="#ff361c";c.font=displayFont(100);c.fillText(count,96,161,182);
-    tex.needsUpdate=true;
+    updateClock(m);
   };
 }
 
-function stands(root,team,style,quality){
+function stands(root,team,style,quality,away){
   const rand=randomStream(532);
   const night=style==="night", gym=style==="gym";
   const bright=night?"#00ac9a":mediaColor(team);
@@ -117,7 +109,6 @@ function stands(root,team,style,quality){
       for(const z of [-1,1])box(root,backing,.92,15,.92,x*18.34,6.87,z*9.67);
       continue;
     }
-    const corner=box(root,dark,8.2,7.8,1.3,x*21,3.64,-12.5);corner.rotation.y=-x*PI/4;
     const top=box(root,backing,8.15,6.75,.79,x*21,10.75,-12.5);top.rotation.y=-x*PI/4;
     billboard(root,signs[0],6.29,.86,x*20.42,6.79,-11.92,-x*PI/4);
     const rotation=-x*PI/4;
@@ -127,9 +118,6 @@ function stands(root,team,style,quality){
       const flag=billboard(root,flags[+!i],1.92,i?3.94:4.5,
         x*20.42+offset*Math.cos(rotation),i?10.56:10.28,-11.92-offset*Math.sin(rotation),rotation,false,true);
       flag.material.color.setScalar(.78);
-    }
-    for(let i=0;i<3;i++){
-      const rail=box(root,strip,7.1,0.072,0.098,x*20.42,.22+i*2.91,-11.92);rail.rotation.y=-x*PI/4;
     }
   }
   for(const [cx,cy,cz,ry,width] of locations){
@@ -192,8 +180,8 @@ function stands(root,team,style,quality){
           box(g,seats,0.66,0.14,0.61,x,0.48,0.16);
           box(g,backing,0.6,0.72,0.145,x,0.78,-0.1);
           if(j%4!==3){
-            crowd.push({seat:vec(x,0.04,-9.25),ry:0,top:rand()<.25?"#141d29":side<0?bright:"#d0d5e9",
-              face:skin[j%skin.length],height:1.11,phase:rand()*TAU,fan:true,reserve:true,visitor:side>0});
+            crowd.push({seat:vec(x,0.04,-9.25),ry:0,top:rand()<.19?"#141d29":side<0?bright:away.color,
+              face:skin[j%skin.length],height:1.03+(j%5)*.028,phase:rand()*TAU,fan:true,reserve:true,visitor:side>0});
           }
         }
       }
@@ -211,7 +199,7 @@ function stands(root,team,style,quality){
     }else if(ry===PI){
       // Front row on the camera side. A low break in the boards leaves room
       // for the sideline slogan instead of covering it with a black slab.
-      box(g,dark,width-.18,.29,.219,0,.145,.219);
+      box(g,dark,width-2.55,.29,.219,0,.145,.219);
       for(const s of [-1,1]){
         for(let j=0;j<21;j++){
           const u=s*(.57+j*.717+.3*Math.floor(j/6));
@@ -223,27 +211,30 @@ function stands(root,team,style,quality){
         billboard(g,signs[1],5.84,.411,s*12.41,.359,.467);
       }
     }else{
-      box(g,dark,width-0.1,0.96,0.46,0,0.48,0.23);
-      billboard(g,rosterSign,9,0.89,-4.56,0.5,0.469);
-      billboard(g,placard,9,0.89,4.56,0.5,0.469);
+      // Keep the entry portals open at both ends of the ad boards.
+      box(g,dark,15.24,.96,.46,0,.48,.23);
+      billboard(g,rosterSign,7.53,.89,-3.797,.5,.469);
+      billboard(g,placard,7.53,.89,3.797,.5,.469);
     }
     furniture.finish();
   }
   if(!crowd.length)return (m,camera)=>{rear.visible=camera.position.z<9.0};
   courtside(root,crowd,team,quality);
+  concourse(root,team,crowd,quality);
   const updateRoof=architecture(root,team,night,quality);
+  const ribbons=ribbonController(signs,team);
   // Keep the first few rows in the floor spill, then let the house lights
   // set the exposure of the bowl independently of the playing surface.
   const house=night?.78:({LAL:.43,BKN:.49,NYK:.65,MIN:.7,SAS:.66,BOS:1.07,CHI:.94}[team.id]??1);
-  const updateFans=grandstand(root,crowd,quality,house);
+  const updateFans=grandstand(root,crowd,quality,house,team,away);
   return (m,camera)=>{
     rear.visible=camera.position.z<8.87||m.tour||camera.position.y>7.34&&camera.position.z>11.9&&camera.position.z<18.2;
-    updateRoof(camera);updateBoard(m,camera);updateFans(m,rear.visible);
+    updateRoof(camera);updateBoard(m,camera);updateFans(m,rear.visible);ribbons(m);
     for(const panel of panels)panel.material.color.setScalar(.98+.27*m.led);
   };
 }
 
-export function buildArena(scene,team,style,quality){
+export function buildArena(scene,team,style,quality,away=team){
   const night=style==="night",gym=style==="gym";
   scene.background=new T.Color(gym?"#364354":night?"#080f20":"#0a0f19");
   scene.fog=new T.FogExp2(night?"#0b1027":"#101827",gym?0.008:0.014);
@@ -270,9 +261,9 @@ export function buildArena(scene,team,style,quality){
     }
   }
   buildFloor(group,team,style,quality);
-  const crowd=stands(group,team,style,quality);
+  const crowd=stands(group,team,style,quality,away);
   const updateClocks=[-1,1].map(s=>buildHoop(group,s,team,quality));
-  return (m,camera)=>{crowd(m,camera);for(const update of updateClocks)update(m)};
+  return (m,camera)=>{crowd(m,camera);for(const update of updateClocks)update(m,camera)};
 }
 export function basketball(parent,hero=false){
   const root=new T.Group();parent.add(root);

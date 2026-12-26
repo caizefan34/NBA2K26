@@ -187,10 +187,15 @@ namespace Courtline {
         await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,outFile);
       await core.ExecuteScriptAsync("document.querySelector('[data-do=pause]').click()");
       await WaitFor(core,"Courtline.paused && Courtline.modal==='pause'");
-      await WaitFor(core,"document.querySelectorAll('.instant-camera button').length===5 && " +
+      await WaitFor(core,"document.querySelectorAll('.instant-camera button').length===6 && " +
         "[...document.querySelectorAll('.instant-camera button')].some(b=>b.dataset.do==='camera-mode:aerial')");
       await core.ExecuteScriptAsync("Courtline.act('camera-mode:aerial')");
       await WaitFor(core,"Courtline.paused && Courtline.view.settings.camera==='aerial' && Courtline.view.camera.position.y>20");
+      await core.ExecuteScriptAsync("Courtline.act('camera-mode:baseline')");
+      await WaitFor(core,"Courtline.view.camera.userData.endline===1 && Courtline.view.settings.camera==='baseline'");
+      using(Stream outFile=File.Create(Path.Combine(Program.Root,"baseline.png")))
+        await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,outFile);
+      log.AppendLine("Live and paused cameras: 6, aerial and baseline OK");
       await core.ExecuteScriptAsync("Courtline.act('camera-mode:floor');Courtline.act('replay');Courtline.orbit(-.25,.12,-.05);Courtline.replayAction('clean')");
       await WaitFor(core,"Courtline.replay?.camera===3 && Courtline.replay?.clean && !Courtline.replay?.dirty");
       using(Stream outFile=File.Create(Path.Combine(Program.Root,"replay.png")))

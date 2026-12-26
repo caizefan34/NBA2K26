@@ -3,7 +3,7 @@ import {PI,TAU,box,tube,vec,flat,standard,mesh,canvas,texture,billboard,displayF
 import {drawMark} from "./crest.js";
 import {type} from "./lettering.js";
 import {VENUES} from "./venues.js";
-import {clock} from "./simulation.js";
+import {gameTime} from "./timeboard.js";
 
 const white="#f5f8ff",dark="#080f20";
 export const mediaColor=(team)=>team.id==="GSW"?"#113889":team.id==="BOS"?"#005b40":team.id==="NYK"?"#063478":
@@ -35,6 +35,49 @@ export function fanBoard(team,color,kind){
     c.fillStyle="#06092257";
     for(let i=0;i<128;i+=4)c.fillRect(0,i,w,1);
   }));
+}
+// The fascia and sideline LEDs share four textures. Redraw just two of the
+// canvases on a change in game state. Rewinding a play restores the same cards.
+export function boardCue(m){
+  const home=m.cfg.homeSide??0;
+  if(m.led>0&&(m.scoredBy??m.lastScore?.team)===home){
+    if(m.scoredDunk??m.lastScore?.dunk)return "SLAM";
+    const points=m.scoredPoints??m.lastScore?.points;
+    if(points===3)return "THREE";
+    if(points===2)return "BUCKETS";
+  }
+  if(m.phase==="live"&&m.poss!==home&&m.clock<=7&&m.clock>0&&(!m.timed||m.time>m.clock))return "DEFENSE";
+  return "";
+}
+export function ribbonController(signs,team){
+  const tex=[signs[0],signs[2]];
+  const original=tex.map(t=>canvas(t.image.width,t.image.height,c=>c.drawImage(t.image,0,0)));
+  const highlight=team.id==="CHI"?"#ffffff":team.trim;
+  let active="";
+  return m=>{
+    const cue=boardCue(m);
+    if(cue===active)return;
+    active=cue;
+    for(const [i,t] of tex.entries()){
+      const c=t.image.getContext("2d"),w=t.image.width,h=t.image.height;
+      c.drawImage(original[i],0,0);
+      if(cue){
+        c.save();c.fillStyle=i?mediaColor(team):"#050814";c.fillRect(0,0,w,h);
+        for(let s of [-1,1]){
+          c.save();c.translate(w/2,h/2);c.scale(s,1);c.transform(1,0,-.26,1,0,0);
+          for(let j=0;j<5;j++){
+            c.fillStyle=j%2?highlight:team.color;c.fillRect(451+42*j,-70,26,140);
+          }
+          c.restore();
+          drawMark(c,team.id,w/2+s*371,64,117,103);
+        }
+        type(c,cue,640,65,Math.min(cue.length*99,573),85,i?white:highlight,"italic","",11);
+        c.fillStyle="#06092255";for(let y=0;y<h;y+=4)c.fillRect(0,y,w,1);
+        c.restore();
+      }
+      t.needsUpdate=true;
+    }
+  };
 }
 export function pennant(team,center){
   const v=VENUES[team.id];
@@ -161,7 +204,7 @@ export function scoreDisplays(root,team,fans,quality){
     // A virtual camera above the hung board should see the whole playing
     // surface. Keep the hardware in courtside and free-orbit views.
     hung.visible=camera.position.y<7.17;
-    const time=m.timed?clock(m.time):m.label,stamp=[m.label,time,...m.score].join("/");
+    const time=m.timed?gameTime(m.time):m.label,stamp=[m.label,time,...m.score].join("/");
     if(stamp===prev)return;prev=stamp;
     c.fillStyle="#060912";c.fillRect(0,0,1024,384);c.textAlign="center";c.textBaseline="middle";
     for(let t=0;t<2;t++){

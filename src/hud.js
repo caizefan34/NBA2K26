@@ -2,12 +2,12 @@ import {clamp} from "./clubs.js";
 import {crest} from "./crest.js";
 import {faceoff,broadcastScore,shootingMeter,paintMeter,released,breakMenu} from "./broadcast-ui.js";
 import {diagram,LENGTH} from "./court.js";
-import {clock,range,RACKS,RACK_SIZE,SHOTS} from "./simulation.js";
+import {gameTime as timeLabel,shotTime} from "./timeboard.js";
+import {range,RACKS,RACK_SIZE,SHOTS} from "./simulation.js";
 import {el,ico,click,go,hint,percent,colorVars,icon} from "./kit.js";
 
 const txt=(node,v)=>{if(node&&node.textContent!==String(v))node.textContent=v};
 const container=()=>el("hud");
-const timeLabel=s=>s>0&&s<10?s.toFixed(1):clock(s);
 const attackHints=(touch,pad,practice)=>{
   if(touch)return "";
   const item=(k,g,s)=>hint(pad?g:k,s);
@@ -45,7 +45,7 @@ export class MatchHud {
     this.defense=defenseHints(this.touch,a.input.padActive);
     this.nodes.clear();
     const meter=t=>`<div class="control-id who-${t}" id="control-${t}" hidden>
-      <span class="number" id="number-${t}"></span><b id="pos-${t}"></b><span class="dir">${t?"◀":"▶"}</span></div>
+      <span class="number" id="number-${t}"></span><b id="pos-${t}"></b><span class="dir" id="dir-${t}">${t?"◀":"▶"}</span></div>
       ${shootingMeter(a,t)}`;
     this.released=null;this.pointsUntil=[-1,-1];
     this.root.innerHTML=`<div class="play-ui ${this.touch?"touch-screen":""}">
@@ -109,11 +109,13 @@ export class MatchHud {
     const get=id=>this.node(id);
     const player=m.units[0];
     const free=m.phase==="free",mode=c.challenge?"rack"+m.currentShot:free?"ft"+m.trip.turn:m.poss;
-    if(this.poss!==mode){
-      this.poss=mode;
+    if(this.poss!==mode||this.cameraMode!==a.cfg.camera){
+      this.poss=mode;this.cameraMode=a.cfg.camera;
       const off=m.poss===0;
+      for(let t=0;t<c.players;t++)txt(get("dir-"+t),a.cfg.camera==="baseline"?(m.poss===t?"▲":"▼"):t?"◀":"▶");
       get("live-hints").innerHTML=free?hint(a.input.padActive?"X":"空格","按住投篮，进入绿区松开"):off?this.offense:this.defense;
       txt(get("situation"),c.practice?"瞄准右侧篮筐　→":(off?"P1　进攻　→":"←　"+(c.players===2?"P2":"CPU")+"　进攻"));
+      if(a.cfg.camera==="baseline")txt(get("situation"),c.practice?"瞄准前方篮筐　↑":(off?"P1":c.players===2?"P2":"CPU")+"　进攻　↑");
       if(free)txt(get("situation"),`${c.clubs[m.poss].id}　罚球 ${m.trip.turn} / ${m.trip.total}`);
       if(c.challenge){
         const key=this.touch?"投":a.input.padActive?"X":"空格";
@@ -153,7 +155,7 @@ export class MatchHud {
       txt(get("game-period"),m.label);
       txt(get("game-clock"),m.timed?timeLabel(m.time):"抢分");
       const shot=get("shot-clock"),s=m.clock;
-      txt(shot,free?"FT":m.timed&&s>=m.time?"—":s<5?s.toFixed(1):Math.ceil(s));
+      txt(shot,shotTime(m));
       shot.classList.toggle("urgent",!free&&s<5&&(!m.timed||s<m.time));
     }
     if(m.elapsed>this.until)get("event-box").hidden=true;
@@ -172,17 +174,18 @@ export class MatchHud {
       txt(get("banner-title"),a.ready>0?(c.challenge?"三分挑战":c.practice?"自由训练":"准备开球"):m.period>=c.periods?"加时赛":m.label+" 结束");
     }
     if(skipProject)return;
+    const endline=a.cfg.camera==="baseline"?(m.poss===1?-1:1):0;
     if(!this.touch){
       const p=m.units[m.poss===1&&c.players===2?1:0];
-      const point=v.project(p.x,0,p.z+.75);
+      const point=v.project(p.x-endline*.75,0,p.z+(endline?0:.75));
       const overlaps=point.x>innerWidth*(this.left?.51:.59)&&point.y>innerHeight*(this.left?.74:.81);
       const left=c.challenge?p.z>3:overlaps;
       if(this.left!==left){this.left=left;this.ui.classList.toggle("score-left",left)}
     }
     for(let t=0;t<c.players;t++){
-      const p=m.units[t],pos=v.project(p.x,0,p.z+.59);
+      const p=m.units[t],pos=v.project(p.x-endline*.59,0,p.z+(endline?0:.59));
       const id=get("control-"+t);
-      id.hidden=c.challenge||free&&t!==m.poss||pos.depth>1||pos.y>innerHeight-8||a.ready>0;
+      id.hidden=c.challenge||free&&t!==m.poss||Math.abs(pos.depth)>1||pos.y<0||pos.y>innerHeight-8||a.ready>0;
       if(!id.hidden){
         id.style.transform=`translate3d(${Math.round(clamp(pos.x,46,innerWidth-46))}px,${Math.round(Math.min(pos.y,innerHeight-32))}px,0) translateX(-50%)`;
         txt(get("number-"+t),c.players===2?"P"+(t+1):p.index+1);txt(get("pos-"+t),p.name);

@@ -10,7 +10,7 @@ const executablePath=[process.env.CHROME_PATH, "C:/Program Files/Google/Chrome/A
   "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"].find(p=>p&&existsSync(p));
 if(!executablePath)throw Error("Set CHROME_PATH");
 const browser=await chromium.launch({headless:true,executablePath,args:["--enable-webgl","--enable-unsafe-swiftshader"]});
-const capture=process.env.CAPTURE_DIR;
+const capture=process.env.CAPTURE_DIR,baseline=process.env.BASELINE==="1";
 if(capture)mkdirSync(capture,{recursive:true});
 try{
  const p=await browser.newPage({viewport:{width:1280,height:720}});
@@ -22,6 +22,11 @@ try{
  const act=id=>p.locator(`[data-do="${id}"]:not([inert] *)`).first().click();
  await act("quick");await act("tip");
  await p.waitForFunction(()=>window.Courtline?.match?.elapsed>0);
+ if(baseline){
+   await p.keyboard.press("KeyB");
+   await p.waitForFunction(()=>Courtline.view.settings.camera==="baseline");
+   console.log("Playing with the baseline camera and screen-relative movement");
+ }
  let last=0,printed=0,hits=0,held=new Set();
  const start=Date.now();
  const update=async keys=>{
@@ -45,7 +50,8 @@ try{
    if(s.phase==="free"||s.x>=5.05||s.goal<7.7||s.posTime>4.4||s.charge>0){
     if(s.charge<(s.green||.65)-.024)keys.push("Space");
    }else if(s.phase==="live"){
-    keys.push("KeyD","ShiftLeft");if(Math.abs(s.z)>1.55)keys.push(s.z<0?"KeyS":"KeyW");
+    keys.push(baseline?"KeyW":"KeyD","ShiftLeft");
+    if(Math.abs(s.z)>1.55)keys.push(baseline?(s.z<0?"KeyD":"KeyA"):(s.z<0?"KeyS":"KeyW"));
    }
   }else if(s.defending&&s.phase==="live"){
     keys.push("KeyL");if(s.opponentShot&&s.guard)keys.push("Space");

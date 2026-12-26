@@ -1,5 +1,5 @@
 // Build a portable, offline gallery from the frame captures produced by
-// CAPTURE_DIR=... npm run arenas. The NBA reference links are optional.
+// npm run arenas and npm run endline with the same CAPTURE_DIR.
 import {readFileSync as read,writeFileSync as write} from "node:fs";
 import {join} from "node:path";
 import {CLUBS} from "../src/clubs.js";
@@ -30,7 +30,7 @@ const aliases={
 const records=CLUBS.map(({id,name,city,color,trim})=>({
   id,keywords:aliases[id],team:city+name,name:VENUES[id].name,city:VENUES[id].city,en:sources[id].club,detail:VENUES[id].detail,color,trim,
   emblem:data("src/emblems/"+id+".svg","image/svg+xml"),reference:sources[id].floorReference,
-  years:titles[id]||[],photos:["stand","floor","sky","roof"].map(label=>data(join(CAPTURE_DIR,id+"-"+label+".webp"),"image/webp"))
+  years:titles[id]||[],photos:["stand","floor","sky","roof","live"].map(label=>data(join(CAPTURE_DIR,id+"-"+label+".webp"),"image/webp"))
 }));
 const html=read("scripts/arena-atlas.html","utf8")
  .replace("%%ANTON%%",data("assets/anton.woff2","font/woff2"))

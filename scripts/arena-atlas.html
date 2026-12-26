@@ -90,6 +90,51 @@ body.zoomed{overflow:hidden}
 }
 @media(max-width:399px){#clubs{grid-template-columns:repeat(4,minmax(0,1fr))}.team{font-size:15px}.venue img{width:34px}.actions{gap:1px}.arrow{font-size:18px}}
 @media(max-width:359px){header a{font-size:11px}header .tag{font-size:12px}.brand{font-size:16px}}
+#all{font-size:13px;font-weight:700;display:flex;align-items:center;gap:7px;background:#ffffff10;padding:.68em .86em;color:#eff6ff}
+#all svg{color:var(--hot)}
+#all:hover{background:#ffffff23}
+.cluster small{margin-left:auto}
+.gallery-tools{display:flex;align-items:center;gap:14px}
+#catalog{background:#0d1421;max-width:none;width:min(95%,1840px);border:1px solid #354058;padding:0;color:#fff;max-height:94vh;overscroll-behavior:contain}
+#catalog::backdrop{background:#04070df5}
+body:has(#catalog[open]){overflow:hidden}
+#catalog nav{padding:12px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;position:sticky;top:0;background:#0d1421f2;border-bottom:1px solid #ffffff21;z-index:3}
+#catalog h2{font-size:clamp(16px,1.3vw,24px)}
+.gallery-tools{gap:4px}
+.gallery-tools button,#dismiss{background:#ffffff10;padding:.67em 1.15em;font-size:14px;font-weight:700}
+.gallery-tools button[aria-pressed=true]{background:#fff9ed;color:#0d131d}
+#dismiss{padding:.45em .87em;font:800 20px/1 system-ui}
+#collage{padding:12px;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.tile{border:1px solid #ffffff20;display:block;position:relative;text-align:left;background:#171e2c;padding:0;overflow:hidden}
+.tile>img{width:100%;height:auto;aspect-ratio:2;display:block}
+#collage.full .tile>img{aspect-ratio:16/9}
+.tile>span{display:flex;align-items:center;gap:9px;padding:.61em .66em;color:#f5f7ff;font-weight:700;font-size:clamp(11px,.987vw,16px)}
+.tile b{font:800 1.1em Barlow;color:#ff956f}
+.tile>span img{width:1.7em;height:1.5em;object-fit:contain}
+.tile:hover,.tile:focus-visible{background:#2b364b}
+.tile[aria-current=true]{outline:3px solid var(--hot);outline-offset:-3px}
+.tile:focus-visible{outline:3px solid white;outline-offset:-2px}
+@media(max-width:1200px){
+ #collage{grid-template-columns:repeat(4,minmax(0,1fr))}
+ .tabs button{padding:.9em .75em}
+}
+@media(max-width:1050px){
+ .tabs button{padding:.85em .63em}.launch{padding:.91em .97em}
+ #collage{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media(max-width:718px){
+ .bar{flex-wrap:wrap}.tabs{flex-basis:100%;gap:1px}.launch{width:100%}.tabs button{flex:1;font-size:clamp(11px,3.14vw,14px);padding:.94em .16em}
+ #catalog nav{padding:8px;gap:6px}#catalog h2{font-size:14px}
+ #collage{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;padding:7px}
+ .tile>span{gap:5px;padding:.55em .48em}.gallery-tools button{padding:.66em .8em;font-size:13px}
+ #dismiss{padding:.36em .54em}
+ #all{font-size:13px}
+}
+@media(max-width:410px){
+ .tile>span img{display:none}
+ .gallery-tools button{padding:.7em .56em;font-size:12px}
+ .cluster{gap:6px}
+}
 </style></head>
 <body>
 <header><div class="brand">COURTLINE <b>27</b></div><div class="tag">30 队主场图鉴</div><a href="开玩指南.html">开玩指南 ↗</a></header>
@@ -99,18 +144,25 @@ body.zoomed{overflow:hidden}
  <div class="actions"><button id="prev" class="arrow" aria-label="上一队">‹</button><button id="next" class="arrow" aria-label="下一队">›</button></div></div>
  <figure><img id="hero" alt=""><div class="mode"><i></i><span id="mode">实机看台</span></div><button id="expand">放大</button></figure>
  <div class="bar"><div class="tabs" role="group" aria-label="视角">
-  <button>看台全景</button><button>地板细节</button><button>高空俯瞰</button><button>穹顶大屏</button>
+  <button>看台全景</button><button>地板细节</button><button>高空俯瞰</button><button>穹顶大屏</button><button>底线实战</button>
  </div><a class="launch" id="launch" href="Courtline27/index.html#arenas-GSW">进入球馆巡礼 <b>››</b></a></div>
  <div class="caption"><strong></strong><span class="years"></span><a id="reference" target="_blank" rel="noopener noreferrer">NBA 官方场地图 ↗</a></div>
 </article>
 <aside>
- <div class="cluster"><h2>选择球队</h2><small id="total">30 / 30</small></div>
+ <div class="cluster"><h2>选择球队</h2><small id="total">30 / 30</small>
+ <button id="all" aria-haspopup="dialog"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 12 12" fill="currentColor"><path d="M0 0H5V5H0Z M7 0H12V5H7Z M0 7H5V12H0Z M7 7H12V12H7Z"/></svg>全队总览</button></div>
  <label class="search"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
  <input type="search" placeholder="搜球队、球馆或城市" aria-label="搜球队、球馆或城市"></label>
  <div id="clubs"></div>
  <p>← → 切换球队，↑ ↓ 切换视角。点击大图放大，按 Esc 返回。</p>
 </aside>
 </main>
+<dialog id="catalog" aria-labelledby="catalog-label">
+ <nav><h2 id="catalog-label">主场总览</h2>
+  <div class="gallery-tools"><button data-v="1">地板</button><button data-v="0">看台</button><button data-v="4">实战</button></div>
+  <button id="dismiss" aria-label="关闭总览">×</button></nav>
+ <div id="collage"></div>
+</dialog>
 <footer><span>2026–27 赛季常规主场参考 · 3D 画面取自《巅峰球场 27》。建筑、文字与赞助标识为近似绘制。队史冠军含迁址前记录。</span>
  <span>资料来自 <a href="https://lockervision.nba.com/" target="_blank" rel="noopener noreferrer">NBA LockerVision</a> 和 <a href="https://www.nba.com/news/most-championships-nba-history" target="_blank" rel="noopener noreferrer">NBA 历史统计</a></span></footer>
 <script>
@@ -129,7 +181,7 @@ function draw(){
  tabs.forEach((b,i)=>b.setAttribute("aria-pressed",i===view));
  const title=tabs[view].textContent;photo.alt=t.name+" · "+title;photo.src=t.photos[view];
  box.classList.toggle("floor",view===1);
- $("#mode").textContent=view===1?"游戏内场地图":"3D 实机 · "+title;
+ $("#mode").textContent=view===1?"游戏内场地图":view===4?"5 V 5 · 底线镜头":"3D 实机 · "+title;
  $(".caption strong").textContent=t.detail;
  $(".years").textContent=t.years.length?"队史 "+t.years.length+" 冠":"";
  $(".years").title=t.years.join(" · ");
@@ -163,15 +215,41 @@ function zoom(){
  $("#expand").textContent=full?"收起":"放大";
 }
 $("#next").onclick=()=>cycle(1);$("#prev").onclick=()=>cycle(-1);$("#expand").onclick=photo.onclick=zoom;
+const catalog=$("#catalog"),collage=$("#collage"),modes=[...catalog.querySelectorAll("[data-v]")];
+function overview(index){
+  modes.forEach(btn=>btn.setAttribute("aria-pressed",index===+btn.dataset.v));
+  collage.classList.toggle("full",index!==1);
+  const tiles=[...clubs].sort((a,b)=>a.id.localeCompare(b.id)).map(t=>{
+    const b=document.createElement("button");b.className="tile";
+    b.setAttribute("aria-current",String(current===t));b.title=t.name;
+    const picture=new Image(),logo=new Image(),caption=document.createElement("span"),label=document.createElement("b");
+    picture.alt="";picture.loading="lazy";picture.src=t.photos[index];logo.alt="";logo.src=t.emblem;
+    label.textContent=t.id;caption.append(logo,label,t.team);
+    b.append(picture,caption);
+    b.onclick=()=>{
+      catalog.close();search.value="";view=index;current=t;list();
+      $("article").scrollIntoView({block:"start"});tabs[view].focus({preventScroll:true});
+    };
+    return b;
+  });
+  collage.replaceChildren(...tiles);
+}
+$("#all").onclick=()=>{
+  overview(1);catalog.showModal();catalog.scrollTop=0;
+};
+modes.forEach(btn=>btn.onclick=()=>overview(+btn.dataset.v));
+$("#dismiss").onclick=()=>catalog.close();
+catalog.onclose=()=>collage.replaceChildren();
+catalog.onclick=e=>{if(e.target===catalog)catalog.close()};
 search.oninput=list;
 tabs.forEach((btn,i)=>btn.onclick=()=>{view=i;draw()});
 document.addEventListener("keydown",e=>{
- if(e.target===search||e.isComposing||e.altKey||e.ctrlKey||e.metaKey)return;
+ if(catalog.open||e.target===search||e.isComposing||e.altKey||e.ctrlKey||e.metaKey)return;
  if(e.key==="Escape"&&document.body.classList.contains("zoomed"))zoom();
  if(!e.key.startsWith("Arrow"))return;
  e.preventDefault();
  if(e.key==="ArrowLeft"||e.key==="ArrowRight")cycle(e.key==="ArrowLeft"?-1:1);
- else{view=(view+(e.key==="ArrowUp"?3:1))%4;draw()}
+ else{view=(view+(e.key==="ArrowUp"?tabs.length-1:1))%tabs.length;draw()}
 });
 list();
 </script></body></html>

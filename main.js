@@ -11,6 +11,7 @@ import {VENUES,homeId} from "./src/venues.js";
 import {paintPreviews,venueBrowser,tourPanel} from "./src/venue-ui.js";
 import {Studio} from "./src/studio.js";
 import {AudioCourt} from "./src/sound.js";
+import {courtCommands} from "./src/views.js";
 import {Controls} from "./src/input.js";
 import {crest,prepareMarks} from "./src/crest.js";
 import {directory,gallery,pool,starters,clubStrength,photo,label,localText} from "./src/league.js";
@@ -661,6 +662,7 @@ export class Game {
       case "pause":this.pause();break;
       case "resume":this.resume();break;
       case "camera":this.changeCamera();break;
+      case "baseline":this.changeCamera(true);break;
       case "replay":this.startReplay();break;
       case "stop-replay":this.stopReplay();break;
       case "playback":this.replayAction(x);break;
@@ -686,11 +688,13 @@ export class Game {
   updateLook(){
     this.studio.refresh({club:CLUBS[this.look.team],role:this.look.role});this.redraw(true);
   }
-  changeCamera(){
+  changeCamera(toggle=false){
+    if(this.cfg.camera!=="baseline")this.prevCamera=this.cfg.camera;
     const pos=menu.cameras.findIndex(([k])=>k===this.cfg.camera);
-    const [key,name]=menu.cameras[(pos+1)%menu.cameras.length];
+    const preset=toggle?(this.cfg.camera==="baseline"?this.prevCamera||"default":"baseline"):null;
+    const [key,name]=menu.cameras.find(([id])=>id===preset)||menu.cameras[(pos+1)%menu.cameras.length];
     this.cfg.camera=this.view.settings.camera=key;
-    this.saveSettings();this.toast(name+"镜头");
+    this.saveSettings();this.toast(key==="baseline"?"底线镜头　·　进攻方向朝上":name+"镜头");
   }
   renderOptions(){
     return {camera:this.cfg.camera,quality:this.cfg.quality,arena:this.match.cfg.practice?"gym":this.cfg.arena};
@@ -847,7 +851,7 @@ export class Game {
     if(!this.ready)this.acc+=dt;
     while(this.acc>=DT&&m.phase!=="final"){
       this.acc-=DT;
-      m.step(this.input.read());
+      m.step(courtCommands(this.input.read(),this.cfg.camera,m.poss));
       this.frames.push(snap(m));if(this.frames.length>REPLAY_FRAMES)this.frames.shift();
       for(const event of m.drain()){
         this.audio.emit(event);

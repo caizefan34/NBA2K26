@@ -4,7 +4,7 @@ import {banners,garden,archLights} from "./rafters.js";
 import {randomStream} from "./clubs.js";
 
 const dark="#10131d",black="#070a10",brushed="#697687";
-function fixtures(parent){
+export function fixtures(parent){
   const batches=new Map();
   function place(kind,color,x,y,z,w,h,d,rx=0,ry=0,rz=0,gain=1){
     if(!batches.has(kind))batches.set(kind,[]);

@@ -87,7 +87,7 @@ export class CourtView{
   clear(){
     this.pass?.dispose();this.pass=null;
     disposeTree(this.scene);
-    this.camera.up.set(0,1,0);
+    this.camera.up.set(0,1,0);this.camera.userData.endline=0;this.axis=0;
     this.scene.background=null;this.scene.fog=null;
     this.updateCourt=null;this.drawShadow=null;this.rings=null;this.athletes=null;this.ball=null;
     this.renderer.info.autoReset=true;
@@ -102,7 +102,7 @@ export class CourtView{
     this.resize();
     if(settings.quality>0)this.pass=new Telecast(this.renderer,this.quality,settings.arena);
     const team=m.cfg.clubs[m.cfg.homeSide||0];
-    this.updateCourt=buildArena(this.scene,team,settings.arena,settings.quality);
+    this.updateCourt=buildArena(this.scene,team,settings.arena,settings.quality,m.cfg.clubs[m.cfg.homeSide?0:1]);
     this.rings=[0,1].slice(0,m.cfg.challenge?0:m.cfg.players).map(t=>indicator(this.scene,t));
     this.athletes=new Athletes(this.scene,m);
     this.drawShadow=contact(this.scene,this.athletes.soles.length);
@@ -121,6 +121,12 @@ export class CourtView{
   frame(m,delta,mode,replay){
     const b=m.ball,dir=ATTACK(m.poss), aspect=this.camera.aspect;
     const track=this.track;
+    const axis=mode==="baseline"&&!replay?dir:0;
+    // A period reset can teleport the ball without changing possession.
+    // Do not interpolate the tracking rig through empty court in that case.
+    if(this.axis!==axis||axis&&Math.hypot(this.lastX-b.x,this.lastZ-b.z)>3.1)this.first=true;
+    this.lastX=b.x;this.lastZ=b.z;
+    this.axis=axis;this.camera.userData.endline=axis;
     const zoom=clamp(1.68/aspect,0.94,2.18);
     const tx=clamp(b.x*0.78+dir*1.86,-8.9,8.9);
     const high=mode==="wide"&&!replay, tight=mode==="close"&&!replay;
@@ -160,6 +166,16 @@ export class CourtView{
       lens=35;
       dest.set(focus,clamp(b.y*0.52+0.87,1.4,3.26),b.z*0.63);
       from.set(focus-dir*(4.5+2.78*Math.sin(a)),3.18+1.55*spin,6.75*Math.cos(a)+2.05);
+    }else if(axis){
+      // A trailing camera aligned with the length of the floor. Cut cleanly on
+      // turnovers to avoid reversing movement partway through a spinning shot.
+      const x=b.x*dir,attack=clamp((x+5)/11),wide=clamp(1.57/aspect,1,1.87);
+      const z=b.z*.51;
+      const near=Math.max(m.cfg.practice?-16.8:-21.9,Math.min(x-8.09*wide,1.81*wide));
+      const target=clamp(x+mix(4.25,2.68,attack),-8.02,10.41);
+      from.set(near*dir,mix(8.38,6.16,attack)*wide,z);
+      dest.set(target*dir,1.04+clamp((b.y-2.6)*.21,0,.75),z);
+      lens=47+(wide-1)*21;
     }else if(mode==="aerial"&&!replay){
       lens=41;
       dest.set(0,.03,.36);
@@ -198,7 +214,7 @@ export class CourtView{
       dest.z=b.z*.34+.4;
       from.set(dest.x*.69,8.42*zoom,16.62*zoom+b.z*.28);
     }
-    const ease=this.first||Math.abs(track.x-dest.x)>14?1:1-Math.exp(-delta*(replay?5.5:6.2));
+    const ease=this.first||Math.abs(track.x-dest.x)>14?1:1-Math.exp(-delta*(replay?5.5:axis&&b.type==="pass"?9.4:6.2));
     track.lerp(dest,ease);
     this.cam.lerp(from,ease);
     const intro=replay?0:this.opening||0;

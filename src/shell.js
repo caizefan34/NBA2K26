@@ -5,6 +5,7 @@ import {aliases,label,starters,clubStrength,rosterDate,profileName,pool,director
 import {tools,padHint} from "./lobby.js";
 import {crest} from "./crest.js";
 import {venueCard} from "./venue-ui.js";
+import {cameras} from "./views.js";
 export {home,modes,selectMode,brushURL} from "./lobby.js";
 
 function playerStrip(p,a,disabled=false){
@@ -166,7 +167,7 @@ export function filtered(a){
       "db-card",`style="${colorVars(t)}"`);
   }).join(""):`<div class="empty-list">没有找到球员。试试英文姓氏或球队简称。</div>`};
 }
-export const cameras=[["default","转播"],["wide","全场"],["close","跟随"],["floor","场边"],["aerial","俯瞰"]];
+export {cameras};
 export function settings(a){
   const v=a.cfg;
   return `<div class="modal-box preferences">
@@ -201,9 +202,9 @@ export function guide(a){
         <tbody>${lines.map(row=>`<tr>${row.map(v=>`<td>${v}</td>`).join("")}</tr>`).join("")}</tbody></table>
       <div class="tips">
         <h4>01　投篮节奏</h4><p>按住投篮键，白色指针进入绿色区时松开。干扰和疲劳会缩小绿区。轻点投篮键做假动作。</p>
-        <h4>02　进攻选择</h4><p>P1 攻右框，P2 攻左框。加速冲至篮下再按投篮键，可上篮或扣篮。传球时按方向指定队友，按挡拆键呼叫掩护。</p>
+        <h4>02　进攻选择</h4><p>侧面镜头下 P1 攻右框，P2 攻左框。按 B 切到底线镜头，进攻方朝上，方向键和摇杆跟随画面。加速冲至篮下再按投篮键，可上篮或扣篮。传球时按方向指定队友，按挡拆键呼叫掩护。</p>
         <h4>03　防守与篮板</h4><p>按住跟防贴近持球人，预判投篮起跳封盖。球弹出后靠近落点抢板。脚下圆环显示体力。</p>
-        <h4>04　菜单与镜头</h4><p>首页用 Q / E 切换球星，在档案中可设为封面。选队时 A / D 换主队，J / L 换客队，X 随机，V 打开球馆巡礼。3D 看馆可拖动、滚轮缩放、H 清屏。比赛中按 C 切换转播、全场、跟随、场边和俯瞰。</p>
+        <h4>04　菜单与镜头</h4><p>首页用 Q / E 切换球星，在档案中可设为封面。选队时 A / D 换主队，J / L 换客队，X 随机，V 打开球馆巡礼。3D 看馆可拖动、滚轮缩放、H 清屏。比赛中按 C 换机位，按 B 切换底线和之前的镜头。</p>
         <h4>05　本地双人</h4><p>一只手柄控制 P2，两只手柄依次控制双方。单人也可以使用方向键移动。触屏建议横屏游玩。</p>
       </div>
     </div>

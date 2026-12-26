@@ -8,7 +8,7 @@ export function snap(m){
   const {x,y,z,spin,type,points,t,duration,from,to}=m.ball;
   return {all,ownerId:m.owner?.id,units:m.units.map(p=>all[p?.id]),cfg:m.cfg,elapsed:m.elapsed,
     ball:{x,y,z,spin,type,points,t,duration,fromId:from?.id,toId:to?.id},net:[...m.net],led:m.led,time:m.time,clock:m.clock,score:[...m.score],
-    poss:m.poss,timed:m.timed,label:m.label,phase:m.phase,scoredBy:m.lastScore?.team};
+    poss:m.poss,timed:m.timed,label:m.label,phase:m.phase,scoredBy:m.lastScore?.team,scoredPoints:m.lastScore?.points,scoredDunk:m.lastScore?.dunk};
 }
 const motion=["x","z","vx","vz","stride","bounce","charge","follow","jump","energy"];
 const angle=(a,b,t)=>a+Math.atan2(Math.sin(b-a),Math.cos(b-a))*t;

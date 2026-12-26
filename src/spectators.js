@@ -1,5 +1,6 @@
 import * as T from "three";
-import {vec,TAU} from "./graphics.js";
+import {drawMark} from "./crest.js";
+import {vec,TAU,canvas,texture} from "./graphics.js";
 import {randomStream,clamp} from "./clubs.js";
 
 // The lower bowl is viewed almost at eye level by the sideline camera. Build
@@ -7,17 +8,17 @@ import {randomStream,clamp} from "./clubs.js";
 // second pose in the same topology so all the animation can run on the GPU.
 const skin=2,cloth=1,hair=3,contrast=4,denim=5;
 function seated(kind,detail){
-  const position=[],standing=[],palette=[],color=[],faces=[];
+  const uv=[],position=[],standing=[],palette=[],color=[],faces=[];
   const rng=randomStream(131+kind*987);
   const front=detail===2,mid=detail>0;
   const rings=front?10:mid?7:5;
   const v=vec;
   const rise=.33;
   const up=a=>a.clone().add(v(0,rise,-.055));
-  const lean=[.13,.04,.012,.17,.06,.095,.012,.04,.01,.15,.08,.02,.18][kind];
+  const lean=[.13,.04,.012,.17,.06,.095,.012,.04,.01,.15,.08,.02,.18,.078][kind];
   const hip=v(0,.465,0),neck=v(0,1.045,lean);
   const shoulder=neck.clone().add(v(0,-.054,-.021));
-  const press=kind===12;
+  const press=kind>=12;
   const female=[2,5,7,10].includes(kind),big=[1,4,8,11].includes(kind);
   const w=big?1.09:female?.865:.99;
   const tshirt=[1,3,5,9].includes(kind),hood=[0,4,6,11].includes(kind);
@@ -51,6 +52,11 @@ function seated(kind,detail){
         const light=key*ao*shade*(.89+.21*rng());
         baseColor.set(typeof mat==="string"?mat:"#ffffff").multiplyScalar(light).toArray(color,k*3);
         palette.push(typeof mat==="number"?mat:0);
+        if(front){
+          // Project the emblem across the front of the shirt only.
+          if(style===shirt&&q>-.12)uv.push(.5+s*1.06,.5+(t-.695)*3.21);
+          else uv.push(-3,-3);
+        }
         if(j){
           const l=i===n-1?k+1-n:k+1;
           faces.push(k-n,l-n,l,k-n,l,k);
@@ -124,11 +130,16 @@ function seated(kind,detail){
     oval(head.clone().add(v(0,-.061,.1)),.024,.0045,.008,"#501e1a");
   }
   if(press){
-    const a=v(.015,1.18,.331+lean),b=v(.012,1.29,.771+lean);
+    const a=v(.015,1.18,.281+lean),b=v(.012,kind===12?1.27:1.184,(kind===12?.771:.635)+lean);
     oval(a,.159,.121,.09,"#111721");
     part(a,b,[[0,.097],[.24,.098],[.25,.077],[.62,.084],[.72,.094],[.97,.091],[1,.078],[1,.001]],
-      (q,s,t,j)=>j===7?"#253451":j===6?"#0d1018":j===3||j===4?"#939698":"#141622",10);
+      (q,s,t,j)=>j===7?"#253451":j===6?"#0d1018":j===3||j===4||kind===13&&j<3?"#d5d4c8":"#141622",10);
     oval(a.clone().add(v(.074,.086,0)),.054,.043,.055,"#0b0f17");
+    if(front){
+      oval(b,.059,.058,.013,"#223559");
+      oval(b.clone().add(v(.016,.022,.017)),.018,.01,.005,"#6789a8");
+      if(kind===12)limb(v(.019,.051,.671),v(.019,1.166,.616),.017,.018,"#1a1922");
+    }
   }
   for(const s of [-1,1]){
     const left=s<0,stretch=kind===9||kind===2&&left||kind===3&&!left;
@@ -172,12 +183,13 @@ function seated(kind,detail){
   for(const [k,array,n] of [["position",position,3],["cheer",standing,3],["color",color,3],["thread",palette,1]]){
     g.setAttribute(k,new T.Float32BufferAttribute(array,n));
   }
+  if(front)g.setAttribute("uv",new T.Float32BufferAttribute(uv,2));
   g.setIndex(faces);return g;
 }
 
 const brown=["#25191a","#372019","#120e0d","#ac7041","#16141b","#41271e","#5b3927","#1c1312"];
 const pants=["#222936","#28334d","#353d50","#704c32","#6d7d8d","#2e3746","#181821","#191b20"];
-export function grandstand(root,people,quality,house=1){
+export function grandstand(root,people,quality,house,team,away){
   const rng=randomStream(17263);
   const crowd=new T.Group(),farSide=new T.Group();root.add(crowd,farSide);
   const t={value:0},noise={value:0},support={value:1};
@@ -208,9 +220,48 @@ export function grandstand(root,people,quality,house=1){
       `);
   };
   material.customProgramCacheKey=()=>"seated-supporters";
+  // Reuse a single two-team texture for the lower bowl and warm-up tops.
+  // The back rows use a cheaper, untextured shader.
+  const ball={value:new T.Vector2()};
+  const front=quality?material.clone():null;
+  if(front){
+    front.map=texture(canvas(512,256,c=>{
+      for(const [i,club] of [team,away].entries()){
+        c.save();c.shadowColor="#ffffffb3";c.shadowBlur=9;
+        drawMark(c,club.id,i*256+128,128,221,221);c.restore();
+      }
+    }));
+    front.customProgramCacheKey=()=>"courtside-shirt";
+    front.onBeforeCompile=shader=>{
+      material.onBeforeCompile(shader);
+      shader.uniforms.watch=ball;
+      shader.vertexShader=`
+        attribute float clubIndex;
+        varying vec4 badge;
+        uniform vec2 watch;
+      `+shader.vertexShader.replace("#include <project_vertex>",`
+        badge=vec4(uv,clubIndex,variation.y*color.r);
+        vec2 bearing=watch-instanceMatrix[3].xz;
+        float heading=atan(dot(bearing,instanceMatrix[0].xz),dot(bearing,instanceMatrix[2].xz));
+        float swivel=clamp(heading,-.71,.71)*smoothstep(.487,1.141,position.y);
+        if(clubIndex<0.)swivel=clamp(heading,-1.09,1.09)*smoothstep(.49,1.15,position.y);
+        transformed.xz=mat2(cos(swivel),-sin(swivel),sin(swivel),cos(swivel))*transformed.xz;
+        #include <project_vertex>
+      `);
+      shader.fragmentShader="varying vec4 badge;\n"+shader.fragmentShader
+        .replace("#include <map_fragment>","")
+        .replace("#include <color_fragment>",`
+          #include <color_fragment>
+          if(badge.z>0. && min(badge.x,badge.y)>0. && max(badge.x,badge.y)<1.){
+            vec4 logo=texture2D(map,vec2((badge.z-1.+badge.x)*.5,badge.y));
+            diffuseColor.rgb=mix(diffuseColor.rgb,logo.rgb*badge.w,logo.a);
+          }
+        `);
+    };
+  }
   const groups=new Map();
   for(const person of people){
-    const kind=person.press?12:person.reserve?[0,1,3,4,6,8,11][Math.floor(rng()*7)]:Math.floor(rng()*12);
+    const kind=person.press?(person.phase<2.7?13:12):person.reserve?[0,1,3,4,6,8,11][Math.floor(rng()*7)]:Math.floor(rng()*12);
     const level=person.seat.y<.98&&quality>0?2:person.seat.y<(quality===2?3.42:2.34)?1:0;
     const id=level*16+kind+(person.rear?64:0);
     if(!groups.has(id))groups.set(id,[]);
@@ -219,7 +270,9 @@ export function grandstand(root,people,quality,house=1){
   const dummy=new T.Object3D(),temp=new T.Color();
   for(const [id,group] of groups){
     const geo=seated(id%16,Math.floor(id%64/16)),n=group.length;
-    const rows=new T.InstancedMesh(geo,material,n);
+    const near=!!geo.attributes.uv;
+    const rows=new T.InstancedMesh(geo,near?front:material,n);
+    if(near)geo.setAttribute("clubIndex",new T.InstancedBufferAttribute(new Float32Array(n),1));
     const tex=["topTint","skinTint","hairTint","pantsTint","variation"];
     for(const k of tex)geo.setAttribute(k,new T.InstancedBufferAttribute(new Float32Array(3*n),3));
     group.forEach(({seat,ry,top,face,height,phase,fan,reserve,press,visitor},i)=>{
@@ -232,7 +285,8 @@ export function grandstand(root,people,quality,house=1){
       colors.forEach((v,j)=>temp.set(v).toArray(geo.attributes[tex[j]].array,i*3));
       // Negative weights are visiting supporters and the road bench.
       const road=visitor||(!reserve&&!press&&!fan&&phase<.55);
-      geo.attributes.variation.setXYZ(i,phase,exposure,road?-.97:fan?1:.03+rng()*.16);
+      if(near)geo.attributes.clubIndex.setX(i,press?-1:road?2:fan&&(reserve||phase<4.58)?1:0);
+      geo.attributes.variation.setXYZ(i,phase,exposure,press?0:road?-.97:fan?1:.03+rng()*.16);
     });
     // Keep the upper decks out of the sub-resolution floor reflection.
     if(id%64<32||quality===1)rows.layers.set(1);
@@ -240,6 +294,7 @@ export function grandstand(root,people,quality,house=1){
   }
   return (m,showFar)=>{
     farSide.visible=showFar;t.value=m.elapsed;noise.value=m.led;
+    ball.value.set(m.ball.x,m.ball.z);
     const side=m.scoredBy??m.lastScore?.team;
     support.value=side===(m.cfg.homeSide??0)?1:-1;
   };

@@ -1,6 +1,6 @@
 {
   "name": "courtline-27",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "Courtline 27 | 巅峰球场 • 3D 篮球与王朝经营",
   "private": true,
   "type": "module",
@@ -16,7 +16,8 @@
     "models": "node tests/models.mjs",
     "balance": "node scripts/balance.mjs",
     "arenas": "node tests/arenas.mjs",
-    "atlas": "node scripts/atlas.mjs"
+    "atlas": "node scripts/atlas.mjs",
+    "endline": "node tests/endline.mjs"
   },
   "dependencies": {
     "@fontsource/anton": "6.0.0",

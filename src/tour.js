@@ -26,7 +26,7 @@ export class ArenaTour{
     v.renderer.info.autoReset=false;
     v.resize();
     if(quality)v.pass=new Telecast(v.renderer,quality,"main");
-    this.update=buildArena(v.scene,this.team,"main",quality);
+    this.update=buildArena(v.scene,this.team,"main",quality,this.state.cfg.clubs[1]);
   }
   select(index){
     this.index=(index+rigs.length)%rigs.length;
