@@ -13,6 +13,7 @@ namespace Courtline {
     private readonly WebView2 view;
     private bool fullscreen,booted;
     private string verifyDownload;
+    private CoreWebView2DownloadOperation exportOperation;
     private Rectangle oldBounds;
     private FormWindowState oldState;
     internal int ExitCode;
@@ -112,6 +113,7 @@ namespace Courtline {
       }
       if(Program.Verify){
         verifyDownload=Path.Combine(Program.Root,"test-"+Guid.NewGuid().ToString("N")+".json");
+        exportOperation=e.DownloadOperation;
         e.ResultFilePath=verifyDownload;e.Handled=true;return;
       }
       var defer=e.GetDeferral();
@@ -133,7 +135,11 @@ namespace Courtline {
         if(await core.ExecuteScriptAsync("Boolean("+expr+")")=="true")return;
         await Task.Delay(100);
       }
-      throw new TimeoutException("Desktop smoke test failed: "+expr);
+      var status=await core.ExecuteScriptAsync(
+        "({visibility:document.visibilityState,focused:document.hasFocus(),page:window.Courtline?.page,"+
+        "modal:window.Courtline?.modal,paused:window.Courtline?.paused,busy:window.Courtline?.busy,"+
+        "ready:window.Courtline?.ready,elapsed:window.Courtline?.match?.elapsed,detail:document.querySelector('.prompt')?.innerText?.slice(0,300)})");
+      throw new TimeoutException("Desktop smoke test failed: "+expr+" "+status);
     }
 
     // Developer smoke test uses an isolated profile, no online photos and a non-visible window.
@@ -165,7 +171,10 @@ namespace Courtline {
       bool verified=false;
       for(int i=0;i<100&&!verified;i++){
         await Task.Delay(100);
-        if(verifyDownload==null||!File.Exists(verifyDownload))continue;
+        if(exportOperation==null)continue;
+        if(exportOperation.State==CoreWebView2DownloadState.Interrupted)
+          throw new IOException("Export interrupted: "+exportOperation.InterruptReason);
+        if(exportOperation.State!=CoreWebView2DownloadState.Completed||!File.Exists(verifyDownload))continue;
         try{
           var body=File.ReadAllText(verifyDownload);
           verified=body.Contains("\"gamesPlayed\": 3")&&body.Contains("\"book\": [")&&body.TrimEnd().EndsWith("}");
