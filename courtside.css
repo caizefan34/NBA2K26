@@ -121,7 +121,7 @@
 .browse-star button:not(.ico){width:clamp(11px,1.18vw,35px);height:2em;position:relative}
 .browse-star button:not(.ico):after{content:"";height:4px;transform:skewX(-24deg);background:#ffffff52;position:absolute;inset-inline:12%}
 .browse-star button.on:after,.browse-star button:hover:after{background:var(--chalk)}
-.shelf{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1.04vw;isolation:isolate;min-height:0;padding-top:.65vh}
+.shelf{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:1.04vw;isolation:isolate;min-height:0;padding-top:.65vh}
 .shelf .mode{position:relative;display:block;overflow:hidden;isolation:isolate;text-align:left;
  background:#1a1f2f;color:#fff;box-shadow:0 18px 26px #03060e6b;transition:translate .15s ease}
 .shelf .mode:before{content:"";position:absolute;inset:0;z-index:2;border:1px solid #ffffff4d;pointer-events:none}

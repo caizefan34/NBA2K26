@@ -58,7 +58,7 @@ export function callTime(m,side){
 }
 function replace(m,t,slot,reserve,why){
  const p=m.teams[t][slot],r=m.squads[t].find(q=>q.uid===reserve);
- if(!p||!r||r.id>=0||r===p||r.disqualified)return false;
+ if(!p||!r||r.id>=0||r===p||r.disqualified||p.uid===m.lock?.uid&&why!=="foul-out")return false;
  // Preserve the spot, ball, defensive matchup and selected controller.
  const id=p.id;
  for(const k of ["x","z","angle","facing","hand","defending","bounce","mark"])r[k]=p[k];
@@ -89,6 +89,7 @@ function swap(m,t,slot,uid,why){
  return true;
 }
 export function exchange(m,t,slot,uid){
+ if(m.lock&&m.teams[t]?.[slot]?.uid===m.lock.uid)return "invalid";
  if(!m.rotations||m.phase==="final"||!m.teams[t]?.[slot]||!onBench(m,t).some(q=>q.uid===uid))return "invalid";
  m.pending[t]=m.pending[t].filter(req=>req.slot!==slot&&req.uid!==uid);
  if(canChange(m))return swap(m,t,slot,uid,"manual")?"done":"invalid";
@@ -101,7 +102,8 @@ export function bestSub(m,t,slot){
     .sort((a,b)=>merit(b)-merit(a))[0];
 }
 export function restSlot(m,t){
- return m.teams[t].reduce((best,p)=>p.energy<best.energy?p:best).index;
+ const available=m.lock?m.teams[t].filter(p=>p.uid!==m.lock.uid):m.teams[t];
+ return available.reduce((best,p)=>p.energy<best.energy?p:best).index;
 }
 export function foulOuts(m){
  if(!m.rotations||!m.timed||!m.cfg.liveBench||m.cfg.n!==5)return;
@@ -123,7 +125,7 @@ export function stoppage(m){
    for(const {slot,uid} of queued)swap(m,t,slot,uid,"stoppage");
    if(queued.length||!m.autoSub[t]||m.elapsed-m.subAt[t]<(m.timed?Math.max(10,m.cfg.period*.095):10))continue;
    const focused=m.plans[t].focus;
-   const strain=p=>p.energy+(p.uid===focused&&p.energy>.42?.28:0);
+   const strain=p=>p.uid===m.lock?.uid?Infinity:p.energy+(p.uid===focused&&p.energy>.42?.28:0);
    const slot=m.teams[t].reduce((best,p)=>strain(p)<strain(best)?p:best).index;
    const out=m.teams[t][slot],sub=bestSub(m,t,slot);
    if(sub&&out.energy<.73&&sub.energy>out.energy+.19)swap(m,t,slot,sub.uid,"cpu");

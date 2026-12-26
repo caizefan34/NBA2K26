@@ -20,7 +20,7 @@ function restartRoles(m,side){
   const offense=m.teams[team],ball=m.ball;
   const x=side?clamp(ball.x,-FOUL,FOUL):-dir*(LENGTH+.38);
   const spot={x,z:(ball.z<0?-1:1)*(side?WIDTH+.34:2.37)};
-  const from=best(offense,p=>side?-dist(p,spot)-(p.id===side.id?9:0):
+  const from=best(offense,p=>p.uid===m.lock?.uid?-100:side?-dist(p,spot)-(p.id===side.id?9:0):
         -dist(p,ball)+p.height*2.5+(p.index===0?-1.7:0));
   if(!side)spot.z=from.z<0?-2.37:2.37;
   const to=best(offense.filter(p=>p!==from),p=>
@@ -86,9 +86,9 @@ export function inboundTick(m,input,dt){
   n.t+=dt;
   const side=n.side;
   const ball=m.ball,flight=ball.type==="pass";
-  const user=m.poss<m.cfg.players;
-  if(!flight&&user&&input?.direct){
-    const target=m.teams[m.poss][input.direct-1];
+  const user=m.poss<m.cfg.players&&!m.lock?.sidelined;
+  if(!flight&&user&&(m.lock?input?.pass:input?.direct)){
+    const target=m.lock?m.teams[0][m.lock.slot]:m.teams[m.poss][input.direct-1];
     if(target&&target!==from){n.to=target.id;m.units[m.poss]=target}
   }
   const to=m.all[n.to];

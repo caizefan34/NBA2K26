@@ -12,7 +12,7 @@ export class Studio {
     this.turn=config.turn??-0.32;this.zoom=config.zoom??0.1;this.spin=false;
     this.refresh(config);
   }
-  refresh({club=CLUBS[0],role=0}){
+  refresh({club=CLUBS[0],role=0,kit}){
     const view=this.view;
     const stage=view.canvas.parentNode;
     stage.dataset.club=club.id;
@@ -24,6 +24,7 @@ export class Studio {
     const m=this.m=new Match({practice:true,n:5,players:1,clubs:[club,CLUBS[1]]});
     const p=m.all[role%5];
     if(role>=5)Object.assign(p,lineup(club,5,true)[role%5]);
+    for(const k of ["shoe","band","sleeve"])if(kit?.[k]!=null)p[k]=kit[k];
     p.id=0;p.x=p.z=0;p.angle=p.facing=this.turn;p.run=false;
     m.all=[p];m.teams=[[p],[]];m.owner=null;
     this.player=p;

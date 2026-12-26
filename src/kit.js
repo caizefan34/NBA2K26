@@ -41,4 +41,4 @@ export const money=n=>n?("$"+n.toFixed(2)+"M"):"—";
 export const bar=(k,n)=>`<span class="rating"><label>${k}</label><i><b style="width:${Math.max(0,Math.min(100,n))}%"></b></i><strong>${n}</strong></span>`;
 export const hint=(k,t)=>`<span class="hint-key">${key(k)}${t}</span>`;
 export const platform=!!window.chrome?.webview;
-export const phases=["快速比赛","王朝经理","球员档案","训练馆"];
+export const phases=["快速比赛","王朝经理","球员档案","训练馆","球员生涯"];

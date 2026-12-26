@@ -17,7 +17,7 @@ const coverageNote={switch:"利用距离和原有对位换防。",drop:"侧翼�
  chase:"缩短与射手的距离，弱侧不轻易离开对位。",press:"从后场开始施压，加速跟住持球人。",trap:"最近一名队友上前夹击，留意弱侧机会。"};
 const roles=[["play","亲自上场"],["coach","场边执教"],["watch","电脑对战"]];
 const role=m=>m.cfg.broadcast||"play";
-const offered=m=>!m.cfg.practice&&m.cfg.players!==2;
+const offered=m=>!m.cfg.practice&&!m.cfg.career&&m.cfg.players!==2;
 // Project real positions to a top-down chalkboard. Only the dots and the
 // selected passing lanes are drawn here, never a stand-in animation.
 function chalkboard(m,t){
@@ -90,7 +90,7 @@ export class Director{
  }
  toolbar(){
    const c=this.app.match.cfg;
-   if(c.practice||c.players===2)return "";
+   if(c.practice||c.career||c.players===2)return "";
    return `${c.broadcast?click("director-rate:1","1×","cast-rate",'id="cast-rate" title="Z / X 调速"'):""}
      ${click("direct",c.broadcast==="watch"?"观赛":"战术","cast-open",'title="场边指挥 F"')}
      ${c.broadcast?ico("director-clean","eye","清屏 H"):""}`;

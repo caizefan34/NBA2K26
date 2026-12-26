@@ -1,5 +1,6 @@
 import {CLUBS,clamp,mix,lineup,randomStream} from './clubs.js';
 
+import {signPlayer,syncLock,beforeLock,userOffBall,setPick,creditPick} from "./player-lock.js";
 import {takeSteps,gatherStep} from "./finishing.js";
 import {extraTime,recordFoul,whistle,illegalContact,courtRules} from "./whistle.js";
 import {startInbound,inboundTick,runningClock,runBack} from "./inbound.js";
@@ -69,7 +70,7 @@ export class Match {
       return (c.rosterSheets?c.rosterSheets[t].slice(0,c.n):lineup(club,c.n)).map((info,i)=>makePlayer(info,t,i,t*c.n+i));
     });
     this.all=this.teams.flat();
-    rotations(this,makePlayer);
+    rotations(this,makePlayer);signPlayer(this);
     this.plans=plans();this.route=null;
     this.score=[0,0];this.fouls=[0,0];this.lateFouls=[0,0];this.trip=null;this.period=1;this.time=c.period;
     this.elapsed=0;this.phase="live";this.delay=0;this.poss=0;
@@ -90,7 +91,7 @@ export class Match {
   push(type,data={}){this.events.push({type,at:this.elapsed,...data})}
   drain(){const list=this.events;this.events=[];return list}
   other(p){return this.teams[1-p.team]}
-  human(p){return p.team<this.cfg.players && this.units[p.team]===p}
+  human(p){return this.lock?p.uid===this.lock.uid:p.team<this.cfg.players && this.units[p.team]===p}
   get shotLimit(){return this.cfg.n===5 ? 24 : 16}
   get timed(){return !this.cfg.practice && !this.cfg.to}
   get outcome(){return this.score[0]>this.score[1]?0:1}
@@ -134,6 +135,7 @@ export class Match {
     this.aiDelay=0.6+this.random()*0.7;
     this.units[team]=this.owner;
     if(!this.cfg.practice)this.units[1-team]=this.teams[1-team][0];
+    if(this.lock)syncLock(this);
   }
   control(p,fresh=false){
     const changed=this.poss!==p.team;
@@ -229,7 +231,7 @@ export class Match {
   }
   screen(p,requested=0) {
     if(this.pickPlay && this.pickPlay.end>this.elapsed)return;
-    const mate=first(this.teams[p.team],q=>q===p?-Infinity:q.height*4-distance(q,p)*0.09);
+    const mate=first(this.teams[p.team],q=>q===p||q.uid===this.lock?.uid?-Infinity:q.height*4-distance(q,p)*0.09);
     if(!mate)return;
     const defender=this.nearest(p,1-p.team);
     if(!defender)return;
@@ -442,6 +444,7 @@ export class Match {
     if(b.dunk)p.stats.dunk++;
     const assist=this.lastPass?.to===p && this.elapsed-this.lastPass.when<(this.cfg.liveBench?3.27:4.8) ? this.lastPass.from : null;
     if(assist)assist.stats.ast++;
+    if(this.lock)creditPick(this,p);
     this.score[t]+=value;this.run[t]+=value;this.run[1-t]=0;
     this.net[t]=0.55;this.led=1;p.celebrate=0.88;
     b.type="net";b.t=0;b.vy=-3.65;b.vx=0.3*ATTACK(t);b.vz=0.32;
@@ -816,6 +819,7 @@ export class Match {
         if((p.pick>0||q.pick>0) && p.team!==q.team){
           const def=p.pick>0?q:p;
           def.stun=Math.max(def.stun,0.17);
+          if(this.lock)setPick(this,p.pick>0?p:q);
         }
         const speedIn=(p.vx-q.vx)*dx+(p.vz-q.vz)*dz;
         if(speedIn>.55&&p.team!==q.team){
@@ -842,6 +846,7 @@ export class Match {
   step(inputs=[{},{}]){
     if(this.phase==="final")return;
     this.advance(inputs);
+    if(this.lock)syncLock(this);
     for(const p of this.all)locomotion(p,this.owner,this.ball,dt);
   }
   advance(inputs){
@@ -911,9 +916,11 @@ export class Match {
     }
     if(!this.cfg.practice)this.assignDefense();
     if(this.cfg.liveBench&&this.cfg.n>=3)readPlay(this);
+    if(this.lock)beforeLock(this,inputs[0]||{});
     const active=this.units.slice();
     for(const p of this.all){
-      if(p.team<this.cfg.players && p===active[p.team])this.humanAction(p,inputs[p.team]||{},this.lastInput[p.team]||{});
+      if(this.lock&&p.uid===this.lock.uid&&this.owner!==p)userOffBall(this,p,inputs[0]||{},this.lastInput[0]||{});
+      else if(this.lock?p.uid===this.lock.uid:p.team<this.cfg.players&&p===active[p.team])this.humanAction(p,inputs[p.team]||{},this.lastInput[p.team]||{});
       else this.bot(p);
     }
     for(const p of this.all)this.integrate(p);

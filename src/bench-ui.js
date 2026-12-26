@@ -25,10 +25,10 @@ const overview=(p,title,a,season)=>{
     <ul>${stats.map(([k,v])=>`<li>${k}<strong>${v??"—"}</strong></li>`).join("")}</ul>
  </div>`;
 };
-function listRow(p,slot,selected,queued){
+function listRow(p,slot,selected,queued,locked=false){
  const stats=p.stats,bench=slot<0,hot=p.energy<.4?" tired":p.energy<.7?" winded":"";
  const label=bench?"rot-in:"+encodeURIComponent(p.uid):"rot-out:"+slot;
- const mark=queued?"已预约":bench?(p.played?"轮换":"替补"):"键位 "+(slot+1);
+ const mark=locked?"生涯锁定":queued?"已预约":bench?(p.played?"轮换":"替补"):"键位 "+(slot+1);
  const role=[p.pos,p.ovr?"OVR "+p.ovr:"",mark,stats.pf?stats.pf+" 犯":""].filter(Boolean).join("　");
  return click(label,`<span class="rot-no">${number(p)}</span>
     <span class="rot-label"><strong>${esc(p.name)}</strong><small>${esc(role)}</small></span>
@@ -36,7 +36,7 @@ function listRow(p,slot,selected,queued){
     <span class="rot-mins">${minutes(p.seconds)}</span>
     <span class="rot-stats">${stats.pts} / ${stats.reb} / ${stats.ast}</span>`,
     "rot-player"+(selected?" rot-chosen":"")+(queued?" booked":""),
-    `aria-pressed="${selected}" title="${esc(p.name)} ${esc(p.fullName)}　·　犯规 ${stats.pf}　·　抢断 ${stats.stl}　·　盖帽 ${stats.blk}"`);
+    `${locked?"disabled":""} aria-pressed="${selected}" title="${esc(p.name)} ${esc(p.fullName)}　·　犯规 ${stats.pf}　·　抢断 ${stats.stl}　·　盖帽 ${stats.blk}"`);
 }
 const head=`<div class="rot-head"><span>号码</span><span>球员</span><span>体力</span><span>时间</span><span>分 / 板 / 助</span></div>`;
 function drawRotation(a,focus){
@@ -50,7 +50,7 @@ function drawRotation(a,focus){
  const record=change?(change.pause?change.period+"　战术暂停":change.period+"　"+change.in+" 换下 "+change.out):"";
  const section=(title,list,bench)=>`<section class="rot-sheet">
    <div class="rot-team"><b>${title}</b><span>${list.length} 人${bench&&list.length>5?"　·　滚动查看":""}</span></div>${head}
-   <div class="rot-scroll">${list.map((p,i)=>listRow(p,bench?-1:i,bench?p===sub:p===out,queued.some(q=>bench?q.uid===p.uid:q.slot===i))).join("")}</div>
+   <div class="rot-scroll">${list.map((p,i)=>listRow(p,bench?-1:i,bench?p===sub:p===out,queued.some(q=>bench?q.uid===p.uid:q.slot===i),p.uid===m.lock?.uid)).join("")}</div>
  </section>`;
  const teams=m.cfg.clubs.slice(0,m.cfg.broadcast==="watch"?2:Math.max(1,m.cfg.players)).map((c,side)=>click("rot-team:"+side,(m.cfg.players?"P"+(side+1):m.cfg.broadcast==="coach"?"教练":"CPU")+" · "+c.id,"rot-side",`aria-pressed="${t===side}"`)).join("");
  const outs=m.squads[t].filter(p=>p.disqualified).map(p=>p.name);
@@ -104,7 +104,7 @@ export function benchAction(a,id,x){
  let focus=id+(x?":"+x:"");
  if(id==="rot-team")return selectSide(a,+x);
  if(id==="rot-names")return cycleNames(a);
- if(id==="rot-out"){s.slot=+x;s.uid=bestSub(m,t,s.slot)?.uid||s.uid}
+ if(id==="rot-out"){if(m.lock&&m.teams[t][+x]?.uid===m.lock.uid)return;s.slot=+x;s.uid=bestSub(m,t,s.slot)?.uid||s.uid}
  if(id==="rot-in")s.uid=decodeURIComponent(x);
  if(id==="rot-season")s.season=!s.season;
  if(id==="rot-best"){

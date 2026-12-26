@@ -17,7 +17,7 @@ export function faceoff(a){
   </div>`;
  };
  return `<section id="match-intro" class="match-intro" hidden aria-label="本场对阵">
-   <div class="intro-row"><div class="intro-now"><span>COURTLINE <em>27</em></span>${a.gmGame?a.gmGame.game.roundLabel:c.broadcast==="watch"?"电脑对战":c.broadcast==="coach"?"临场执教":"快速比赛"}</div>
+   <div class="intro-row"><div class="intro-now"><span>COURTLINE <em>27</em></span>${a.gmGame?a.gmGame.game.roundLabel:c.career?"生涯　/　第 "+c.career.year+" 赛季":c.broadcast==="watch"?"电脑对战":c.broadcast==="coach"?"临场执教":"快速比赛"}</div>
     <div class="intro-teams">${club(c.clubs[0],0)}<b class="intro-vs">VS</b>${club(c.clubs[1],1)}</div>
     <div class="intro-rule">${c.rosterSheets?"实名战术板　/　":""}${c.n} V ${c.n}　 /　${label(m)}　 /　${a.cfg.arena==="night"?"夜场":VENUES[c.clubs[c.homeSide||0].id].name}</div>
    </div>
@@ -34,7 +34,7 @@ export function broadcastScore(a){
  return `<section class="scorebar tv-score" aria-label="本场比分">
   <div class="score-head"><b>COURTLINE <span>27</span></b>
    <strong id="team-bonus" class="team-bonus" hidden></strong>
-   <span>${m.cfg.n} V ${m.cfg.n}　/　${a.gmGame?a.gmGame.game.roundLabel:m.cfg.rosterSheets?"实名战术板":"快速比赛"}</span></div>
+   <span>${m.cfg.n} V ${m.cfg.n}　/　${a.gmGame?a.gmGame.game.roundLabel:m.cfg.career?"球员生涯":m.cfg.rosterSheets?"实名战术板":"快速比赛"}</span></div>
   <div class="score-body">${team(m.cfg.clubs[0],0)}${team(m.cfg.clubs[1],1)}
    <div class="clocks"><div><span id="game-period"></span><b id="game-clock"></b></div><strong id="shot-clock"></strong></div>
   </div>
@@ -146,7 +146,7 @@ function trainingSummary(a,plot){
 }
 export function breakMenu(a,plot){
  const m=a.match,practice=m.cfg.practice,pad=a.input.padActive;
- const title=practice?"训练暂停":"比赛暂停",length=m.timed?clock(m.time):practice?"":("抢 "+m.cfg.to+" 分");
+ const title=m.cfg.career?"生涯暂停":practice?"训练暂停":"比赛暂停",length=m.timed?clock(m.time):practice?"":("抢 "+m.cfg.to+" 分");
  const action=(id,glyph,label,attr)=>click(id,icon(glyph,19)+label,"pause-item",attr);
  return `<section class="modal-box timeout" aria-label="${title}">
    <header><div><span>COURTLINE <em>27</em>　 /　 PAUSED</span><h2>${title}</h2></div>
@@ -154,7 +154,7 @@ export function breakMenu(a,plot){
    <div class="timeout-content">
     <nav class="timeout-menu">
      ${go("resume",practice?"继续训练":"继续比赛")}
-     ${!practice&&m.cfg.players!==2?action("direct","court",m.cfg.broadcast==="watch"?"观赛设置 · 接管":"场边指挥　 F"):""}
+     ${!practice&&!m.cfg.career&&m.cfg.players!==2?action("direct","court",m.cfg.broadcast==="watch"?"观赛设置 · 接管":"场边指挥　 F"):""}
      ${m.rotations?action("rotation","swap","暂停换人"+(pad?"　RB":"　T")):""}
      ${action("stats","stats",practice?"训练数据":"比赛数据")}
      ${action("replay","replay","全场回放",a.frames.length<4?"disabled":"")}

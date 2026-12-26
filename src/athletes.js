@@ -109,7 +109,7 @@ function arm(parts,p,shoulder,hand,side,colors,upward,contact){
     .336,contact?.327:.385);
   colors.upper.arm(side,shoulder,elbow,hand,contact);
   if(p.official)whistleSleeve(parts,colors.uniform,shoulder,elbow);
-  const cuff=(side===1&&p.sleeve!==2)||p.sleeve===3;
+  const cuff=(side===(p.sleeve===1?-1:1)&&p.sleeve!==2)||p.sleeve===3;
   if(cuff){
     const to=contact?.wrist||hand;
     parts.link(parts.bar,blend(elbow,to,contact?.77:.623),blend(elbow,to,contact?.92:.738),

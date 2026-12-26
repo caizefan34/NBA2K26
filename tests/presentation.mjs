@@ -76,7 +76,7 @@ try{
  await evaluate(()=>controller.connected=true);await wait("Courtline.input.padActive");
  await p.mouse.move(6,6);
  const initial=await evaluate(()=>Courtline.sel);
- await pad(5);assert.equal(await evaluate(()=>Courtline.sel),(initial+1)%4);
+ await pad(5);assert.equal(await evaluate(()=>Courtline.sel),(initial+1)%(await p.locator(".shelf .mode").count()));
  await pad(4);assert.equal(await evaluate(()=>Courtline.sel),initial);
  for(let n=0;n<initial;n++)await pad(4);
  assert.equal(await evaluate(()=>Courtline.sel),0);

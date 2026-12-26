@@ -8,6 +8,7 @@ import {Diagram} from "./diagram.js";
 import {Athletes} from "./athletes.js";
 import {buildArena,basketball} from "./arena.js";
 import {clamp,mix} from "./clubs.js";
+import {fitSubjects,proCamera} from "./player-lens.js";
 import {clearance} from "./lens.js";
 import {ATTACK,RIM} from "./simulation.js";
 
@@ -142,6 +143,8 @@ export class CourtView{
       this.camera.updateProjectionMatrix();this.camera.updateMatrixWorld();
       this.axis=0;this.first=true;return;
     }
+    const tracked=m.cfg.career&&mode==="default"&&!replay&&m.phase!=="free"?m.all[m.cfg.career.role%5]:null;
+    const subject=tracked?.uid===m.cfg.career?.uid?tracked:null;
     const track=this.track;
     const axis=mode==="baseline"&&!replay?dir:0;
     // A period reset can teleport the ball without changing possession.
@@ -203,6 +206,10 @@ export class CourtView{
       dest.set(0,.03,.36);
       const range=Math.max(10.6,17.47/aspect);
       from.set(0,range/Math.tan(lens*Math.PI/360),4.17);
+    }else if(subject){
+      lens=35;
+      if(Math.hypot(b.x-this.prevBallX,b.z-this.prevBallZ)>3.1||!this.trackingPro)this.first=true;
+      proCamera(from,dest,aspect,dir,subject,b);
     }else if(m.cfg.rosterSheets&&mode==="default"&&!replay){
       const bias=clamp((dir*b.x+1)/5);
       dest.set(clamp(b.x*.69+dir*(1.29+1.12*bias),-9.5,9.5),.32,b.z*.194+.3);
@@ -241,6 +248,7 @@ export class CourtView{
       dest.z=b.z*.34+.4;
       from.set(dest.x*.69,8.42*zoom,16.62*zoom+b.z*.28);
     }
+    this.trackingPro=!!subject;this.prevBallX=b.x;this.prevBallZ=b.z;
     const ease=this.first||Math.abs(track.x-dest.x)>14?1:1-Math.exp(-delta*(replay?5.5:axis&&b.type==="pass"?9.4:6.2));
     track.lerp(dest,ease);
     this.cam.lerp(from,ease);
@@ -249,6 +257,7 @@ export class CourtView{
     // Begin above the home sideline. A smooth crane moves from the far
     // baseline toward the live camera while the clock is still stopped.
     const establish=vec(-dir*6.22,9.33*zoom,17.1*zoom);
+    if(subject)fitSubjects(this.cam,track,lens,aspect,subject,b);
     this.camera.position.copy(this.cam).lerp(establish,lift);
     if(replay?.camera===3){
       const p=this.camera.position;
@@ -278,7 +287,8 @@ export class CourtView{
       this.athletes.draw(warmup||m);
       this.drawShadow(m,this.athletes.soles,this.athletes.staff);
     }
-    for(const ring of this.rings)ring(replay?{units:[]}:m);
+    const noRing=replay||m.cfg.career&&m.units[0]?.uid!==m.cfg.career.uid;
+    for(const ring of this.rings)ring(noRing?{units:[]}:m);
     const b=m.ball;
     this.ball.position.set(b.x,b.y,b.z);this.ball.rotation.set(b.spin*0.45,b.spin*0.14,b.spin*0.96);
     if(this.pass)this.pass.draw(this.renderer,this.scene,this.camera);

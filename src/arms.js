@@ -76,7 +76,7 @@ export class UpperBody {
     this.warmth={value:0};
     if(art){
       const style=inkStyle(p.sculpt+p.face*151);
-      const panels=new T.Vector4(...style,hasSleeve?1:0);
+      const panels=new T.Vector4(...style,hasSleeve?(p.sleeve===1?-1:1):0);
       g.setAttribute("armChart",new T.BufferAttribute(chart,3));
       // Also expose the shared texture to the scene's resource disposer.
       m.armDecoration=art;
@@ -105,9 +105,10 @@ export class UpperBody {
               (1.-smoothstep(1.96,2.42,abs(a)))*step(0.,layer)*panel.z;
             vec3 pigment=vec3(.012,.018,.022)+diffuseColor.rgb*vec3(.091,.139,.142);
             diffuseColor.rgb=mix(diffuseColor.rgb,pigment,work);
-            float top=restArm.y+.85*(restArm.x+.298);
-            float bottom=restArm.y+.38*(restArm.x+.542)-.45*(restArm.z-.17);
-            float mask=panel.w*(1.-smoothstep(.401,.404,top))*smoothstep(.188,.191,bottom)*(1.-smoothstep(-.247,-.218,restArm.x));
+            float sx=restArm.x*panel.w;
+            float top=restArm.y+.85*(sx+.298);
+            float bottom=restArm.y+.38*(sx+.542)-.45*(restArm.z-.17);
+            float mask=abs(panel.w)*(1.-smoothstep(.401,.404,top))*smoothstep(.188,.191,bottom)*(1.-smoothstep(-.247,-.218,sx));
             float weave=.91+.054*sin(865.*restArm.y);
             float seam=1.-smoothstep(.001,.002,abs(top-.394));
             diffuseColor.rgb=mix(diffuseColor.rgb,sleeveColor*weave+vec3(.024*seam),mask);

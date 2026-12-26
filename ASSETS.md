@@ -46,3 +46,4 @@
 - Three.js 与 Reflector 组件采用 [MIT 许可](licenses/three.txt)。[Anton](licenses/anton.txt) 和 [Barlow Condensed](licenses/barlow-condensed.txt) 的拉丁字体文件来自 Fontsource，许可文本随包提供。中文使用系统字体。
 - Windows 包使用 [Microsoft.Web.WebView2 1.0.3537.50](https://www.nuget.org/packages/Microsoft.Web.WebView2/1.0.3537.50)。随桌面资源解包的 `site/licenses` 目录包含 SDK 的 LICENSE 和 NOTICE。系统 WebView2 运行时单独安装。
 - 源码仓库中的 esbuild、playwright-core 和 Python 辅助工具用于构建或测试。JavaScript 依赖版本锁定在 `package-lock.json`。未打包安装目录、浏览器用户数据与测试存档。
+- 生涯模式的入口图 `assets/arena/pro.webp` 由 `scripts/pro-art.mjs` 通过本项目的展示间、原创球员和球衣离线渲染。人物模型沿用上文列出的素材许可和自制网格。

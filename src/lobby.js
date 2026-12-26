@@ -14,7 +14,9 @@ const entries=[
  {id:"rosters",title:"球员档案",en:"ROSTERS",art:"jersey",tint:"#438aff",cta:"浏览球员",
    intro:"查看 30 支球队的球员名单、能力值与本赛季表现。"},
  {id:"practice",title:"训练馆",en:"TRAINING",art:"rim",tint:"#27c7c6",cta:"进入训练馆",
-   intro:"练习突破和出手节奏，或挑战五点三分球纪录。"}
+   intro:"练习突破和出手节奏，或挑战五点三分球纪录。"},
+ {id:"career",title:"球员生涯",en:"PRO RUN",art:"pro",tint:"#b4df76",cta:"开启生涯",
+   intro:"锁定一名原创球员，跑位要球、训练成长，带队冲击冠军。"}
 ];
 export const modes=entries.map(e=>e.id);
 export const padHint=(symbol,text)=>`<span class="hint-key"><kbd class="pad-key key-${symbol}">${symbol}</kbd>${text}</span>`;
